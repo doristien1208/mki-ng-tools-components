@@ -136,14 +136,14 @@
 | `defaultSize` | 全域／範圍 | 400×300 | 未指定尺寸時使用 |
 | `minSize`／`maxSize` | 全域／範圍／實例 | 200×150／邊界尺寸 | 縮放限制 |
 | `placement` | 全域／範圍／實例 | 階梯排列 | 定位策略 |
-| `boundary` | 範圍 | viewport | 活動範圍 |
-| `insets` | 範圍 | 全為 0 | 邊界內的保留區域 |
+| `boundary` | 全域／範圍／宿主層 | viewport | 活動範圍 |
+| `insets` | 全域／範圍／宿主層 | 全為 0 | 邊界內的保留區域 |
 | `movable`／`resizable` | 全域／範圍／實例 | 皆為是 | 是否可移動、可縮放 |
 | `resizeEdges` | 全域／範圍／實例 | 八向 | 啟用的縮放方向 |
 | `keyboardStep`／`keyboardStepLarge` | 全域／範圍 | 10／50（px） | 鍵盤移動與縮放的步距；按住 Shift 使用較大值 |
 | `cycleShortcut` | 全域／範圍 | `F6` | 視窗間循環切換的快捷鍵；加 Shift 反向；設為 `null` 停用 |
 | `closeOnEscape` | 全域／範圍／實例 | 否 | 焦點在視窗內時按 Esc 是否關閉 |
-| `dockPosition` | 範圍 | 右下 | Dock 所在角落 |
+| `dockPosition` | 全域／範圍／宿主層 | 右下 | Dock 所在角落 |
 | `labels` | 全域／範圍 | 內建文字 | 所有顯示文字與說明文字 |
 
 ## 5. 樣式契約
@@ -184,7 +184,7 @@ CSS 變數（皆可在任一祖先元素上覆寫；未設定時退回全域主�
 
 全域主題變數（`styles/theme.css`）：`--mki-font`、`--mki-font-size`、`--mki-radius`、`--mki-radius-small`、`--mki-duration`、`--mki-easing`、`--mki-color-surface`、`--mki-color-surface-muted`、`--mki-color-on-surface`、`--mki-color-muted`、`--mki-color-border`、`--mki-color-hover`、`--mki-color-accent`、`--mki-color-on-accent`、`--mki-color-danger`、`--mki-color-on-danger`、`--mki-shadow`、`--mki-shadow-raised`。明暗主題預設跟隨系統；在任一元素設 `data-mki-theme="light"` 或 `"dark"` 可固定。
 
-行為層以 inline style 寫入、不屬於外觀的部分：宿主層的定位與 `pointer-events: none`；視窗的位置、尺寸、`z-index`、拖曳中的 `transform`、最小化時的 `visibility: hidden`；把手的 `touch-action: none`。
+行為層以 inline style 寫入、不屬於外觀的部分：宿主層的定位、`pointer-events: none` 與 `z-index: var(--mki-window-host-z, 1000)`；視窗的位置、尺寸、`z-index`、拖曳中的 `transform`、`pointer-events`（開啟中 `auto`、最小化 `none`）、最小化時的 `visibility: hidden`；Dock 的 `pointer-events: auto`；自訂 Dock template 外層容器的 `display: contents` 與 `pointer-events: auto`；拖曳與縮放把手的 `touch-action: none`。
 
 ## 6. 無障礙
 
@@ -253,6 +253,8 @@ CSS 變數（皆可在任一祖先元素上覆寫；未設定時退回全域主�
 
 - **鍵盤縮放（W-55）**：拖曳把手取得焦點時按 `Alt`+方向鍵，移動視窗的右緣與下緣。不讓八個縮放把手各自可聚焦，避免每個視窗多出八個 Tab 停靠點。
 - **關閉前檢查（W-81）可以非同步**：檢查函式回傳 `boolean` 或 `Promise<boolean>`，因此「要求關閉」回傳 `Promise<boolean>`（W-62 的「回報未關閉」即 `false`）。檢查丟出例外視為不通過。
+- **局部範圍的生命週期（W-04）**：範圍跟著提供它的 injector。放在元件的 providers 時，元件銷毀即關閉其下所有視窗；放在 route 的 providers 時，Angular 不會在離開頁面時銷毀 route 的 injector，範圍與視窗會保留到再次進入該頁面（直到 app 結束）。兩種情況都有測試。
+- **自訂 Dock 的指標事件（W-78）**：宿主層的 `pointer-events: none` 會被繼承，因此自訂 Dock template 由一層 `display: contents; pointer-events: auto` 的容器包住，使用端不需要自己設定。
 - **不經過關閉前檢查的情況**：淘汰（W-22）、強制全部關閉（W-83）、局部範圍銷毀（W-04）。淘汰發生在同步的開啟流程中，無法等待非同步檢查。
 - **拒絕開啟（W-22）**：`open()` 回傳 `null`。
 - **重複開啟且 `reopenBehavior` 為 `update`（W-14）**：只有這次呼叫有提供傳入資料時才覆寫；未提供則不變更。標題等其他選項一律不變更。
@@ -263,7 +265,7 @@ CSS 變數（皆可在任一祖先元素上覆寫；未設定時退回全域主�
 - **鍵盤焦點移入視窗也會讓它移到最上層**：W-30 只規定指標按下；為了讓「焦點視窗」與鍵盤焦點所在一致，`focusin` 也會觸發。
 - **開啟與還原時焦點落在視窗本身**（不是視窗內第一個可聚焦元素）。
 - **布林狀態 attribute** 以是否存在表達，見第 5 節。
-- **未載入 stylesheet 時**：位置、尺寸、堆疊、指標穿透、鍵盤操作照常；但縮放把手沒有幾何（寬高來自 stylesheet），以指標縮放需要使用端自行為 `.mki-window-resize-handle[data-edge]` 定位。
+- **未載入 stylesheet 時**：宿主層的定位、視窗的位置、尺寸、堆疊、指標穿透、鍵盤操作照常（有測試在停用 stylesheet 的狀態下驗證宿主層）；但縮放把手沒有幾何（寬高來自 stylesheet），以指標縮放需要使用端自行為 `.mki-window-resize-handle[data-edge]` 定位。
 
 ### 10.2 尚未決定
 
