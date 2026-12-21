@@ -24,7 +24,8 @@ export type MkiWindowState = 'open' | 'minimized';
 
 export type MkiWindowResizeEdge = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw';
 
-export const MKI_WINDOW_RESIZE_EDGES: readonly MkiWindowResizeEdge[] = [
+/** @internal Every resize edge, clockwise from the top. */
+export const MKI_WINDOW_RESIZE_EDGES: readonly MkiWindowResizeEdge[] = Object.freeze([
   'n',
   'ne',
   'e',
@@ -33,13 +34,16 @@ export const MKI_WINDOW_RESIZE_EDGES: readonly MkiWindowResizeEdge[] = [
   'sw',
   'w',
   'nw',
-];
+] as const);
 
 /** What happens when `open()` is called with an identifier that already exists. */
 export type MkiWindowReopenBehavior = 'focus' | 'update';
 
 /**
- * Immutable description of one window.
+ * Snapshot of one window. Every change produces a new snapshot; the old one stays as it was.
+ *
+ * Snapshots handed out by the library are frozen, their geometry included. `content`, `data`
+ * and `icon` are passed through as given and are not frozen.
  *
  * `C` is the content (the Angular layer stores a component class here), `D` the data handed to
  * the content and `I` the icon. The core never looks inside any of the three.
@@ -65,9 +69,10 @@ export interface MkiWindowRecord<C = unknown, D = unknown, I = unknown> {
   readonly order: number;
 }
 
-/** Why a window left the store. */
+/** @internal Why a window left the store. */
 export type MkiWindowCloseReason = 'close' | 'evict' | 'force' | 'destroy';
 
+/** @internal */
 export interface MkiWindowClosedEvent<C = unknown, D = unknown, I = unknown> {
   readonly record: MkiWindowRecord<C, D, I>;
   readonly result: unknown;

@@ -1,61 +1,61 @@
-# <元件名稱> 行為規格
+# <Component name> behavior specification
 
-> 狀態：Draft ｜ 需求編號前綴：`X`
+> Status: Draft | Requirement ID prefix: `X`
 
-## 撰寫規則
+## Writing rules
 
-- 只寫行為與需求，不貼來源專案的程式碼。
-- 不出現來源專案的業務名詞、畫面名稱、檔名、素材。
-- 每條需求可獨立驗證，並有唯一編號（`X-01`、`X-02`…）。編號一經發佈不重用。
-- 需求用「必須／應該／可以」區分強度。
-- 會踩到的實作問題寫在「已知陷阱」，不混進需求。
+- Describe behavior and requirements only. Do not paste code from the source project.
+- Do not use the business terms, screen names, file names or assets of the source project.
+- Every requirement can be verified on its own and has a unique ID (`X-01`, `X-02`, …). Once published, an ID is never reused.
+- Use "must / should / may" to express how strong a requirement is.
+- Implementation pitfalls go into "Known pitfalls", not into the requirements.
 
-## 1. 目的與範圍
+## 1. Purpose and scope
 
-這個元件解決什麼問題。哪些情境適用，哪些不適用。
+What problem the component solves. Which situations it fits and which it does not.
 
-## 2. 名詞
+## 2. Terms
 
-| 名詞 | 定義 |
+| Term | Definition |
 |---|---|
 |  |  |
 
-## 3. 需求
+## 3. Requirements
 
-依功能分小節。每條格式：
+One subsection per feature. Format of each requirement:
 
-- **X-01** 需求敘述。（設定項：`名稱`，預設值）
+- **X-01** Requirement text. (Setting: `name`, default value)
 
-## 4. 設定項一覽
+## 4. Settings
 
-| 設定項 | 層級（全域／範圍／實例） | 預設 | 說明 |
+| Setting | Level (global / scope / instance) | Default | Description |
 |---|---|---|---|
 |  |  |  |  |
 
-## 5. 樣式契約
+## 5. Style contract
 
-對外公開、視為 API 的部分。
+The public parts that count as API.
 
-- Class：
-- 狀態 attribute：
-- CSS 變數：
+- Classes:
+- State attributes:
+- CSS variables:
 
-## 6. 無障礙
+## 6. Accessibility
 
-角色、狀態、鍵盤操作、焦點行為。
+Roles, states, keyboard interaction, focus behavior.
 
-## 7. 已知陷阱
+## 7. Known pitfalls
 
-實作時容易出錯的點，與建議做法。
+Points that are easy to get wrong during implementation, and the recommended approach.
 
-## 8. 驗收情境
+## 8. Acceptance scenarios
 
-以「前提／操作／預期」描述，可直接轉成測試。
+Described as "given / when / then", so they can be turned into tests directly.
 
-## 9. 不在範圍與後續
+## 9. Out of scope and follow-ups
 
-明確排除的項目，與之後可能加入的選配功能。
+Items that are explicitly excluded, and optional features that may be added later.
 
-## 10. 待決事項
+## 10. Open questions
 
-尚未定案、需要決策的問題。
+Questions that are not settled yet and need a decision.

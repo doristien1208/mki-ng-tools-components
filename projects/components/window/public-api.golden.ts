@@ -1,0 +1,46 @@
+/**
+ * Snapshot of the public API of `@mki-ng/components/window`: every exported symbol and its kind.
+ *
+ * `npm test` fails when the entry point exports a symbol that is missing here, or stops
+ * exporting one that is listed. After a deliberate change run `npm run api:update`.
+ */
+export const WINDOW_PUBLIC_API: readonly string[] = [
+  'interface MkiCascadePlacementOptions',
+  'interface MkiEdgePlacementOptions',
+  'type MkiWindowBoundary',
+  'type MkiWindowCloseGuard',
+  'interface MkiWindowConfig',
+  'interface MkiWindowDockContext',
+  'interface MkiWindowDockItemContext',
+  'class MkiWindowDockItemTemplate',
+  'type MkiWindowDockPosition',
+  'class MkiWindowDockTemplate',
+  'class MkiWindowDragHandle',
+  'type MkiWindowEntry',
+  'interface MkiWindowEvictionContext',
+  'type MkiWindowEvictionDecision',
+  'type MkiWindowEvictionStrategy',
+  'class MkiWindowHost',
+  'type MkiWindowIcon',
+  'type MkiWindowInputs',
+  'interface MkiWindowInsets',
+  'interface MkiWindowLabels',
+  'class MkiWindowManager',
+  'interface MkiWindowOpenOptions',
+  'interface MkiWindowPlacementContext',
+  'type MkiWindowPlacementStrategy',
+  'interface MkiWindowPoint',
+  'interface MkiWindowRect',
+  'class MkiWindowRef',
+  'type MkiWindowReopenBehavior',
+  'type MkiWindowResizeEdge',
+  'interface MkiWindowSize',
+  'type MkiWindowState',
+  'function cascadePlacement',
+  'function centerPlacement',
+  'function edgePlacement',
+  'function evictOldestUnpinned',
+  'function provideMkiWindowConfig',
+  'function provideMkiWindowScope',
+  'function rejectWhenFull',
+];

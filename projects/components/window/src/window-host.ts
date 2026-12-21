@@ -112,31 +112,33 @@ export class MkiWindowHost implements AfterViewInit, DoCheck, OnDestroy {
   /** Corner of the dock. Default: the `dockPosition` of the window config. */
   readonly dockPosition = input<MkiWindowDockPosition | undefined>();
 
-  private readonly manager = inject(MkiWindowManager);
-  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  private readonly document = inject(DOCUMENT);
-  private readonly zone = inject(NgZone);
-  private readonly isBrowser = inject(Platform).isBrowser;
+  readonly #manager = inject(MkiWindowManager);
+  readonly #element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  readonly #document = inject(DOCUMENT);
+  readonly #zone = inject(NgZone);
+  readonly #isBrowser = inject(Platform).isBrowser;
 
+  /** @internal */
   protected readonly dockTemplate = contentChild(MkiWindowDockTemplate);
+  /** @internal */
   protected readonly dockItemTemplate = contentChild(MkiWindowDockItemTemplate);
 
-  private readonly resolvedBoundary = computed(
-    () => this.boundary() ?? this.manager.config.boundary,
-  );
+  readonly #resolvedBoundary = computed(() => this.boundary() ?? this.#manager._config.boundary);
+  /** @internal */
   protected readonly mode = computed<'viewport' | 'parent' | 'element'>(() => {
-    const boundary = this.resolvedBoundary();
+    const boundary = this.#resolvedBoundary();
     return boundary === 'viewport' || boundary === 'parent' ? boundary : 'element';
   });
-  protected readonly resolvedInsets = computed<MkiWindowInsets>(() => ({
-    ...this.manager.config.insets,
-    ...this.insets(),
-  }));
+  /** @internal */
+  protected readonly resolvedInsets = computed<MkiWindowInsets>(() =>
+    Object.freeze({ ...this.#manager._config.insets, ...this.insets() }),
+  );
+  /** @internal */
   protected readonly resolvedDockPosition = computed(
-    () => this.dockPosition() ?? this.manager.config.dockPosition,
+    () => this.dockPosition() ?? this.#manager._config.dockPosition,
   );
 
-  /** Viewport rectangle of the boundary element the layer follows, in `element` mode. */
+  /** @internal Viewport rectangle of the boundary element the layer follows, in `element` mode. */
   protected readonly followedRect = signal<MkiWindowRect | null>(null);
 
   /**
@@ -144,29 +146,33 @@ export class MkiWindowHost implements AfterViewInit, DoCheck, OnDestroy {
    * does not move its element (which would reset scroll positions and reload iframes).
    * Stacking is expressed with `z-index` inside the layer instead.
    */
+  /** @internal */
   protected readonly ordered = computed(() =>
-    [...this.manager.windows()].sort((a, b) => a.order - b.order),
+    [...this.#manager.windows()].sort((a, b) => a.order - b.order),
   );
+  /** @internal */
   protected readonly minimized = computed<readonly MkiWindowRef[]>(() =>
-    this.manager
-      .minimizedWindows()
-      .map((record) => this.manager.get(record.id))
-      .filter((ref): ref is MkiWindowRef => !!ref),
+    Object.freeze(
+      this.#manager
+        .minimizedWindows()
+        .map((record) => this.#manager.get(record.id))
+        .filter((ref): ref is MkiWindowRef => !!ref),
+    ),
   );
-  protected readonly dockContext = computed<MkiWindowDockContext>(() => ({
-    $implicit: this.minimized(),
-    position: this.resolvedDockPosition(),
-  }));
+  /** @internal */
+  protected readonly dockContext = computed<MkiWindowDockContext>(() =>
+    Object.freeze({ $implicit: this.minimized(), position: this.resolvedDockPosition() }),
+  );
 
-  private readonly shortcut = parseShortcut(this.manager.config.cycleShortcut);
-  private readonly detachHost = this.manager._attachHost();
-  private resizeObserver: ResizeObserver | null = null;
-  private observedElement: HTMLElement | null = null;
-  private lastInsets: MkiWindowInsets | null = null;
-  private viewReady = false;
+  readonly #shortcut = parseShortcut(this.#manager._config.cycleShortcut);
+  readonly #detachHost = this.#manager._attachHost();
+  #resizeObserver: ResizeObserver | null = null;
+  #observedElement: HTMLElement | null = null;
+  #lastInsets: MkiWindowInsets | null = null;
+  #viewReady = false;
 
-  private readonly onKeydown = (event: KeyboardEvent): void => {
-    const shortcut = this.shortcut;
+  readonly #onKeydown = (event: KeyboardEvent): void => {
+    const shortcut = this.#shortcut;
     if (
       !shortcut ||
       event.defaultPrevented ||
@@ -178,91 +184,91 @@ export class MkiWindowHost implements AfterViewInit, DoCheck, OnDestroy {
       return;
     }
     // Focus inside the window of another host layer: that layer handles the shortcut.
-    const owner = this.document.activeElement?.closest('.mki-window-host');
-    if (owner && owner !== this.element) {
+    const owner = this.#document.activeElement?.closest('.mki-window-host');
+    if (owner && owner !== this.#element) {
       return;
     }
-    this.zone.run(() => {
-      if (this.manager.cycle(event.shiftKey ? -1 : 1)) {
+    this.#zone.run(() => {
+      if (this.#manager.cycle(event.shiftKey ? -1 : 1)) {
         event.preventDefault();
       }
     });
   };
 
-  private readonly onViewportChange = (): void => {
-    if (this.observedElement) {
-      this.syncFollowedRect();
+  readonly #onViewportChange = (): void => {
+    if (this.#observedElement) {
+      this.#syncFollowedRect();
     }
   };
 
   constructor() {
-    if (this.isBrowser) {
+    if (this.#isBrowser) {
       // Listening outside the zone keeps unrelated key presses and scrolling from triggering
       // change detection. The handlers enter the zone again when they change something.
-      this.zone.runOutsideAngular(() => {
-        const view = this.document.defaultView;
-        this.document.addEventListener('keydown', this.onKeydown);
-        view?.addEventListener('resize', this.onViewportChange);
-        view?.addEventListener('scroll', this.onViewportChange, { capture: true, passive: true });
+      this.#zone.runOutsideAngular(() => {
+        const view = this.#document.defaultView;
+        this.#document.addEventListener('keydown', this.#onKeydown);
+        view?.addEventListener('resize', this.#onViewportChange);
+        view?.addEventListener('scroll', this.#onViewportChange, { capture: true, passive: true });
       });
     }
   }
 
   ngAfterViewInit(): void {
-    this.viewReady = true;
-    if (!this.isBrowser) {
+    this.#viewReady = true;
+    if (!this.#isBrowser) {
       return;
     }
-    const ResizeObserverClass = this.document.defaultView?.ResizeObserver;
+    const ResizeObserverClass = this.#document.defaultView?.ResizeObserver;
     if (ResizeObserverClass) {
-      this.resizeObserver = new ResizeObserverClass(() =>
-        this.zone.run(() => {
-          this.syncFollowedRect();
-          this.measure();
+      this.#resizeObserver = new ResizeObserverClass(() =>
+        this.#zone.run(() => {
+          this.#syncFollowedRect();
+          this.#measure();
         }),
       );
-      this.resizeObserver.observe(this.element);
+      this.#resizeObserver.observe(this.#element);
     }
-    this.syncBoundaryElement();
-    this.measure();
+    this.#syncBoundaryElement();
+    this.#measure();
   }
 
   ngDoCheck(): void {
-    if (!this.viewReady || !this.isBrowser) {
+    if (!this.#viewReady || !this.#isBrowser) {
       return;
     }
-    this.syncBoundaryElement();
-    if (this.lastInsets !== this.resolvedInsets()) {
-      this.measure();
+    this.#syncBoundaryElement();
+    if (this.#lastInsets !== this.resolvedInsets()) {
+      this.#measure();
     }
   }
 
   ngOnDestroy(): void {
-    this.detachHost();
-    this.resizeObserver?.disconnect();
-    if (this.isBrowser) {
-      const view = this.document.defaultView;
-      this.document.removeEventListener('keydown', this.onKeydown);
-      view?.removeEventListener('resize', this.onViewportChange);
-      view?.removeEventListener('scroll', this.onViewportChange, { capture: true });
+    this.#detachHost();
+    this.#resizeObserver?.disconnect();
+    if (this.#isBrowser) {
+      const view = this.#document.defaultView;
+      this.#document.removeEventListener('keydown', this.#onKeydown);
+      view?.removeEventListener('resize', this.#onViewportChange);
+      view?.removeEventListener('scroll', this.#onViewportChange, { capture: true });
     }
   }
 
   /** Reports the size of the layer, which is the boundary, to the manager. */
-  private measure(): void {
-    this.lastInsets = this.resolvedInsets();
+  #measure(): void {
+    this.#lastInsets = this.resolvedInsets();
     // While following an element its size is known before the layer has been laid out again.
     const followed = this.followedRect();
-    this.manager._setBounds(
+    this.#manager._setBounds(
       followed
         ? { width: followed.width, height: followed.height }
-        : { width: this.element.clientWidth, height: this.element.clientHeight },
-      this.lastInsets,
+        : { width: this.#element.clientWidth, height: this.#element.clientHeight },
+      this.#lastInsets,
     );
   }
 
-  private resolveBoundaryElement(): HTMLElement | null {
-    let boundary = this.resolvedBoundary();
+  #resolveBoundaryElement(): HTMLElement | null {
+    let boundary = this.#resolvedBoundary();
     if (typeof boundary === 'function') {
       boundary = boundary() ?? 'viewport';
     }
@@ -273,23 +279,23 @@ export class MkiWindowHost implements AfterViewInit, DoCheck, OnDestroy {
   }
 
   /** Starts or stops following a boundary element when the setting changes. */
-  private syncBoundaryElement(): void {
-    const element = this.resolveBoundaryElement();
-    if (element === this.observedElement) {
+  #syncBoundaryElement(): void {
+    const element = this.#resolveBoundaryElement();
+    if (element === this.#observedElement) {
       return;
     }
-    if (this.observedElement) {
-      this.resizeObserver?.unobserve(this.observedElement);
+    if (this.#observedElement) {
+      this.#resizeObserver?.unobserve(this.#observedElement);
     }
-    this.observedElement = element;
+    this.#observedElement = element;
     if (element) {
-      this.resizeObserver?.observe(element);
+      this.#resizeObserver?.observe(element);
     }
-    this.syncFollowedRect();
+    this.#syncFollowedRect();
   }
 
-  private syncFollowedRect(): void {
-    const element = this.observedElement;
+  #syncFollowedRect(): void {
+    const element = this.#observedElement;
     const current = this.followedRect();
     if (!element) {
       if (current) {
@@ -311,9 +317,9 @@ export class MkiWindowHost implements AfterViewInit, DoCheck, OnDestroy {
       current.width !== next.width ||
       current.height !== next.height
     ) {
-      this.zone.run(() => {
+      this.#zone.run(() => {
         this.followedRect.set(next);
-        this.measure();
+        this.#measure();
       });
     }
   }

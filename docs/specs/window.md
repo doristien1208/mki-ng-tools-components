@@ -1,276 +1,285 @@
-# Window（浮動視窗管理）行為規格
+# Window (floating window manager) behavior specification
 
-> 狀態：Draft（已有實作，見 `projects/components/window`）｜ 需求編號前綴：`W`
+> Status: Draft (implemented, see `projects/components/window`) | Requirement ID prefix: `W`
 
-## 1. 目的與範圍
+## 1. Purpose and scope
 
-在同一個畫面上同時開啟多個可移動、可縮放、可最小化的非強制回應視窗，每個視窗承載任意內容元件。
+Open several movable, resizable, minimizable non-modal windows on one screen at the same time. Every window holds any content component.
 
-適用：工具面板、屬性檢視、可並排比對的輔助視窗。
-不適用：需要阻擋背景操作的強制回應對話框（請用 CDK Dialog）。
+Suited to: tool panels, property inspectors, helper windows to compare side by side.
+Not suited to: modal dialogs that block the background (use CDK Dialog).
 
-## 2. 名詞
+## 2. Terms
 
-| 名詞 | 定義 |
+| Term | Definition |
 |---|---|
-| 視窗 | 外框（標題列、控制鈕、縮放把手）加上內容 |
-| 內容 | 使用端提供的任意元件，顯示在視窗內 |
-| 宿主層 | 所有視窗繪製的那一層，覆蓋指定的邊界範圍 |
-| 邊界 | 視窗可活動的矩形範圍，預設為 viewport |
-| Dock | 最小化視窗的收納清單 |
-| 管理器 | 持有所有視窗狀態的單一來源 |
-| 視窗參照 | 開啟後回傳的控制物件，也可在內容元件中注入 |
-| 堆疊順序 | 視窗前後關係；最後一個在最上層 |
+| Window | The frame (title bar, controls, resize handles) plus the content |
+| Content | Any component provided by the application, shown inside the window |
+| Host layer | The layer every window is drawn in, covering the given boundary |
+| Boundary | The rectangle windows may move in; the viewport by default |
+| Dock | The list that holds minimized windows |
+| Manager | The single source that holds the state of every window |
+| Window reference | The control object returned by opening, which the content component can also inject |
+| Stacking order | Which window is in front of which; the last one is on top |
 
-## 3. 需求
+## 3. Requirements
 
-### 3.1 狀態模型
+### 3.1 State model
 
-- **W-01** 視窗只有兩種存活狀態：開啟、最小化。關閉即從管理器移除，不保留「已關閉」狀態。
-- **W-02** 每個視窗有：識別碼、標題、內容、傳入資料、位置、尺寸、狀態、是否釘選、圖示（選填）。
-- **W-03** 管理器的狀態必須可被訂閱，並提供衍生資訊：開啟中清單、最小化清單、目前焦點視窗。
-- **W-04** 管理器可掛在全域或局部範圍。局部範圍銷毀時，其下所有視窗一併銷毀。
+- **W-01** A window has only two living states: open and minimized. Closing removes it from the manager; there is no "closed" state.
+- **W-02** Every window has an identifier, a title, content, input data, a position, a size, a state, a pinned flag and an icon (optional).
+- **W-03** The state of the manager must be observable, with derived information: the list of open windows, the list of minimized windows, the currently focused window.
+- **W-04** A manager can be global or belong to a scope. When a scope is destroyed, every window in it is destroyed too.
 
-### 3.2 開啟
+### 3.2 Opening
 
-- **W-10** 開啟時提供內容元件、標題、傳入資料與選項（識別碼、位置、尺寸、圖示、是否可縮放等）。回傳視窗參照。
-- **W-11** 傳入資料必須依內容元件的 input 做型別檢查。
-- **W-12** 未提供識別碼時自動產生唯一值。
-- **W-13** 提供的識別碼已存在時不建立新實例：若該視窗為最小化則先還原，再移到最上層，回傳既有的視窗參照。
-- **W-14** W-13 的情況下，傳入資料預設不變更。可透過選項改為覆寫既有視窗的傳入資料。（設定項：`reopenBehavior`，預設 `focus`）
-- **W-15** 未提供尺寸時使用預設尺寸。（設定項：`defaultSize`，預設 400×300）
-- **W-16** 未提供位置時由定位策略決定。預設為階梯排列：從起點開始，每個視窗往右下偏移固定距離，並選用第一個尚未被其他視窗佔用的階梯位置。
-- **W-17** 新視窗必須位於最上層並取得焦點。
-- **W-18** 標題可在開啟後變更，畫面同步更新。
+- **W-10** Opening takes the content component, a title, input data and options (identifier, position, size, icon, whether it can be resized and so on). It returns a window reference.
+- **W-11** The input data must be type-checked against the inputs of the content component.
+- **W-12** When no identifier is given, a unique one is generated.
+- **W-13** When the given identifier already exists, no new instance is created: a minimized window is restored first, the window moves to the top, and the existing window reference is returned.
+- **W-14** In the case of W-13, the input data is not changed by default. An option makes it replace the input data of the existing window. (Setting: `reopenBehavior`, default `focus`)
+- **W-15** When no size is given, the default size is used. (Setting: `defaultSize`, default 400×300)
+- **W-16** When no position is given, the placement strategy decides. The default is a cascade: starting at an origin, every window is shifted right and down by a fixed distance, and the first cascade slot not taken by another window is used.
+- **W-17** A new window must be on top and receive focus.
+- **W-18** The title can be changed after opening, and the screen updates with it.
 
-### 3.3 數量上限
+### 3.3 Window limit
 
-- **W-20** 預設不限制數量。（設定項：`maxWindows`，預設無）
-- **W-21** 設定上限後，最小化的視窗也計入。
-- **W-22** 達上限時再開新視窗，由淘汰策略決定處理方式。內建策略：關閉最舊且未釘選者；拒絕開啟。（設定項：`evictionStrategy`）
-- **W-23** 使用「關閉最舊」策略而所有視窗皆釘選時，允許超過上限。
-- **W-24** 命中 W-13（既有視窗）的開啟請求不觸發淘汰。
+- **W-20** By default the number of windows is not limited. (Setting: `maxWindows`, default none)
+- **W-21** Once a limit is set, minimized windows count too.
+- **W-22** When another window is opened at the limit, the eviction strategy decides what happens. Built-in strategies: close the oldest window that is not pinned; refuse to open. (Setting: `evictionStrategy`)
+- **W-23** With the "close the oldest" strategy and every window pinned, the limit may be exceeded.
+- **W-24** An open request that hits W-13 (an existing window) does not trigger eviction.
 
-### 3.4 焦點與堆疊
+### 3.4 Focus and stacking
 
-- **W-30** 在視窗內任意位置按下指標，該視窗移到最上層。只對開啟狀態有效。
-- **W-31** 焦點視窗定義為開啟中且位於最上層者。
-- **W-32** 最上層視窗被關閉或最小化後，焦點交給剩餘開啟視窗中最上層者。
-- **W-33** 堆疊以清單順序表示。對已在最上層的視窗重複聚焦不得改變任何狀態。
-- **W-34** 焦點視窗必須有可辨識的視覺狀態與對應的狀態 attribute。
+- **W-30** Pressing the pointer anywhere inside a window moves it to the top. This applies to open windows only.
+- **W-31** The focused window is the open window on top.
+- **W-32** When the top window is closed or minimized, focus goes to the topmost of the remaining open windows.
+- **W-33** Stacking is expressed by list order. Focusing the window that is already on top again must not change any state.
+- **W-34** The focused window must have a recognizable visual state and a matching state attribute.
 
-### 3.5 移動
+### 3.5 Moving
 
-- **W-40** 只能從拖曳把手（預設為標題列）拖曳。控制鈕上的操作不觸發拖曳。
-- **W-41** 移動範圍限制在邊界內。
-- **W-42** 拖曳過程中只做視覺位移；放開時才把最終位置寫回狀態。
-- **W-43** 邊界尺寸變動時，所有視窗重新限制在邊界內，至少保留拖曳把手的可抓範圍。
-- **W-44** 支援滑鼠、觸控與筆。
-- **W-45** 拖曳把手取得鍵盤焦點時，方向鍵移動視窗；加修飾鍵時使用較大步距。（設定項：`keyboardStep` 預設 10、`keyboardStepLarge` 預設 50；修飾鍵為 Shift）
-- **W-46** 個別視窗可設為不可移動。
+- **W-40** Windows can only be dragged by a drag handle (the title bar by default). Interacting with the controls does not start a drag.
+- **W-41** Movement is limited to the boundary.
+- **W-42** During a drag the window is only displaced visually; the final position is written to the state on release.
+- **W-43** When the boundary size changes, every window is limited to the boundary again, keeping at least the grab area of the drag handle reachable.
+- **W-44** Mouse, touch and pen are supported.
+- **W-45** While the drag handle has keyboard focus, the arrow keys move the window; with a modifier key the step is larger. (Settings: `keyboardStep` default 10, `keyboardStepLarge` default 50; the modifier is Shift)
+- **W-46** A window can be made immovable.
 
-### 3.6 縮放
+### 3.6 Resizing
 
-- **W-50** 提供八個方向的縮放把手。可設定啟用哪些方向。
-- **W-51** 尺寸受最小值與最大值限制，可逐視窗設定。（設定項：`minSize` 預設 200×150；`maxSize` 預設為邊界尺寸）
-- **W-52** 縮放不得超出邊界。
-- **W-53** 縮放過程中即時反映外觀；放開時才把最終尺寸寫回狀態。
-- **W-54** 縮放進行中，整個文件的游標維持縮放樣式，且不觸發視窗拖曳或內容的文字選取。
-- **W-55** 支援滑鼠、觸控與筆；提供鍵盤縮放方式。（拖曳把手取得鍵盤焦點時，Alt + 方向鍵調整右緣與下緣；步距同 W-45）
-- **W-56** 個別視窗可設為不可縮放。
+- **W-50** Resize handles are provided in eight directions. Which directions are enabled can be set.
+- **W-51** The size is limited by a minimum and a maximum, which can be set per window. (Settings: `minSize` default 200×150; `maxSize` defaults to the boundary size)
+- **W-52** Resizing must not go beyond the boundary.
+- **W-53** The appearance follows the resize live; the final size is written to the state on release.
+- **W-54** While resizing, the cursor of the whole document keeps the resize style, and neither a window drag nor text selection in the content is triggered.
+- **W-55** Mouse, touch and pen are supported, and there is a keyboard way to resize. (While the drag handle has keyboard focus, Alt + arrow keys move the right and bottom edges; steps as in W-45)
+- **W-56** A window can be made non-resizable.
 
-### 3.7 釘選
+### 3.7 Pinning
 
-- **W-60** 釘選的視窗不可關閉、不可移動。
-- **W-61** 釘選不影響縮放與最小化。縮放由 W-56 獨立控制。
-- **W-62** 釘選時關閉控制呈停用狀態並提供說明文字；以程式要求關閉時不執行，並回報未關閉。
-- **W-63** 釘選狀態必須有可辨識的視覺標示與對應的狀態 attribute。
-- **W-64** 內容元件可讀取自身視窗的釘選狀態，用於決定「動作完成後是否自動關閉」。
+- **W-60** A pinned window cannot be closed or moved.
+- **W-61** Pinning does not affect resizing or minimizing. Resizing is controlled separately by W-56.
+- **W-62** While pinned, the close control is disabled and offers an explanation; a close requested by code is not carried out and is reported as not closed.
+- **W-63** The pinned state must have a recognizable visual marker and a matching state attribute.
+- **W-64** The content component can read the pinned state of its own window, to decide whether to close automatically after an action.
 
-### 3.8 最小化與 Dock
+### 3.8 Minimizing and the dock
 
-- **W-70** 最小化後內容元件實例必須保留，只是不顯示。還原後內容的內部狀態（捲動位置、表單輸入、展開狀態）不變。
-- **W-71** 最小化的視窗不得接收鍵盤焦點，也不出現在輔助技術的閱讀順序中。
-- **W-72** 還原後視窗回到開啟狀態並位於最上層，位置與尺寸不變。
-- **W-73** Dock 列出所有最小化視窗。沒有最小化視窗時 Dock 不顯示。
-- **W-74** Dock 顯示最小化數量，清單可收合，預設展開。清單超過最大高度時可捲動。
-- **W-75** Dock 的每一列顯示圖示（若有）、標題與釘選標記。標題過長時截斷，並可取得完整標題。
-- **W-76** 啟動某一列即還原該視窗。
-- **W-77** 每一列提供關閉控制，與還原控制互為獨立的可聚焦元素。釘選的視窗其關閉控制呈停用狀態。
-- **W-78** Dock 的位置可設定。Dock 整體與每一列都可用 template 取代。
+- **W-70** After minimizing, the content component instance must be kept, only hidden. After restoring, the internal state of the content (scroll position, form input, expanded parts) is unchanged.
+- **W-71** A minimized window must not receive keyboard focus and does not appear in the reading order of assistive technologies.
+- **W-72** After restoring, the window is open again and on top, with its position and size unchanged.
+- **W-73** The dock lists every minimized window. Without minimized windows the dock is not shown.
+- **W-74** The dock shows the number of minimized windows. Its list can be collapsed and is expanded by default. A list taller than the maximum height scrolls.
+- **W-75** Every dock row shows the icon (if any), the title and the pinned marker. A long title is truncated, and the full title remains available.
+- **W-76** Activating a row restores that window.
+- **W-77** Every row has a close control, a focusable element separate from the restore control. The close control of a pinned window is disabled.
+- **W-78** The position of the dock can be set. The whole dock and every row can be replaced with templates.
 
-### 3.9 關閉與批次操作
+### 3.9 Closing and operations on all windows
 
-- **W-80** 關閉時可帶回傳值。視窗參照提供「已關閉」通知，內含回傳值。
-- **W-81** 可註冊關閉前檢查。檢查未通過時取消關閉。
-- **W-82** 「全部關閉」只關閉未釘選的視窗。
-- **W-83** 「強制全部關閉」關閉所有視窗，包含釘選與最小化，且略過關閉前檢查。
-- **W-84** 「全部最小化」將所有開啟中的視窗最小化。
+- **W-80** Closing can carry a result value. The window reference offers a "closed" notification that contains the result.
+- **W-81** Close guards can be registered. When a guard does not agree, closing is cancelled.
+- **W-82** "Close all" closes only the windows that are not pinned.
+- **W-83** "Force close all" closes every window, pinned and minimized ones included, and skips the close guards.
+- **W-84** "Minimize all" minimizes every open window.
 
-### 3.10 宿主層
+### 3.10 Host layer
 
-- **W-90** 宿主層本身不攔截指標事件，其下方的內容仍可操作；視窗本身正常接收事件。
-- **W-91** 宿主層對外只暴露一個層級設定。視窗之間的前後關係在宿主層內部解決。
-- **W-92** 邊界可指定為任意元素，不限於 viewport。
-- **W-93** 可設定邊界內的保留區域（上、右、下、左），視窗不得進入。
+- **W-90** The host layer itself does not catch pointer events, so the content below it stays usable; the windows receive events as usual.
+- **W-91** The host layer exposes a single stacking setting. The order between windows is resolved inside the host layer.
+- **W-92** The boundary can be any element, not only the viewport.
+- **W-93** A reserved area inside the boundary (top, right, bottom, left) can be set; windows must not enter it.
 
-### 3.11 定位策略
+### 3.11 Placement strategies
 
-- **W-100** 定位以策略表示，輸入為視窗尺寸、邊界、保留區域與現有視窗，輸出為位置。
-- **W-101** 內建策略：階梯排列、置中、貼齊指定邊並保留邊距。
-- **W-102** 接受使用者自訂策略。
-- **W-103** 任何策略的輸出都必須再經過邊界限制。
+- **W-100** Placement is expressed as a strategy. Its input is the window size, the boundary, the reserved area and the existing windows; its output is a position.
+- **W-101** Built-in strategies: cascade, center, and docking against a given edge with a margin.
+- **W-102** Custom strategies from the user are accepted.
+- **W-103** The output of every strategy must go through the boundary limits afterwards.
 
-### 3.12 視窗參照
+### 3.12 Window reference
 
-- **W-110** 內容元件可注入自身的視窗參照，不需要事先約定識別碼。
-- **W-111** 視窗參照提供：關閉（可帶回傳值）、最小化、還原、聚焦、切換釘選、變更標題、變更位置與尺寸，以及目前狀態的唯讀訊號。
+- **W-110** The content component can inject the reference of its own window without agreeing on an identifier beforehand.
+- **W-111** The window reference offers: close (with an optional result value), minimize, restore, focus, toggle pin, change the title, change the position and size, and read-only signals of the current state.
 
-## 4. 設定項一覽
+### 3.13 Public scope
 
-| 設定項 | 層級 | 預設 | 說明 |
+- **W-120** Applications can rely only on: the settings and the options of each open, the style contract (classes, state attributes, CSS variables), template slots, the built-in strategies and the types a custom strategy needs. Everything else is internal: it is not exported and cannot be reached through deep paths.
+- **W-121** The component builds the layer structure (host layer → frame → content, plus the dock). Applications influence it only through settings, options, CSS and template slots. They cannot insert or replace a layer in between, nor replace the window reference the content component receives.
+- **W-122** Settings cannot change once resolved. Resolving copies the objects passed in by the application and leaves the originals untouched.
+- **W-123** Public state signals are always read-only. State snapshots handed to the application and to strategy functions are immutable, so a strategy cannot change the internal state through them.
+- **W-124** The list of public symbols has a snapshot. Exporting more or fewer symbols makes the tests fail.
+
+## 4. Settings
+
+| Setting | Level | Default | Description |
 |---|---|---|---|
-| `maxWindows` | 全域／範圍 | 無上限 | 同時存在的視窗數上限 |
-| `evictionStrategy` | 全域／範圍 | 關閉最舊未釘選 | 達上限時的處理 |
-| `reopenBehavior` | 全域／範圍／實例 | `focus` | 重複開啟同識別碼時是否覆寫傳入資料 |
-| `defaultSize` | 全域／範圍 | 400×300 | 未指定尺寸時使用 |
-| `minSize`／`maxSize` | 全域／範圍／實例 | 200×150／邊界尺寸 | 縮放限制 |
-| `placement` | 全域／範圍／實例 | 階梯排列 | 定位策略 |
-| `boundary` | 全域／範圍／宿主層 | viewport | 活動範圍 |
-| `insets` | 全域／範圍／宿主層 | 全為 0 | 邊界內的保留區域 |
-| `movable`／`resizable` | 全域／範圍／實例 | 皆為是 | 是否可移動、可縮放 |
-| `resizeEdges` | 全域／範圍／實例 | 八向 | 啟用的縮放方向 |
-| `keyboardStep`／`keyboardStepLarge` | 全域／範圍 | 10／50（px） | 鍵盤移動與縮放的步距；按住 Shift 使用較大值 |
-| `cycleShortcut` | 全域／範圍 | `F6` | 視窗間循環切換的快捷鍵；加 Shift 反向；設為 `null` 停用 |
-| `closeOnEscape` | 全域／範圍／實例 | 否 | 焦點在視窗內時按 Esc 是否關閉 |
-| `dockPosition` | 全域／範圍／宿主層 | 右下 | Dock 所在角落 |
-| `labels` | 全域／範圍 | 內建文字 | 所有顯示文字與說明文字 |
+| `maxWindows` | Global / scope | No limit | Maximum number of windows at the same time |
+| `evictionStrategy` | Global / scope | Close the oldest unpinned | What happens at the limit |
+| `reopenBehavior` | Global / scope / instance | `focus` | Whether opening the same identifier again replaces the input data |
+| `defaultSize` | Global / scope | 400×300 | Used when no size is given |
+| `minSize` / `maxSize` | Global / scope / instance | 200×150 / boundary size | Resize limits |
+| `placement` | Global / scope / instance | Cascade | Placement strategy |
+| `boundary` | Global / scope / host layer | viewport | Area windows may move in |
+| `insets` | Global / scope / host layer | 0 on every side | Reserved area inside the boundary |
+| `movable` / `resizable` | Global / scope / instance | Both yes | Whether the window can be moved, resized |
+| `resizeEdges` | Global / scope / instance | All eight | Enabled resize directions |
+| `keyboardStep` / `keyboardStepLarge` | Global / scope | 10 / 50 (px) | Step of keyboard moving and resizing; Shift uses the larger value |
+| `cycleShortcut` | Global / scope | `F6` | Shortcut to cycle between windows; with Shift it goes backwards; `null` turns it off |
+| `closeOnEscape` | Global / scope / instance | No | Whether Esc closes the window that has focus |
+| `dockPosition` | Global / scope / host layer | Bottom right | Corner of the dock |
+| `labels` | Global / scope | Built-in texts | Every displayed text and description |
 
-## 5. 樣式契約
+## 5. Style contract
 
-Class（部位）：
+Classes (parts):
 
-- 宿主層與視窗：`mki-window-host`、`mki-window`、`mki-window-header`、`mki-window-icon`、`mki-window-title`、`mki-window-controls`、`mki-window-control`、`mki-window-body`、`mki-window-resize-handle`
-- Dock：`mki-window-dock`、`mki-window-dock-header`、`mki-window-dock-label`、`mki-window-dock-count`、`mki-window-dock-list`、`mki-window-dock-item`、`mki-window-dock-restore`、`mki-window-dock-title`、`mki-window-dock-pin`、`mki-window-dock-close`
+- Host layer and window: `mki-window-host`, `mki-window`, `mki-window-header`, `mki-window-icon`, `mki-window-title`, `mki-window-controls`, `mki-window-control`, `mki-window-body`, `mki-window-resize-handle`
+- Dock: `mki-window-dock`, `mki-window-dock-header`, `mki-window-dock-label`, `mki-window-dock-count`, `mki-window-dock-list`, `mki-window-dock-item`, `mki-window-dock-restore`, `mki-window-dock-title`, `mki-window-dock-pin`, `mki-window-dock-close`
 
-狀態 attribute：
+State attributes:
 
-- 視窗：`data-state`（`open`／`minimized`）、`data-focused`、`data-pinned`、`data-dragging`、`data-resizing`
-- 縮放把手：`data-edge`（八個方向之一：`n`、`ne`、`e`、`se`、`s`、`sw`、`w`、`nw`）
-- 控制鈕：`data-action`（`pin`／`minimize`／`close`）；停用以 `aria-disabled="true"` 表達，釘選鈕以 `aria-pressed` 表達
-- 宿主層：`data-boundary`（`viewport`／`parent`／`element`）
-- Dock：`data-expanded`、`data-position`（`top-left`／`top-right`／`bottom-left`／`bottom-right`）；Dock 的列：`data-pinned`
-- 文件根元素（互動進行中才存在）：`data-mki-window-resizing`（值為縮放方向）、`data-mki-window-dragging`
+- Window: `data-state` (`open` / `minimized`), `data-focused`, `data-pinned`, `data-dragging`, `data-resizing`
+- Resize handle: `data-edge` (one of the eight directions: `n`, `ne`, `e`, `se`, `s`, `sw`, `w`, `nw`)
+- Control: `data-action` (`pin` / `minimize` / `close`); disabled is expressed with `aria-disabled="true"`, the pin control uses `aria-pressed`
+- Host layer: `data-boundary` (`viewport` / `parent` / `element`)
+- Dock: `data-expanded`, `data-position` (`top-left` / `top-right` / `bottom-left` / `bottom-right`); dock rows: `data-pinned`
+- Document root element (only while an interaction is in progress): `data-mki-window-resizing` (its value is the resize direction), `data-mki-window-dragging`
 
-布林狀態一律以「attribute 是否存在」表達（`data-focused`、`data-pinned`、`data-dragging`、`data-resizing`、`data-expanded`），不寫 `true`／`false`。
+Boolean states are always expressed by whether the attribute is present (`data-focused`, `data-pinned`, `data-dragging`, `data-resizing`, `data-expanded`), never with `true` / `false`.
 
-CSS 變數（皆可在任一祖先元素上覆寫；未設定時退回全域主題變數）：
+CSS variables (all can be overridden on any ancestor element; when unset they fall back to the global theme variables):
 
-| 變數 | 預設 | 用途 |
+| Variable | Default | Purpose |
 |---|---|---|
-| `--mki-window-host-z` | `1000` | 宿主層的層級（對外唯一的層級設定） |
-| `--mki-window-bg`／`--mki-window-fg` | `--mki-color-surface`／`--mki-color-on-surface` | 視窗與 Dock 的底色、文字色 |
-| `--mki-window-border` | `--mki-color-border` | 邊框與分隔線 |
-| `--mki-window-radius` | `--mki-radius` | 圓角 |
-| `--mki-window-shadow`／`--mki-window-shadow-focused` | `--mki-shadow`／`--mki-shadow-raised` | 一般與焦點視窗的陰影 |
-| `--mki-window-accent` | `--mki-color-accent` | 焦點與釘選標示 |
-| `--mki-window-header-height` | `2.25rem` | 標題列高度 |
-| `--mki-window-header-bg`／`--mki-window-header-fg` | `--mki-color-surface-muted`／`--mki-color-muted` | 標題列底色、非焦點時的文字色 |
-| `--mki-window-body-padding` | `0.75rem` | 內容區內距 |
-| `--mki-window-resize-handle-size` | `8px` | 縮放把手的感應寬度 |
-| `--mki-window-dock-width`／`--mki-window-dock-max-height`／`--mki-window-dock-offset` | `15rem`／`15rem`／`1rem` | Dock 寬度、清單最大高度、與邊界的距離 |
+| `--mki-window-host-z` | `1000` | Stacking level of the host layer (the only stacking setting exposed) |
+| `--mki-window-bg` / `--mki-window-fg` | `--mki-color-surface` / `--mki-color-on-surface` | Background and text color of windows and the dock |
+| `--mki-window-border` | `--mki-color-border` | Borders and separators |
+| `--mki-window-radius` | `--mki-radius` | Corner radius |
+| `--mki-window-shadow` / `--mki-window-shadow-focused` | `--mki-shadow` / `--mki-shadow-raised` | Shadow of regular and focused windows |
+| `--mki-window-accent` | `--mki-color-accent` | Focus and pinned markers |
+| `--mki-window-header-height` | `2.25rem` | Title bar height |
+| `--mki-window-header-bg` / `--mki-window-header-fg` | `--mki-color-surface-muted` / `--mki-color-muted` | Title bar background, text color when not focused |
+| `--mki-window-body-padding` | `0.75rem` | Padding of the content area |
+| `--mki-window-resize-handle-size` | `8px` | Sensitive width of the resize handles |
+| `--mki-window-dock-width` / `--mki-window-dock-max-height` / `--mki-window-dock-offset` | `15rem` / `15rem` / `1rem` | Dock width, maximum list height, distance from the boundary |
 
-由行為層寫在宿主層上的唯讀變數：`--mki-window-inset-top`、`-right`、`-bottom`、`-left`（保留區域，Dock 定位時使用）。
+Read-only variables the behavior layer writes on the host layer: `--mki-window-inset-top`, `-right`, `-bottom`, `-left` (the reserved area, used to position the dock).
 
-全域主題變數（`styles/theme.css`）：`--mki-font`、`--mki-font-size`、`--mki-radius`、`--mki-radius-small`、`--mki-duration`、`--mki-easing`、`--mki-color-surface`、`--mki-color-surface-muted`、`--mki-color-on-surface`、`--mki-color-muted`、`--mki-color-border`、`--mki-color-hover`、`--mki-color-accent`、`--mki-color-on-accent`、`--mki-color-danger`、`--mki-color-on-danger`、`--mki-shadow`、`--mki-shadow-raised`。明暗主題預設跟隨系統；在任一元素設 `data-mki-theme="light"` 或 `"dark"` 可固定。
+Global theme variables (`styles/theme.css`): `--mki-font`, `--mki-font-size`, `--mki-radius`, `--mki-radius-small`, `--mki-duration`, `--mki-easing`, `--mki-color-surface`, `--mki-color-surface-muted`, `--mki-color-on-surface`, `--mki-color-muted`, `--mki-color-border`, `--mki-color-hover`, `--mki-color-accent`, `--mki-color-on-accent`, `--mki-color-danger`, `--mki-color-on-danger`, `--mki-shadow`, `--mki-shadow-raised`. Light and dark themes follow the system by default; setting `data-mki-theme="light"` or `"dark"` on any element fixes one.
 
-行為層以 inline style 寫入、不屬於外觀的部分：宿主層的定位、`pointer-events: none` 與 `z-index: var(--mki-window-host-z, 1000)`；視窗的位置、尺寸、`z-index`、拖曳中的 `transform`、`pointer-events`（開啟中 `auto`、最小化 `none`）、最小化時的 `visibility: hidden`；Dock 的 `pointer-events: auto`；自訂 Dock template 外層容器的 `display: contents` 與 `pointer-events: auto`；拖曳與縮放把手的 `touch-action: none`。
+Parts the behavior layer writes as inline styles, which are not appearance: the positioning of the host layer, its `pointer-events: none` and `z-index: var(--mki-window-host-z, 1000)`; the position, size, `z-index`, `transform` during a drag and `pointer-events` of windows (`auto` when open, `none` when minimized), and `visibility: hidden` when minimized; `pointer-events: auto` of the dock; `display: contents` and `pointer-events: auto` of the container around a custom dock template; `touch-action: none` of drag and resize handles.
 
-## 6. 無障礙
+## 6. Accessibility
 
-- 視窗角色為非強制回應的對話框，並以標題作為名稱。
-- 開啟與還原時焦點移入視窗；關閉後焦點歸還到開啟前的元素，該元素不存在時交給下一個焦點視窗。
-- 控制鈕皆為原生按鈕，有可讀名稱；停用時以狀態表達，不只靠外觀。
-- Dock 為清單結構；每列的還原與關閉是兩個獨立按鈕。
-- 提供在視窗之間循環切換的鍵盤操作（快捷鍵可設定）。
+- The window role is a non-modal dialog, named by its title.
+- Opening and restoring move focus into the window; after closing, focus returns to the element that had it before opening, or to the next focused window when that element is gone.
+- Every control is a native button with a readable name; disabled is expressed as state, not by appearance alone.
+- The dock is a list; the restore and close controls of a row are two separate buttons.
+- A keyboard way to cycle between windows is provided (the shortcut can be set).
 
-鍵盤操作一覽：
+Keyboard interaction:
 
-| 按鍵 | 焦點位置 | 動作 |
+| Key | Focus | Action |
 |---|---|---|
-| `F6`／`Shift`+`F6`（`cycleShortcut`） | 任何位置 | 依開啟順序切換到下一個／上一個開啟中的視窗；焦點在所有視窗之外時，進入最上層視窗 |
-| `Tab`／`Shift`+`Tab` | 視窗內 | 依序為拖曳把手（標題列）、釘選、最小化、關閉、內容 |
-| 方向鍵 | 拖曳把手 | 移動 `keyboardStep`；加 `Shift` 移動 `keyboardStepLarge` |
-| `Alt`+方向鍵 | 拖曳把手 | 調整右緣與下緣，步距同上；加 `Shift` 使用較大步距 |
-| `Enter`／`Space` | 控制鈕、Dock 的列 | 啟動該控制 |
-| `Esc` | 視窗內 | `closeOnEscape` 為是時關閉視窗 |
+| `F6` / `Shift`+`F6` (`cycleShortcut`) | Anywhere | Moves to the next / previous open window in opening order; when focus is outside every window, it enters the window on top |
+| `Tab` / `Shift`+`Tab` | Inside a window | In order: drag handle (title bar), pin, minimize, close, content |
+| Arrow keys | Drag handle | Move by `keyboardStep`; with `Shift` by `keyboardStepLarge` |
+| `Alt`+arrow keys | Drag handle | Move the right and bottom edges by the same step; `Shift` uses the larger step |
+| `Enter` / `Space` | Control, dock row | Activates the control |
+| `Esc` | Inside a window | Closes the window when `closeOnEscape` is on |
 
-## 7. 已知陷阱
+## 7. Known pitfalls
 
-- **雙重位移**：拖曳工具回報的是相對於元素原位的偏移量。若視窗同時以絕對位置定位，放開後必須把偏移量併入位置並歸零，否則下一次拖曳會跳動。
-- **堆疊值無限成長**：用遞增數字表示前後關係時，每次聚焦都會加大數值。以清單順序表示可避免。
-- **堆疊環境**：宿主層本身會形成獨立的堆疊環境，視窗內部的層級數值對外沒有意義。對外只需一個層級設定。
-- **階梯位置重疊**：以「目前視窗數量」推算階梯位置，在關閉部分視窗後會與既有視窗重疊。應改為尋找未被佔用的位置。
-- **邊界變動**：viewport 縮小後，未重新限制的視窗會停留在畫面外而無法取回。
-- **範圍洩漏**：管理器若為全域單例，視窗不會隨頁面或情境切換而消失，使用端必須手動清空。局部範圍可從根本避免。
-- **最小化的實作方式**：為保留內容狀態，最小化不可銷毀內容元件。隱藏的同時要排除焦點與輔助技術存取。
-- **巢狀按鈕**：清單列本身是按鈕時，內部不可再放按鈕。還原與關閉要拆成並列的兩個控制。
-- **縮放時的事件遺失**：指標移出視窗或進入 iframe 時會收不到移動事件。使用指標擷取處理。
-- **只用外觀停用**：釘選時僅把關閉鈕變淡不夠，必須同時阻擋操作並提供說明。
+- **Double displacement**: drag tools report an offset relative to the element's original place. When the window is also positioned absolutely, the offset must be folded into the position and reset on release, or the next drag jumps.
+- **Ever-growing stacking values**: expressing order with increasing numbers makes the values grow with every focus. List order avoids that.
+- **Stacking context**: the host layer forms its own stacking context, so the stacking values inside windows mean nothing outside. One stacking setting outside is enough.
+- **Overlapping cascade slots**: deriving the cascade slot from the current number of windows overlaps existing windows after some are closed. Look for a free slot instead.
+- **Boundary changes**: after the viewport shrinks, windows that are not limited again stay off screen and cannot be reached.
+- **Scope leaks**: when the manager is a global singleton, windows do not disappear when the page or context changes, and the application must clear them by hand. Scopes avoid this at the root.
+- **How to minimize**: to keep the content state, minimizing must not destroy the content component. While hidden, it must also be excluded from focus and assistive technologies.
+- **Nested buttons**: when a list row is itself a button, it cannot contain another button. Restore and close must be two controls side by side.
+- **Lost events while resizing**: moves stop arriving when the pointer leaves the window or enters an iframe. Use pointer capture.
+- **Disabled by appearance only**: fading the close button of a pinned window is not enough; the action must be blocked and explained as well.
 
-## 8. 驗收情境
+## 8. Acceptance scenarios
 
-1. 開啟甲、再開啟乙：乙在最上層。點擊甲：甲在最上層。關閉甲：焦點移到乙。
-2. 以相同識別碼開啟兩次：只存在一個實例，第二次只會聚焦；傳入資料依 `reopenBehavior` 決定是否更新。
-3. 在內容中輸入文字並捲動，最小化後還原：輸入與捲動位置不變，視窗位置與尺寸不變。
-4. 上限設為 3 並開啟第 4 個：最舊的未釘選視窗被關閉。三個皆釘選時：共存 4 個。
-5. 釘選後：拖曳無效、關閉無效並有說明、最小化有效。
-6. 「全部關閉」後只剩釘選視窗；「強制全部關閉」後清單為空。
-7. 縮放到極限：尺寸停在最小值或最大值，且不超出邊界。
-8. 縮小 viewport：所有視窗的拖曳把手仍在可視範圍內。
-9. 在視窗以外的區域操作宿主層下方的內容：操作正常生效。
-10. 局部範圍銷毀：其下視窗全部消失，其他範圍的視窗不受影響。
-11. 關閉前檢查回報不可關閉：視窗維持開啟。
-12. 僅用鍵盤完成：切換視窗、移動、縮放、最小化、還原、關閉。
+1. Open Alpha, then Beta: Beta is on top. Click Alpha: Alpha is on top. Close Alpha: focus moves to Beta.
+2. Open with the same identifier twice: only one instance exists and the second call only focuses it; `reopenBehavior` decides whether the input data is updated.
+3. Type into the content and scroll it, minimize and restore: the input and the scroll position are unchanged, and so are the position and size of the window.
+4. Limit set to 3, open a fourth window: the oldest unpinned window closes. With all three pinned: four windows coexist.
+5. After pinning: dragging does nothing, closing does nothing and is explained, minimizing works.
+6. After "close all" only pinned windows remain; after "force close all" the list is empty.
+7. Resize to the limit: the size stops at the minimum or maximum and does not leave the boundary.
+8. Shrink the viewport: the drag handle of every window stays in view.
+9. Use the content below the host layer outside the windows: it works as usual.
+10. Destroy a scope: all of its windows disappear; windows of other scopes are unaffected.
+11. A close guard reports that the window cannot close: the window stays open.
+12. Keyboard only: switch windows, move, resize, minimize, restore, close.
 
-## 9. 不在範圍與後續
+## 9. Out of scope and follow-ups
 
-不在範圍：強制回應對話框、分頁式或停駐式版面配置。
+Out of scope: modal dialogs, tabbed or docked layouts.
 
-之後可選配：最大化與還原、邊緣吸附、位置與尺寸的持久化、多視窗平鋪排列。
+Possible later options: maximize and restore, snapping to edges, persisting position and size, tiling several windows.
 
-## 10. 待決事項
+## 10. Open questions
 
-### 10.1 已決定（實作時定案，可再調整）
+### 10.1 Decided (settled during implementation, may still change)
 
-原列的三項：
+The three items listed originally:
 
-- **鍵盤步距的預設值**：`keyboardStep` 10 px、`keyboardStepLarge` 50 px；較大步距的修飾鍵為 `Shift`。移動與縮放共用。
-- **視窗間循環切換的預設快捷鍵**：`F6`（下一個）與 `Shift`+`F6`（上一個），沿用桌面環境切換面板的慣例，且不與瀏覽器、文字輸入的常用快捷鍵衝突。設定項 `cycleShortcut` 可改（寫法如 `ctrl+F6`、`alt+w`），設為 `null` 停用。切換順序為開啟順序，不是堆疊順序，連續按才會走完一輪。
-- **階梯排列的起點與偏移**：不做成 CSS 變數，也不另列設定項，而是階梯策略本身的參數：`cascadePlacement({ origin, offset })`，預設起點 (24, 24)、偏移 (28, 28)。理由：這是行為（影響「位置是否被佔用」的判斷），依設計原則第 5 節走設定而非 CSS 變數。
+- **Default keyboard steps**: `keyboardStep` 10 px, `keyboardStepLarge` 50 px; the modifier for the larger step is `Shift`. Moving and resizing share them.
+- **Default shortcut to cycle between windows**: `F6` (next) and `Shift`+`F6` (previous), following the desktop convention for switching panes, and not clashing with common browser or text input shortcuts. The `cycleShortcut` setting changes it (written as `ctrl+F6`, `alt+w`); `null` turns it off. The cycle follows opening order, not stacking order, so pressing repeatedly goes through every window once.
+- **Origin and offset of the cascade**: neither CSS variables nor separate settings, but parameters of the cascade strategy itself: `cascadePlacement({ origin, offset })`, default origin (24, 24), offset (28, 28). Reason: this is behavior (it affects whether a slot counts as taken), so following section 5 of the design principles it is a setting, not a CSS variable.
 
-實作過程中另外做的決定：
+Decisions made during implementation:
 
-- **鍵盤縮放（W-55）**：拖曳把手取得焦點時按 `Alt`+方向鍵，移動視窗的右緣與下緣。不讓八個縮放把手各自可聚焦，避免每個視窗多出八個 Tab 停靠點。
-- **關閉前檢查（W-81）可以非同步**：檢查函式回傳 `boolean` 或 `Promise<boolean>`，因此「要求關閉」回傳 `Promise<boolean>`（W-62 的「回報未關閉」即 `false`）。檢查丟出例外視為不通過。
-- **局部範圍的生命週期（W-04）**：範圍跟著提供它的 injector。放在元件的 providers 時，元件銷毀即關閉其下所有視窗；放在 route 的 providers 時，Angular 不會在離開頁面時銷毀 route 的 injector，範圍與視窗會保留到再次進入該頁面（直到 app 結束）。兩種情況都有測試。
-- **自訂 Dock 的指標事件（W-78）**：宿主層的 `pointer-events: none` 會被繼承，因此自訂 Dock template 由一層 `display: contents; pointer-events: auto` 的容器包住，使用端不需要自己設定。
-- **不經過關閉前檢查的情況**：淘汰（W-22）、強制全部關閉（W-83）、局部範圍銷毀（W-04）。淘汰發生在同步的開啟流程中，無法等待非同步檢查。
-- **拒絕開啟（W-22）**：`open()` 回傳 `null`。
-- **重複開啟且 `reopenBehavior` 為 `update`（W-14）**：只有這次呼叫有提供傳入資料時才覆寫；未提供則不變更。標題等其他選項一律不變更。
-- **傳入資料的型別檢查（W-11）**：編譯期以內容元件的 signal input 推導型別；執行期再檢查每個 key 都是該元件的 input，不是則丟出錯誤。必填 input 是否有提供，編譯期無法判斷。
-- **圖示（W-02）**：文字（emoji 或 icon font 的 ligature）或 template。
-- **最小化的做法（W-70、W-71）**：`visibility: hidden` 加上 `inert` 與 `aria-hidden`，不用 `display: none`，因為部分瀏覽器會在 `display: none` 時重設捲動位置。
-- **邊界尺寸變動（W-43）**：只重新限制位置，不自動縮小視窗。視窗比邊界大時貼齊邊界左上角，確保拖曳把手可抓。
-- **鍵盤焦點移入視窗也會讓它移到最上層**：W-30 只規定指標按下；為了讓「焦點視窗」與鍵盤焦點所在一致，`focusin` 也會觸發。
-- **開啟與還原時焦點落在視窗本身**（不是視窗內第一個可聚焦元素）。
-- **布林狀態 attribute** 以是否存在表達，見第 5 節。
-- **未載入 stylesheet 時**：宿主層的定位、視窗的位置、尺寸、堆疊、指標穿透、鍵盤操作照常（有測試在停用 stylesheet 的狀態下驗證宿主層）；但縮放把手沒有幾何（寬高來自 stylesheet），以指標縮放需要使用端自行為 `.mki-window-resize-handle[data-edge]` 定位。
+- **Keyboard resizing (W-55)**: while the drag handle has focus, `Alt`+arrow keys move the right and bottom edges of the window. The eight resize handles are not focusable each, which would add eight Tab stops per window.
+- **Close guards (W-81) can be asynchronous**: a guard returns `boolean` or `Promise<boolean>`, so a close request returns `Promise<boolean>` (the "reported as not closed" of W-62 is `false`). A guard that throws counts as not agreeing.
+- **Lifetime of a scope (W-04)**: the scope follows the injector that provides it. In the providers of a component, destroying the component closes every window under it. In the providers of a route, Angular does not destroy the route injector when the user leaves the page, so the scope and its windows stay until the page is visited again (until the app ends). Both cases are tested.
+- **Pointer events of a custom dock (W-78)**: the `pointer-events: none` of the host layer is inherited, so a custom dock template is wrapped in a `display: contents; pointer-events: auto` container, and applications need not set it themselves.
+- **Cases that skip close guards**: eviction (W-22), force close all (W-83), destroying a scope (W-04). Eviction happens inside the synchronous open flow, which cannot wait for asynchronous guards.
+- **Refusing to open (W-22)**: `open()` returns `null`.
+- **Reopening with `reopenBehavior` set to `update` (W-14)**: the input data is replaced only when this call provides input data; otherwise nothing changes. Other options such as the title never change.
+- **Type checking of input data (W-11)**: at compile time the type is derived from the signal inputs of the content component; at runtime every key is checked to be an input of that component, otherwise an error is thrown. Whether required inputs are provided cannot be checked at compile time.
+- **Icon (W-02)**: text (an emoji or an icon font ligature) or a template.
+- **How to minimize (W-70, W-71)**: `visibility: hidden` plus `inert` and `aria-hidden`, not `display: none`, because some browsers reset the scroll position under `display: none`.
+- **Boundary size changes (W-43)**: positions are limited again, but windows are not shrunk automatically. A window larger than the boundary is anchored to its top-left corner, so the drag handle stays within reach.
+- **Keyboard focus entering a window also brings it to the top**: W-30 only mentions pressing the pointer; to keep the "focused window" in line with keyboard focus, `focusin` triggers it too.
+- **Opening and restoring put focus on the window itself** (not on its first focusable element).
+- **Boolean state attributes** are expressed by presence, see section 5.
+- **Public scope (W-120 to W-124)**: `MkiWindowRef` is an abstract class; its implementation stays internal and only the manager creates it. The `config`, `store` and `activate()` members of the manager became internal. The settings type `MkiWindowConfigInput` was renamed to `MkiWindowConfig`; the fully resolved settings are used internally only. Internal state uses ES `#private`; members that templates or other classes must reach are marked `@internal` and removed from the type declarations by `stripInternal` at build time. Freezing goes as far as the geometry of window snapshots; `data`, the content component and the icon belong to the application and are kept as given. The snapshot of the export list is `projects/components/window/public-api.golden.ts`, updated with `npm run api:update`.
+- **Without the stylesheet**: the positioning of the host layer, the position, size and stacking of windows, pointer pass-through and keyboard interaction keep working (tests check the host layer with the stylesheet disabled); but the resize handles have no geometry (width and height come from the stylesheet), so resizing with the pointer needs the application to position `.mki-window-resize-handle[data-edge]` itself.
 
-### 10.2 尚未決定
+### 10.2 Not decided yet
 
-- 邊界縮小後，是否要把超出邊界的視窗自動縮小到邊界內（目前只移動、不縮小，見上）。
-- 是否提供標題列的 template slot（目前可用 `mkiWindowDragHandle` 在內容中自訂拖曳把手，但標題列本身固定）。
-- 是否提供「開啟時焦點落在第一個可聚焦元素」的選項。
-- 伺服器端渲染尚未實際驗證（程式碼未直接存取全域物件，但沒有跑過 SSR）。
-- npm 套件名稱（暫用 `@mki-ng/components`）。
+- Whether windows that end up beyond a shrunken boundary should be shrunk into it automatically (currently they are only moved, not shrunk, see above).
+- Whether to offer a template slot for the title bar (currently `mkiWindowDragHandle` makes custom drag handles inside the content possible, but the title bar itself is fixed).
+- Whether to offer an option that puts focus on the first focusable element when opening.
+- Server-side rendering is not verified yet (the code does not access global objects directly, but SSR has never been run).
+- The npm package name (provisionally `@mki-ng/components`).

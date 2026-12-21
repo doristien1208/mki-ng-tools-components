@@ -6,9 +6,15 @@ import {
   MkiWindowSize,
 } from './types';
 
-export const MKI_WINDOW_NO_INSETS: MkiWindowInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+/** @internal */
+export const MKI_WINDOW_NO_INSETS: MkiWindowInsets = Object.freeze({
+  top: 0,
+  right: 0,
+  bottom: 0,
+  left: 0,
+});
 
-/** The part of the boundary that windows may occupy: the boundary minus the reserved insets. */
+/** @internal The part of the boundary that windows may occupy: the boundary minus the reserved insets. */
 export function usableArea(bounds: MkiWindowSize, insets: MkiWindowInsets): MkiWindowRect {
   return {
     x: insets.left,
@@ -24,6 +30,7 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /**
+ * @internal
  * Keeps a window inside the area.
  *
  * A window larger than the area cannot fit. It is then anchored to the top-left corner of the
@@ -43,6 +50,7 @@ export function constrainPosition(
 }
 
 /**
+ * @internal
  * Applies the minimum and maximum size. The area is an implicit maximum, but the minimum wins
  * when the area is smaller than the minimum.
  */
@@ -59,6 +67,7 @@ export function constrainSize(
   return width === size.width && height === size.height ? size : { width, height };
 }
 
+/** @internal */
 export interface MkiWindowResizeLimits {
   readonly minSize: MkiWindowSize;
   readonly maxSize: MkiWindowSize | null;
@@ -66,6 +75,7 @@ export interface MkiWindowResizeLimits {
 }
 
 /**
+ * @internal
  * Moves the given edge of a rectangle by a pointer delta.
  *
  * The opposite edge stays where it is. The result respects the size limits and never leaves
@@ -104,10 +114,12 @@ export function resizeRect(
   return { x, y, width, height };
 }
 
+/** @internal */
 export function samePoint(a: MkiWindowPoint, b: MkiWindowPoint): boolean {
   return a.x === b.x && a.y === b.y;
 }
 
+/** @internal */
 export function sameSize(a: MkiWindowSize, b: MkiWindowSize): boolean {
   return a.width === b.width && a.height === b.height;
 }

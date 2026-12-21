@@ -43,3 +43,6 @@ testem.log
 # System files
 .DS_Store
 Thumbs.db
+
+# Traditional Chinese copy of the docs, kept for local reading only
+/docs-zh/

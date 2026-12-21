@@ -33,6 +33,7 @@ export interface MkiWindowDockItemContext {
  */
 @Directive({ selector: 'ng-template[mkiWindowDock]' })
 export class MkiWindowDockTemplate {
+  /** @internal */
   readonly template = inject<TemplateRef<MkiWindowDockContext>>(TemplateRef);
 
   static ngTemplateContextGuard(
@@ -52,6 +53,7 @@ export class MkiWindowDockTemplate {
  */
 @Directive({ selector: 'ng-template[mkiWindowDockItem]' })
 export class MkiWindowDockItemTemplate {
+  /** @internal */
   readonly template = inject<TemplateRef<MkiWindowDockItemContext>>(TemplateRef);
 
   static ngTemplateContextGuard(
@@ -64,7 +66,10 @@ export class MkiWindowDockItemTemplate {
 
 let nextDockId = 0;
 
-/** The list of minimized windows. `<mki-window-host>` shows it while there is at least one. */
+/**
+ * @internal
+ * The list of minimized windows. `<mki-window-host>` shows it while there is at least one.
+ */
 @Component({
   selector: 'mki-window-dock',
   imports: [NgTemplateOutlet],
@@ -148,7 +153,7 @@ export class MkiWindowDock {
   /** Replaces the content of every row. */
   readonly itemTemplate = input<TemplateRef<MkiWindowDockItemContext> | undefined>();
 
-  protected readonly labels = inject(MkiWindowManager).config.labels;
+  protected readonly labels = inject(MkiWindowManager)._config.labels;
   protected readonly listId = `mki-window-dock-list-${++nextDockId}`;
   /** The list is shown until the user collapses it. */
   protected readonly expanded = signal(true);

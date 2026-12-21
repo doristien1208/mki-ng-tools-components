@@ -48,59 +48,59 @@ export class AppComponent {
     });
     if (ref && !existed) {
       void ref.closed.then((result) =>
-        this.addLog(`「${ref.title()}」已關閉，回傳值：${result ?? '（無）'}`),
+        this.addLog(`"${ref.title()}" closed with result: ${result ?? '(none)'}`),
       );
     }
   }
 
   protected openNumbered(): void {
-    this.open(`視窗 ${++this.counter}`);
+    this.open(`Window ${++this.counter}`);
   }
 
   protected openSingleton(): void {
-    this.open('單一實例', {
+    this.open('Singleton', {
       id: 'singleton',
       icon: '◎',
-      data: { note: '單一實例', revision: ++this.singletonRevision },
+      data: { note: 'Singleton', revision: ++this.singletonRevision },
       reopenBehavior: this.reopenBehavior(),
     });
   }
 
   protected openCentered(): void {
-    this.open(`置中 ${++this.counter}`, { placement: centerPlacement() });
+    this.open(`Centered ${++this.counter}`, { placement: centerPlacement() });
   }
 
   protected openDockedRight(): void {
-    this.open(`貼右 ${++this.counter}`, { placement: edgePlacement({ edge: 'right', margin: 24 }) });
+    this.open(`Right edge ${++this.counter}`, { placement: edgePlacement({ edge: 'right', margin: 24 }) });
   }
 
   protected openFixed(): void {
-    this.open(`不可移動也不可縮放 ${++this.counter}`, { movable: false, resizable: false });
+    this.open(`Not movable or resizable ${++this.counter}`, { movable: false, resizable: false });
   }
 
   protected openHorizontal(): void {
-    this.open(`只能橫向縮放 ${++this.counter}`, { resizeEdges: ['e', 'w'] });
+    this.open(`Horizontal resize only ${++this.counter}`, { resizeEdges: ['e', 'w'] });
   }
 
   protected openLimited(): void {
-    this.open(`尺寸上限 480×360 ${++this.counter}`, {
+    this.open(`Size limits 480×360 ${++this.counter}`, {
       maxSize: { width: 480, height: 360 },
       minSize: { width: 260, height: 200 },
     });
   }
 
   protected openEscapable(): void {
-    this.open(`Esc 可關閉 ${++this.counter}`, { closeOnEscape: true });
+    this.open(`Closes on Esc ${++this.counter}`, { closeOnEscape: true });
   }
 
   protected async closeAll(): Promise<void> {
     await this.manager.closeAll();
-    this.addLog(`全部關閉：剩 ${this.manager.windows().length} 個視窗`);
+    this.addLog(`Close all: ${this.manager.windows().length} window(s) left`);
   }
 
   protected forceCloseAll(): void {
     this.manager.forceCloseAll();
-    this.addLog('強制全部關閉');
+    this.addLog('Force close all');
   }
 
   protected setTheme(theme: Theme): void {

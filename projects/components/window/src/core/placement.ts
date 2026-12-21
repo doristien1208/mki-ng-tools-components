@@ -1,5 +1,6 @@
 import { MkiWindowInsets, MkiWindowPoint, MkiWindowRecord, MkiWindowRect, MkiWindowSize } from './types';
 
+/** What a placement strategy gets to see. The context and everything in it is frozen. */
 export interface MkiWindowPlacementContext {
   /** Size of the window being placed. */
   readonly size: MkiWindowSize;

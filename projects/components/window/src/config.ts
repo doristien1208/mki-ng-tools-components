@@ -27,7 +27,7 @@ export type MkiWindowBoundary =
 
 export type MkiWindowDockPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
-/** Every text the window parts show or announce. One language, replaceable as a whole. */
+/** Every text the window parts show or announce. Replace them to localize the windows. */
 export interface MkiWindowLabels {
   /** Name of the close control. */
   readonly close: string;
@@ -48,44 +48,66 @@ export interface MkiWindowLabels {
   readonly closeWindow: (title: string) => string;
 }
 
+/**
+ * Window settings. Every setting is optional: what is left out is inherited from the
+ * surrounding injector, and ultimately from the built-in defaults. `insets` and `labels` are
+ * merged key by key.
+ */
 export interface MkiWindowConfig {
-  /** Maximum number of windows, minimized ones included. `null`: no limit. */
-  readonly maxWindows: number | null;
-  /** Decides what happens when the limit is reached. */
-  readonly evictionStrategy: MkiWindowEvictionStrategy;
-  /** Whether opening an existing identifier again replaces the data of that window. */
-  readonly reopenBehavior: MkiWindowReopenBehavior;
-  readonly defaultSize: MkiWindowSize;
-  readonly minSize: MkiWindowSize;
-  /** `null`: as large as the boundary. */
-  readonly maxSize: MkiWindowSize | null;
-  readonly placement: MkiWindowPlacementStrategy;
-  readonly boundary: MkiWindowBoundary;
-  readonly insets: MkiWindowInsets;
-  readonly movable: boolean;
-  readonly resizable: boolean;
-  readonly resizeEdges: readonly MkiWindowResizeEdge[];
-  /** Distance of one arrow key press, for moving and resizing. */
-  readonly keyboardStep: number;
-  /** Distance of one arrow key press while Shift is held. */
-  readonly keyboardStepLarge: number;
-  readonly closeOnEscape: boolean;
+  /** Maximum number of windows, minimized ones included. `null`: no limit. Default `null`. */
+  readonly maxWindows?: number | null;
+  /** Decides what happens when the limit is reached. Default `evictOldestUnpinned()`. */
+  readonly evictionStrategy?: MkiWindowEvictionStrategy;
+  /** Whether opening an existing identifier again replaces its data. Default `'focus'`. */
+  readonly reopenBehavior?: MkiWindowReopenBehavior;
+  /** Size of a new window. Default 400 × 300. */
+  readonly defaultSize?: MkiWindowSize;
+  /** Default 200 × 150. */
+  readonly minSize?: MkiWindowSize;
+  /** `null`: as large as the boundary. Default `null`. */
+  readonly maxSize?: MkiWindowSize | null;
+  /** Decides where a new window goes. Default `cascadePlacement()`. */
+  readonly placement?: MkiWindowPlacementStrategy;
+  /** Where windows may go. Default `'viewport'`. */
+  readonly boundary?: MkiWindowBoundary;
+  /** Reserved space inside the boundary that windows stay out of. Default 0 on every side. */
+  readonly insets?: Partial<MkiWindowInsets>;
+  /** Default `true`. */
+  readonly movable?: boolean;
+  /** Default `true`. */
+  readonly resizable?: boolean;
+  /** Edges that resize the window. Default: all eight. */
+  readonly resizeEdges?: readonly MkiWindowResizeEdge[];
+  /** Distance of one arrow key press, for moving and resizing. Default `10`. */
+  readonly keyboardStep?: number;
+  /** Distance of one arrow key press while Shift is held. Default `50`. */
+  readonly keyboardStepLarge?: number;
+  /** Whether Esc closes the window that has focus. Default `false`. */
+  readonly closeOnEscape?: boolean;
   /**
    * Shortcut that moves focus to the next window; adding Shift goes backwards.
-   * Written as `F6`, `ctrl+F6`, `alt+w`. `null` turns the shortcut off.
+   * Written as `F6`, `ctrl+F6`, `alt+w`. `null` turns the shortcut off. Default `'F6'`.
    */
-  readonly cycleShortcut: string | null;
-  readonly dockPosition: MkiWindowDockPosition;
-  readonly labels: MkiWindowLabels;
+  readonly cycleShortcut?: string | null;
+  /** Corner of the dock. Default `'bottom-right'`. */
+  readonly dockPosition?: MkiWindowDockPosition;
+  /** Texts of the window parts. Default: English. */
+  readonly labels?: Partial<MkiWindowLabels>;
 }
 
-/** A partial config. Nested objects (`insets`, `labels`) are merged key by key. */
-export type MkiWindowConfigInput = Partial<Omit<MkiWindowConfig, 'insets' | 'labels'>> & {
-  readonly insets?: Partial<MkiWindowInsets>;
-  readonly labels?: Partial<MkiWindowLabels>;
+/** @internal The settings with every value filled in. Frozen. */
+export type MkiWindowResolvedConfig = {
+  readonly [K in Exclude<keyof MkiWindowConfig, 'insets' | 'labels'>]-?: Exclude<
+    MkiWindowConfig[K],
+    undefined
+  >;
+} & {
+  readonly insets: MkiWindowInsets;
+  readonly labels: MkiWindowLabels;
 };
 
-export const MKI_WINDOW_DEFAULT_LABELS: MkiWindowLabels = {
+/** @internal */
+export const MKI_WINDOW_DEFAULT_LABELS: MkiWindowLabels = Object.freeze({
   close: 'Close',
   closeDisabled: 'Pinned windows cannot be closed. Unpin the window first.',
   minimize: 'Minimize',
@@ -95,16 +117,17 @@ export const MKI_WINDOW_DEFAULT_LABELS: MkiWindowLabels = {
   moveHint:
     'Arrow keys move the window. Hold Shift for larger steps. Hold Alt to resize instead.',
   dock: 'Minimized windows',
-  restore: (title) => `Restore ${title}`,
-  closeWindow: (title) => `Close ${title}`,
-};
+  restore: (title: string) => `Restore ${title}`,
+  closeWindow: (title: string) => `Close ${title}`,
+});
 
-export const MKI_WINDOW_DEFAULT_CONFIG: MkiWindowConfig = {
+/** @internal */
+export const MKI_WINDOW_DEFAULT_CONFIG: MkiWindowResolvedConfig = Object.freeze({
   maxWindows: null,
   evictionStrategy: evictOldestUnpinned(),
   reopenBehavior: 'focus',
-  defaultSize: { width: 400, height: 300 },
-  minSize: { width: 200, height: 150 },
+  defaultSize: Object.freeze({ width: 400, height: 300 }),
+  minSize: Object.freeze({ width: 200, height: 150 }),
   maxSize: null,
   placement: cascadePlacement(),
   boundary: 'viewport',
@@ -118,27 +141,44 @@ export const MKI_WINDOW_DEFAULT_CONFIG: MkiWindowConfig = {
   cycleShortcut: 'F6',
   dockPosition: 'bottom-right',
   labels: MKI_WINDOW_DEFAULT_LABELS,
-};
+});
 
-/** The resolved window config of the current injector. */
-export const MKI_WINDOW_CONFIG = new InjectionToken<MkiWindowConfig>('MKI_WINDOW_CONFIG', {
+/** @internal The resolved window config of the current injector. */
+export const MKI_WINDOW_CONFIG = new InjectionToken<MkiWindowResolvedConfig>('MKI_WINDOW_CONFIG', {
   providedIn: 'root',
   factory: () => MKI_WINDOW_DEFAULT_CONFIG,
 });
 
+/** A frozen copy of a plain value object, or the value itself when it is frozen already. */
+function frozen<T extends object | null | undefined>(value: T): T {
+  if (!value || Object.isFrozen(value)) {
+    return value;
+  }
+  return Object.freeze(Array.isArray(value) ? [...value] : { ...value }) as T;
+}
+
+/**
+ * @internal
+ * Merges settings into a resolved config. The result is frozen. Objects that came from the
+ * caller are copied first, so the caller's own objects stay writable.
+ */
 export function mergeMkiWindowConfig(
-  base: MkiWindowConfig,
-  overrides: MkiWindowConfigInput,
-): MkiWindowConfig {
+  base: MkiWindowResolvedConfig,
+  overrides: MkiWindowConfig,
+): MkiWindowResolvedConfig {
   const defined = Object.fromEntries(
     Object.entries(overrides).filter(([, value]) => value !== undefined),
-  ) as MkiWindowConfigInput;
-  return {
+  ) as MkiWindowConfig;
+  return Object.freeze({
     ...base,
     ...defined,
-    insets: { ...base.insets, ...defined.insets },
-    labels: { ...base.labels, ...defined.labels },
-  };
+    defaultSize: frozen(defined.defaultSize ?? base.defaultSize),
+    minSize: frozen(defined.minSize ?? base.minSize),
+    maxSize: frozen(defined.maxSize === undefined ? base.maxSize : defined.maxSize),
+    resizeEdges: frozen(defined.resizeEdges ?? base.resizeEdges),
+    insets: Object.freeze({ ...base.insets, ...defined.insets }),
+    labels: Object.freeze({ ...base.labels, ...defined.labels }),
+  });
 }
 
 /**
@@ -148,7 +188,7 @@ export function mergeMkiWindowConfig(
  * Use it in the application providers for global defaults. To give a part of the application
  * its own windows, use {@link provideMkiWindowScope} instead.
  */
-export function provideMkiWindowConfig(config: MkiWindowConfigInput): Provider {
+export function provideMkiWindowConfig(config: MkiWindowConfig): Provider {
   return {
     provide: MKI_WINDOW_CONFIG,
     useFactory: () =>

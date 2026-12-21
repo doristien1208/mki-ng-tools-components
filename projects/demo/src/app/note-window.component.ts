@@ -33,12 +33,11 @@ import { MkiWindowRef } from '@mki-ng/components/window';
   `,
   template: `
     <p>
-      傳入資料：<code>{{ note() }}</code
-      >（第 {{ revision() }} 版）
+      Data: <code>{{ note() }}</code> (revision {{ revision() }})
     </p>
     <label>
-      輸入文字
-      <textarea rows="3" placeholder="輸入後最小化再還原，內容應保留"></textarea>
+      Text
+      <textarea rows="3" placeholder="Type, minimize and restore: the text stays"></textarea>
     </label>
     <label>
       <input
@@ -46,24 +45,24 @@ import { MkiWindowRef } from '@mki-ng/components/window';
         [checked]="unsaved()"
         (change)="unsaved.set($any($event.target).checked)"
       />
-      有未儲存變更（關閉前檢查會擋下關閉）
+      Unsaved changes (the close guard keeps the window open)
     </label>
     <div class="note-actions">
-      <button type="button" class="demo-button" (click)="finish()">完成動作</button>
-      <button type="button" class="demo-button" (click)="rename()">變更標題</button>
+      <button type="button" class="demo-button" (click)="finish()">Finish</button>
+      <button type="button" class="demo-button" (click)="rename()">Rename</button>
     </div>
     <p class="note-hint">
-      {{ windowRef.pinned() ? '已釘選：完成動作後視窗保留。' : '未釘選：完成動作後自動關閉。' }}
+      {{ windowRef.pinned() ? 'Pinned: the window stays open after Finish.' : 'Not pinned: Finish closes the window.' }}
     </p>
     <ol>
       @for (line of lines; track line) {
-        <li>可捲動的第 {{ line }} 行</li>
+        <li>Scrollable line {{ line }}</li>
       }
     </ol>
   `,
 })
 export class NoteWindowComponent {
-  readonly note = input('（無）');
+  readonly note = input('(none)');
   readonly revision = input(1);
 
   /** Injected without knowing the identifier of the window. */
@@ -79,11 +78,11 @@ export class NoteWindowComponent {
   protected finish(): void {
     // A pinned window stays open after the action.
     if (!this.windowRef.pinned()) {
-      void this.windowRef.close('完成動作');
+      void this.windowRef.close('finished');
     }
   }
 
   protected rename(): void {
-    this.windowRef.setTitle(`${this.note()}（已改名 ${++this.renames} 次）`);
+    this.windowRef.setTitle(`${this.note()} (rename ${++this.renames})`);
   }
 }

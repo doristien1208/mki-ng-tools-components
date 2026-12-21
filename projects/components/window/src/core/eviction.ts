@@ -1,5 +1,6 @@
 import { MkiWindowRecord } from './types';
 
+/** What an eviction strategy gets to see. The context and everything in it is frozen. */
 export interface MkiWindowEvictionContext {
   /** Existing windows, minimized ones included. */
   readonly windows: readonly MkiWindowRecord[];

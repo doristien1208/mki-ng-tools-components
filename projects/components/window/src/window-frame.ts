@@ -20,16 +20,17 @@ import { MkiWindowPoint, MkiWindowRect, MkiWindowResizeEdge } from './core/types
 import { MKI_WINDOW_DRAG_TARGET, MkiWindowDragHandle, MkiWindowDragTarget } from './drag-handle';
 import { trackPointer } from './pointer';
 import { MkiWindowManager } from './window-manager';
-import { MkiWindowEntry, MkiWindowRef } from './window-ref';
+import { MkiWindowEntry, MkiWindowRef, MkiWindowRefImpl } from './window-ref';
 
 /** Attribute on the document root while a window is being resized. Its value is the edge. */
-export const MKI_WINDOW_RESIZING_ATTRIBUTE = 'data-mki-window-resizing';
+const RESIZING_ATTRIBUTE = 'data-mki-window-resizing';
 /** Attribute on the document root while a window is being dragged. */
-export const MKI_WINDOW_DRAGGING_ATTRIBUTE = 'data-mki-window-dragging';
+const DRAGGING_ATTRIBUTE = 'data-mki-window-dragging';
 
 let nextFrameId = 0;
 
 /**
+ * @internal
  * The frame of one window: title bar, controls, resize handles and the content.
  *
  * `<mki-window-host>` creates one per window. The component carries no appearance. It only
@@ -147,8 +148,8 @@ let nextFrameId = 0;
     '[style.transform]': 'transform()',
     '[style.visibility]': 'minimized() ? "hidden" : null',
     '[style.pointer-events]': 'minimized() ? "none" : "auto"',
-    '(pointerdown)': 'manager.activate(ref.id)',
-    '(focusin)': 'manager.activate(ref.id)',
+    '(pointerdown)': 'activate()',
+    '(focusin)': 'activate()',
     '(keydown)': 'onKeydown($event)',
   },
 })
@@ -156,46 +157,49 @@ export class MkiWindowFrame implements MkiWindowDragTarget, OnInit, AfterViewChe
   /** Identifier of the window this frame shows. */
   readonly windowId = input.required<string>();
 
-  protected readonly manager = inject(MkiWindowManager);
-  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-  private readonly injector = inject(Injector);
-  private readonly document = inject(DOCUMENT);
+  readonly #manager = inject(MkiWindowManager);
+  readonly #element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  readonly #injector = inject(Injector);
+  readonly #document = inject(DOCUMENT);
 
-  protected readonly labels = this.manager.config.labels;
-  private readonly uid = ++nextFrameId;
-  protected readonly titleId = `mki-window-title-${this.uid}`;
-  protected readonly hintId = `mki-window-hint-${this.uid}`;
-  protected readonly closeHintId = `mki-window-close-hint-${this.uid}`;
+  protected readonly labels = this.#manager._config.labels;
+  readonly #uid = ++nextFrameId;
+  protected readonly titleId = `mki-window-title-${this.#uid}`;
+  protected readonly hintId = `mki-window-hint-${this.#uid}`;
+  protected readonly closeHintId = `mki-window-close-hint-${this.#uid}`;
 
-  private cachedRef?: MkiWindowRef;
-  private cachedInjector?: Injector;
-  private dragOrigin: MkiWindowPoint | null = null;
-  private ownsDocumentState = false;
+  #cachedRef?: MkiWindowRefImpl;
+  #cachedInjector?: Injector;
+  #dragOrigin: MkiWindowPoint | null = null;
+  #ownsDocumentState = false;
 
   /** Displacement of a drag in progress. Purely visual until the pointer is released. */
   protected readonly dragOffset = signal<MkiWindowPoint | null>(null);
   /** Geometry of a resize in progress. Purely visual until the pointer is released. */
   protected readonly liveRect = signal<MkiWindowRect | null>(null);
 
-  protected get ref(): MkiWindowRef {
-    if (!this.cachedRef) {
-      const ref = this.manager.get(this.windowId());
+  protected get ref(): MkiWindowRefImpl {
+    if (!this.#cachedRef) {
+      const ref = this.#manager._getRef(this.windowId());
       if (!ref) {
         throw new Error(`[mki-window] No window with the id "${this.windowId()}".`);
       }
-      this.cachedRef = ref;
+      this.#cachedRef = ref;
     }
-    return this.cachedRef;
+    return this.#cachedRef;
   }
 
-  /** Injector of the content component. It adds the window reference to the frame injector. */
+  /**
+   * Injector of the content component. It adds the window reference to the frame injector.
+   * These providers come first, so an injector passed to `open()` cannot replace them.
+   */
   protected get contentInjector(): Injector {
-    return (this.cachedInjector ??= Injector.create({
+    return (this.#cachedInjector ??= Injector.create({
       providers: [
         { provide: MkiWindowRef, useValue: this.ref },
         { provide: MKI_WINDOW_DRAG_TARGET, useValue: this },
       ],
-      parent: this.ref.contentInjector ?? this.injector,
+      parent: this.ref.contentInjector ?? this.#injector,
     }));
   }
 
@@ -206,7 +210,7 @@ export class MkiWindowFrame implements MkiWindowDragTarget, OnInit, AfterViewChe
   );
   /** Stacking follows the list order of the manager, so the value never exceeds the count. */
   protected readonly zIndex = computed(
-    () => this.manager.windows().findIndex((record) => record.id === this.ref.id) + 1,
+    () => this.#manager.windows().findIndex((record) => record.id === this.ref.id) + 1,
   );
   protected readonly transform = computed(() => {
     const offset = this.dragOffset();
@@ -225,19 +229,24 @@ export class MkiWindowFrame implements MkiWindowDragTarget, OnInit, AfterViewChe
   });
 
   ngOnInit(): void {
-    this.manager._attachFrame(this.ref.id, this.element);
+    this.#manager._attachFrame(this.ref.id, this.#element);
   }
 
   ngAfterViewChecked(): void {
     // Focus can only move in once the frame is on screen, so requests are picked up here.
-    this.manager._flushDomFocus(this.ref.id);
+    this.#manager._flushDomFocus(this.ref.id);
   }
 
   ngOnDestroy(): void {
-    this.clearDocumentState();
-    if (this.cachedRef) {
-      this.manager._detachFrame(this.cachedRef.id, this.element);
+    this.#clearDocumentState();
+    if (this.#cachedRef) {
+      this.#manager._detachFrame(this.#cachedRef.id, this.#element);
     }
+  }
+
+  /** Brings the window to the top without touching the keyboard focus. */
+  protected activate(): void {
+    this.#manager._activate(this.ref.id);
   }
 
   // ---------------------------------------------------------------- moving
@@ -247,35 +256,35 @@ export class MkiWindowFrame implements MkiWindowDragTarget, OnInit, AfterViewChe
     if (!record.movable || record.pinned || record.state !== 'open' || this.liveRect()) {
       return false;
     }
-    this.dragOrigin = record.position;
+    this.#dragOrigin = record.position;
     this.dragOffset.set({ x: 0, y: 0 });
-    this.setDocumentState(MKI_WINDOW_DRAGGING_ATTRIBUTE, '');
+    this.#setDocumentState(DRAGGING_ATTRIBUTE, '');
     return true;
   }
 
   dragMove(dx: number, dy: number): void {
-    const origin = this.dragOrigin;
+    const origin = this.#dragOrigin;
     if (!origin) {
       return;
     }
     const target = constrainPosition(
       { x: origin.x + dx, y: origin.y + dy },
       this.record().size,
-      this.manager.store.area,
+      this.#manager._area(),
     );
     this.dragOffset.set({ x: target.x - origin.x, y: target.y - origin.y });
   }
 
   dragEnd(commit: boolean): void {
-    const origin = this.dragOrigin;
+    const origin = this.#dragOrigin;
     const offset = this.dragOffset();
-    this.dragOrigin = null;
+    this.#dragOrigin = null;
     // The displacement is folded into the position and reset in the same step. Keeping both
     // would shift the window twice.
     this.dragOffset.set(null);
-    this.clearDocumentState();
+    this.#clearDocumentState();
     if (commit && origin && offset && (offset.x !== 0 || offset.y !== 0)) {
-      this.manager.store.setPosition(this.ref.id, {
+      this.#manager._setPosition(this.ref.id, {
         x: origin.x + offset.x,
         y: origin.y + offset.y,
       });
@@ -287,8 +296,8 @@ export class MkiWindowFrame implements MkiWindowDragTarget, OnInit, AfterViewChe
     if (!record.movable || record.pinned || record.state !== 'open') {
       return;
     }
-    const step = this.keyboardStep(large);
-    this.manager.store.setPosition(record.id, {
+    const step = this.#keyboardStep(large);
+    this.#manager._setPosition(record.id, {
       x: record.position.x + directionX * step,
       y: record.position.y + directionY * step,
     });
@@ -310,28 +319,28 @@ export class MkiWindowFrame implements MkiWindowDragTarget, OnInit, AfterViewChe
     }
     // Stops text selection. It also stops the default focus change, so focus is moved by hand.
     event.preventDefault();
-    if (!this.element.contains(this.document.activeElement)) {
-      this.element.focus({ preventScroll: true });
+    if (!this.#element.contains(this.#document.activeElement)) {
+      this.#element.focus({ preventScroll: true });
     }
 
     const start: MkiWindowRect = { ...record.position, ...record.size };
     const limits = {
       minSize: record.minSize,
       maxSize: record.maxSize,
-      area: this.manager.store.area,
+      area: this.#manager._area(),
     };
     this.liveRect.set(start);
     // The stylesheet reads this to keep the resize cursor everywhere in the document.
-    this.setDocumentState(MKI_WINDOW_RESIZING_ATTRIBUTE, edge);
+    this.#setDocumentState(RESIZING_ATTRIBUTE, edge);
 
     trackPointer(event, event.currentTarget as HTMLElement, {
       move: (dx, dy) => this.liveRect.set(resizeRect(start, edge, dx, dy, limits)),
       end: (commit) => {
         const rect = this.liveRect();
         this.liveRect.set(null);
-        this.clearDocumentState();
+        this.#clearDocumentState();
         if (commit && rect) {
-          this.manager.store.setRect(record.id, rect);
+          this.#manager._setRect(record.id, rect);
         }
       },
     });
@@ -345,15 +354,15 @@ export class MkiWindowFrame implements MkiWindowDragTarget, OnInit, AfterViewChe
     // The keyboard moves the right and the bottom edge. An axis needs at least one enabled edge.
     const horizontal = record.resizeEdges.some((edge) => edge.includes('e') || edge.includes('w'));
     const vertical = record.resizeEdges.some((edge) => edge.includes('n') || edge.includes('s'));
-    const step = this.keyboardStep(large);
+    const step = this.#keyboardStep(large);
     const rect = resizeRect(
       { ...record.position, ...record.size },
       'se',
       horizontal ? directionX * step : 0,
       vertical ? directionY * step : 0,
-      { minSize: record.minSize, maxSize: record.maxSize, area: this.manager.store.area },
+      { minSize: record.minSize, maxSize: record.maxSize, area: this.#manager._area() },
     );
-    this.manager.store.setRect(record.id, rect);
+    this.#manager._setRect(record.id, rect);
   }
 
   // ---------------------------------------------------------------- keyboard
@@ -365,23 +374,23 @@ export class MkiWindowFrame implements MkiWindowDragTarget, OnInit, AfterViewChe
     }
   }
 
-  private keyboardStep(large: boolean): number {
-    const { keyboardStep, keyboardStepLarge } = this.manager.config;
+  #keyboardStep(large: boolean): number {
+    const { keyboardStep, keyboardStepLarge } = this.#manager._config;
     return large ? keyboardStepLarge : keyboardStep;
   }
 
-  private setDocumentState(attribute: string, value: string): void {
-    this.ownsDocumentState = true;
-    this.document.documentElement.setAttribute(attribute, value);
+  #setDocumentState(attribute: string, value: string): void {
+    this.#ownsDocumentState = true;
+    this.#document.documentElement.setAttribute(attribute, value);
   }
 
-  private clearDocumentState(): void {
-    if (!this.ownsDocumentState) {
+  #clearDocumentState(): void {
+    if (!this.#ownsDocumentState) {
       return;
     }
-    this.ownsDocumentState = false;
-    const root = this.document.documentElement;
-    root.removeAttribute(MKI_WINDOW_RESIZING_ATTRIBUTE);
-    root.removeAttribute(MKI_WINDOW_DRAGGING_ATTRIBUTE);
+    this.#ownsDocumentState = false;
+    const root = this.#document.documentElement;
+    root.removeAttribute(RESIZING_ATTRIBUTE);
+    root.removeAttribute(DRAGGING_ATTRIBUTE);
   }
 }

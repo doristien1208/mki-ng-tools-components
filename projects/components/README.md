@@ -1,30 +1,30 @@
 # @mki-ng/components
 
-Angular 的工具型 UI 元件庫。元件只負責行為與無障礙，外觀來自一份純 CSS（全部在 `@layer mki` 內），可用 CSS 變數或自己的規則覆寫。
+Utility UI components for Angular. The components handle behavior and accessibility only. Their appearance comes from a plain CSS stylesheet (everything inside `@layer mki`), which you can override with CSS variables or your own rules.
 
-| 元件 | Entry point |
+| Component | Entry point |
 |---|---|
-| Window（浮動視窗管理） | `@mki-ng/components/window` |
+| Window (floating window manager) | `@mki-ng/components/window` |
 
-> 套件名稱是暫定的，尚未發佈到 npm。
+> The package name is provisional. The package is not published to npm yet.
 
-## 安裝
+## Installation
 
 ```bash
 npm install @mki-ng/components @angular/cdk
 ```
 
-Peer dependency：`@angular/core`、`@angular/common`、`@angular/cdk`，皆 `>=19.0.0`。
+Peer dependencies: `@angular/core`, `@angular/common`, `@angular/cdk`, all `>=19.0.0`.
 
-## 快速開始
+## Quick start
 
-在全域 CSS 引入樣式：
+Import the styles in your global CSS:
 
 ```css
 @import '@mki-ng/components/styles/mki.css';
 ```
 
-在根元件放宿主層，再開啟視窗：
+Put the host layer in the root component, then open a window (no provider or setting needed):
 
 ```ts
 import { Component, inject } from '@angular/core';
@@ -36,7 +36,7 @@ import { NotesComponent } from './notes.component';
   selector: 'app-root',
   imports: [MkiWindowHost],
   template: `
-    <button type="button" (click)="openNotes()">開啟筆記</button>
+    <button type="button" (click)="openNotes()">Open notes</button>
     <mki-window-host />
   `,
 })
@@ -45,7 +45,7 @@ export class AppComponent {
 
   openNotes(): void {
     const ref = this.windows.open<NotesComponent, string>(NotesComponent, {
-      title: '筆記',
+      title: 'Notes',
       data: { text: 'hello' },
     });
     ref?.closed.then((result) => console.log('closed with', result));
@@ -53,14 +53,14 @@ export class AppComponent {
 }
 ```
 
-`NotesComponent` 是任意元件；`data` 依它的 input 做型別檢查，它可以注入 `MkiWindowRef` 來關閉自己或讀取視窗狀態。
+`NotesComponent` is any component. `data` is type-checked against its inputs, and it can inject `MkiWindowRef` to close itself or read the state of its window.
 
-## 文件
+## Documentation
 
-- [Window 使用說明](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/guides/window.md)
-- [Window 行為規格](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/specs/window.md)
-- [原始碼與所有文件](https://github.com/doristien1208/mki-ng-tools-components)
+- [Window usage guide](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/guides/window.md)
+- [Window behavior specification](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/specs/window.md)
+- [Source code and all documentation](https://github.com/doristien1208/mki-ng-tools-components)
 
-## 授權
+## License
 
 MIT

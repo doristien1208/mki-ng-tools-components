@@ -1,226 +1,226 @@
-# Tree（資料夾樹）行為規格
+# Tree (folder tree) behavior specification
 
-> 狀態：Draft ｜ 需求編號前綴：`T`
+> Status: Draft | Requirement ID prefix: `T`
 
-## 1. 目的與範圍
+## 1. Purpose and scope
 
-呈現巢狀資料夾結構。每個資料夾可包含子資料夾與項目。
+Shows a nested folder structure. Every folder can contain subfolders and items.
 
-提供一套共用核心與兩種呈現：
+One shared core with two presentations:
 
-- **瀏覽型**：資料夾展開後顯示項目區（由使用端決定項目外觀，例如卡片）與子資料夾。適合主內容區。
-- **導覽型**：緊湊的縮排清單，資料夾與項目各佔一列。適合側欄。
+- **Browser**: an expanded folder shows an item area (the application decides how items look, for example as cards) and its subfolders. Suited to the main content area.
+- **Navigator**: a compact indented list in which folders and items each take one row. Suited to a sidebar.
 
-元件不持有也不修改資料。所有變更都以事件交給使用端處理。
+The component neither owns nor changes the data. Every change is handed to the application as an event.
 
-## 2. 名詞
+## 2. Terms
 
-| 名詞 | 定義 |
+| Term | Definition |
 |---|---|
-| 節點 | 樹上的一個單位，分為資料夾與項目 |
-| 資料夾 | 可包含子資料夾與項目的節點 |
-| 項目 | 葉節點，內容型別由使用端定義 |
-| 層級 | 節點深度，根為 0 |
-| 可見清單 | 依目前展開狀態，由上到下實際要畫出的節點序列 |
-| 動作 | 使用端定義、可對資料夾執行的操作 |
-| 意圖事件 | 元件發出的請求，表示使用者想做某件事，由使用端執行 |
+| Node | One unit of the tree: a folder or an item |
+| Folder | A node that can contain subfolders and items |
+| Item | A leaf node; the application defines its content type |
+| Level | Depth of a node; the root is 0 |
+| Visible list | The sequence of nodes actually drawn from top to bottom, given the current expansion state |
+| Action | An operation on a folder, defined by the application |
+| Intent event | A request the component emits to say the user wants to do something; the application carries it out |
 
-## 3. 需求
+## 3. Requirements
 
-### 3.1 資料模型
+### 3.1 Data model
 
-- **T-01** 資料夾至少有：識別碼、名稱。可有：子資料夾、項目、分頁狀態、是否有尚未載入的子節點。
-- **T-02** 項目至少有：識別碼、名稱。其餘欄位由使用端以泛型定義。
-- **T-03** 識別碼在整棵樹內必須唯一。節點的定位、追蹤與路徑一律使用識別碼，不使用名稱。
-- **T-04** 接受巢狀結構輸入；也接受以「識別碼＋父識別碼」表示的扁平輸入。
-- **T-05** 輸入中的無效節點（空值）必須被忽略，不得造成錯誤。
-- **T-06** 空資料夾照常顯示。
-- **T-07** 元件不修改輸入資料。
+- **T-01** A folder has at least an identifier and a name. It may have subfolders, items, a paging state, and a flag that it has children not loaded yet.
+- **T-02** An item has at least an identifier and a name. The application defines the other fields through a generic type.
+- **T-03** Identifiers must be unique within the whole tree. Locating, tracking and paths always use identifiers, never names.
+- **T-04** Nested input is accepted, and so is flat input expressed as "identifier + parent identifier".
+- **T-05** Invalid nodes (empty values) in the input must be ignored and must not cause errors.
+- **T-06** Empty folders are shown as usual.
+- **T-07** The component does not change its input data.
 
-### 3.2 核心
+### 3.2 Core
 
-- **T-10** 核心負責：節點索引、展開集合、選取集合、可見清單計算。不涉及畫面。
-- **T-11** 可見清單為單一序列，每筆帶有層級、是否可展開、是否展開、在同層中的位置與同層總數。
-- **T-12** 畫面以可見清單渲染，不以元件遞迴渲染。必須可搭配虛擬捲動。
-- **T-13** 深度不設上限，也不需要「展開更多層」之類的保護機制。
+- **T-10** The core handles the node index, the expanded set, the selected set and the computation of the visible list. It has nothing to do with rendering.
+- **T-11** The visible list is one sequence. Every entry carries its level, whether it can expand, whether it is expanded, its position among its siblings and the number of siblings.
+- **T-12** The view renders the visible list, not recursive components. It must work with virtual scrolling.
+- **T-13** Depth has no limit, and no protection such as "expand more levels" is needed.
 
-### 3.3 展開與收合
+### 3.3 Expanding and collapsing
 
-- **T-20** 每個資料夾可獨立展開與收合。
-- **T-21** 展開狀態可受控（由使用端提供並接收變更），也可不受控（由元件自行管理）。
-- **T-22** 可設定初始狀態：全部展開、全部收合、展開到指定層級、指定識別碼清單。（設定項：`initialExpansion`，預設全部展開）
-- **T-23** 提供全部展開、全部收合、展開至指定節點（連同其祖先）的操作。
-- **T-24** 收合再展開時，其子孫的展開狀態保留。
-- **T-25** 資料更新後，仍存在的節點其展開狀態保留。
-- **T-26** 展開與收合可有過場動畫，並尊重使用者的減少動態偏好。
+- **T-20** Every folder expands and collapses on its own.
+- **T-21** The expansion state can be controlled (provided by the application, which receives the changes) or uncontrolled (managed by the component).
+- **T-22** The initial state can be set: all expanded, all collapsed, expanded to a given level, or a given list of identifiers. (Setting: `initialExpansion`, default all expanded)
+- **T-23** Operations are provided to expand all, collapse all, and expand to a given node (with its ancestors).
+- **T-24** When a folder is collapsed and expanded again, the expansion state of its descendants is kept.
+- **T-25** After the data is updated, nodes that still exist keep their expansion state.
+- **T-26** Expanding and collapsing may be animated, respecting the user's reduced motion preference.
 
-### 3.4 延遲載入子節點
+### 3.4 Lazy loading of children
 
-- **T-30** 資料夾可標示為「有子節點但尚未載入」。首次展開時發出載入請求。
-- **T-31** 載入中顯示載入狀態；失敗時顯示錯誤狀態並可重試。
-- **T-32** 同一資料夾在載入進行中不得重複發出請求。
+- **T-30** A folder can be marked as "has children that are not loaded yet". The first expansion emits a load request.
+- **T-31** While loading, a loading state is shown; on failure an error state is shown with a way to retry.
+- **T-32** A folder must not emit a second request while its load is in progress.
 
-### 3.5 選取
+### 3.5 Selection
 
-- **T-40** 選取模式：不可選、單選、多選。（設定項：`selectionMode`，預設不可選）
-- **T-41** 選取狀態可受控。
-- **T-42** 可設定哪些節點可被選取（例如只有項目）。
-- **T-43** 啟動節點（點擊或鍵盤確認）時發出事件，內容包含節點與其祖先識別碼路徑。
+- **T-40** Selection modes: none, single, multiple. (Setting: `selectionMode`, default none)
+- **T-41** The selection state can be controlled.
+- **T-42** Which nodes can be selected can be set (for example items only).
+- **T-43** Activating a node (click or keyboard confirmation) emits an event with the node and the identifier path of its ancestors.
 
-### 3.6 標頭與動作
+### 3.6 Header and actions
 
-- **T-50** 每個資料夾有一列標頭：展開控制、圖示、名稱、動作區。整列可用 template 取代。
-- **T-51** 使用端提供動作清單，每個動作有：鍵、顯示文字、圖示（選填）、外觀變體（選填）。
-- **T-52** 每個動作可宣告適用條件，依節點與層級決定是否顯示或停用。元件不得內建任何針對特定動作鍵的規則。
-- **T-53** 啟動動作時發出事件，內容為動作鍵與目標節點。動作選單隨即關閉，焦點回到觸發元素。
-- **T-54** 沒有可用動作的節點不顯示動作入口。
-- **T-55** 可整體關閉動作功能，使元件成為唯讀。
+- **T-50** Every folder has a header row: expand control, icon, name, action area. A template can replace the whole row.
+- **T-51** The application provides the list of actions. Every action has a key, a display text, an icon (optional) and an appearance variant (optional).
+- **T-52** Every action can declare when it applies, deciding from the node and the level whether it is shown or disabled. The component must not contain any rule for a specific action key.
+- **T-53** Activating an action emits an event with the action key and the target node. The action menu then closes and focus returns to the element that opened it.
+- **T-54** A node without available actions shows no action entry point.
+- **T-55** Actions can be turned off as a whole, which makes the component read-only.
 
-### 3.7 建立與重新命名
+### 3.7 Creating and renaming
 
-- **T-60** 核心不內含任何對話框。建立與重新命名以意圖事件表達：「請求在此資料夾下建立子資料夾」、「請求重新命名此資料夾」。
-- **T-61** 另提供可選用的預設對話框，與核心分開引入。未引入時不增加體積。
-- **T-62** 預設對話框以鍵盤確認與取消；可點擊背景取消。
-- **T-63** 名稱驗證以可替換的驗證器表示。內建驗證器：不得為空白、不得包含檔案系統禁用字元、長度上限。驗證未通過時顯示原因並停用確認。
-- **T-64** 名稱在送出前去除前後空白。
-- **T-65** 建立時若未輸入名稱，使用預設名稱。（設定項：`defaultFolderName`）
-- **T-66** 建立與重新命名都必須檢查同層重名。比對方式可設定。（設定項：`nameComparison`，預設不分大小寫）
-- **T-67** 重名的處理方式為策略：自動加序號，或視為驗證錯誤。（設定項：`duplicateStrategy`；建立時預設自動加序號，重新命名時預設視為錯誤）
-- **T-68** 重新命名時，名稱未變更則不發出事件。
-- **T-69** 可選配行內重新命名（直接在名稱位置編輯）。
+- **T-60** The core contains no dialog. Creating and renaming are expressed as intent events: "request to create a subfolder in this folder", "request to rename this folder".
+- **T-61** A default dialog is offered as an option, imported separately from the core. It adds no size when it is not imported.
+- **T-62** The default dialog is confirmed and cancelled with the keyboard; clicking the backdrop cancels.
+- **T-63** Name validation is expressed as replaceable validators. Built-in validators: not blank, no characters forbidden by file systems, maximum length. When validation fails, the reason is shown and confirmation is disabled.
+- **T-64** Leading and trailing spaces are removed from the name before it is submitted.
+- **T-65** When no name is entered while creating, a default name is used. (Setting: `defaultFolderName`)
+- **T-66** Creating and renaming must both check for duplicate names among siblings. The comparison can be set. (Setting: `nameComparison`, default case-insensitive)
+- **T-67** How duplicates are handled is a strategy: add a sequence number automatically, or treat it as a validation error. (Setting: `duplicateStrategy`; by default creating adds a sequence number and renaming treats it as an error)
+- **T-68** When renaming leaves the name unchanged, no event is emitted.
+- **T-69** Inline renaming (editing right where the name is) is available as an option.
 
-### 3.8 項目區（瀏覽型）
+### 3.8 Item area (browser)
 
-- **T-70** 項目的外觀由使用端的 template 決定。template 可取得項目、所屬資料夾與祖先識別碼路徑。
-- **T-71** 項目區的排列方式（換行排列、格狀、清單）以修飾 class 與 CSS 變數決定。
-- **T-72** 同一資料夾內，項目區與子資料夾的先後順序可設定。（設定項：`itemsPlacement`，預設項目在前）
-- **T-73** 資料夾沒有項目時可顯示空狀態 template。
+- **T-70** A template of the application decides how items look. The template receives the item, its folder and the identifier path of its ancestors.
+- **T-71** How the item area is arranged (wrapping, grid, list) is decided by modifier classes and CSS variables.
+- **T-72** Within one folder, whether the item area or the subfolders come first can be set. (Setting: `itemsPlacement`, default items first)
+- **T-73** A folder without items can show an empty-state template.
 
-### 3.9 分頁載入
+### 3.9 Paged loading
 
-- **T-80** 每個資料夾可各自分頁。分頁狀態（是否還有、是否載入中）由使用端持有並傳入。
-- **T-81** 項目區尾端進入可視範圍（含可設定的提前距離）且還有資料時，發出載入更多的請求。（設定項：`loadMoreMargin`）
-- **T-82** 內容不足以產生捲軸時，T-81 仍必須能觸發。
-- **T-83** 同一資料夾在使用端回報載入結束前，不得重複發出請求。
-- **T-84** 載入中顯示載入狀態；已無更多資料且曾載入超過一頁時顯示結尾提示。只有一頁時不顯示。
-- **T-85** 可改為手動載入（顯示「載入更多」控制），取代自動觸發。
+- **T-80** Every folder can be paged on its own. The application holds the paging state (whether there is more, whether it is loading) and passes it in.
+- **T-81** When the end of the item area enters the visible range (including a configurable distance in advance) and there is more data, a request to load more is emitted. (Setting: `loadMoreMargin`)
+- **T-82** T-81 must still trigger when the content is too short to produce a scrollbar.
+- **T-83** A folder must not emit a second request before the application reports that loading has ended.
+- **T-84** While loading, a loading state is shown. When there is no more data and more than one page was loaded, an end notice is shown. With a single page it is not shown.
+- **T-85** Loading can be switched to manual (showing a "load more" control) instead of triggering automatically.
 
-### 3.10 黏性標頭（瀏覽型）
+### 3.10 Sticky headers (browser)
 
-- **T-90** 可設定前幾層的標頭在捲動時固定於頂端，並逐層往下堆疊。（設定項：`stickyDepth`，預設 0，即不啟用）
-- **T-91** 堆疊位移依上層標頭的實際高度計算。標頭高度改變時（換行、容器尺寸變動）必須重新計算。
-- **T-92** 較淺層的標頭覆蓋較深層的標頭。
-- **T-93** 超過設定層數的標頭隨內容捲動。
+- **T-90** The headers of the first few levels can stay fixed at the top while scrolling, stacking downwards level by level. (Setting: `stickyDepth`, default 0, which means off)
+- **T-91** The stacking offset is computed from the real height of the headers above. It must be recomputed when a header height changes (line wrapping, container size changes).
+- **T-92** Headers of shallower levels cover headers of deeper levels.
+- **T-93** Headers beyond the configured number of levels scroll with the content.
 
-### 3.11 排序
+### 3.11 Sorting
 
-- **T-100** 元件不自行排序資料。
-- **T-101** 可提供排序選項並顯示排序控制；選擇後發出事件，目前值由使用端控制。
-- **T-102** 排序控制包含重置選項。未選擇時顯示預設文字。
-- **T-103** 排序控制是否顯示只取決於是否提供排序選項，與動作功能無關。
-- **T-104** 排序控制出現的層級可設定。（設定項：`sortScope`，預設只在根）
+- **T-100** The component does not sort the data itself.
+- **T-101** Sort options can be provided, which shows a sort control. Choosing one emits an event; the application controls the current value.
+- **T-102** The sort control includes a reset option. When nothing is chosen, a default text is shown.
+- **T-103** Whether the sort control is shown depends only on whether sort options are provided, not on the action feature.
+- **T-104** The levels at which the sort control appears can be set. (Setting: `sortScope`, default the root only)
 
-### 3.12 導覽型的呈現
+### 3.12 Navigator presentation
 
-- **T-110** 每個節點一列，依層級縮排。資料夾與項目有各自的預設圖示，可替換。
-- **T-111** 同一資料夾內，子資料夾排在項目之前。
-- **T-112** 名稱不換行。超出寬度時的處理（截斷或橫向捲動）可設定。
-- **T-113** 可選配縮排參考線。
+- **T-110** One row per node, indented by level. Folders and items have their own default icons, which can be replaced.
+- **T-111** Within one folder, subfolders come before items.
+- **T-112** Names do not wrap. What happens when a name is wider than the row (truncation or horizontal scrolling) can be set.
+- **T-113** Indentation guide lines are available as an option.
 
-## 4. 設定項一覽
+## 4. Settings
 
-| 設定項 | 層級 | 預設 | 說明 |
+| Setting | Level | Default | Description |
 |---|---|---|---|
-| `initialExpansion` | 全域／實例 | 全部展開 | 初始展開狀態 |
-| `selectionMode` | 實例 | 不可選 | 選取模式 |
-| `actions` | 實例 | 無 | 動作清單與各自的適用條件 |
-| `readonly` | 實例 | 否 | 關閉所有動作 |
-| `itemsPlacement` | 全域／實例 | 項目在前 | 項目區與子資料夾的順序 |
-| `stickyDepth` | 全域／實例 | 0 | 黏性標頭層數 |
-| `loadMoreMargin` | 全域／實例 | 待定 | 提前觸發載入的距離 |
-| `loadMoreMode` | 全域／實例 | 自動 | 自動或手動載入 |
-| `sortOptions`／`sortScope` | 實例 | 無／只在根 | 排序選項與出現層級 |
-| `nameValidators` | 全域／實例 | 內建三項 | 名稱驗證器 |
-| `nameComparison` | 全域／實例 | 不分大小寫 | 重名比對方式 |
-| `duplicateStrategy` | 全域／實例 | 見 T-67 | 重名處理 |
-| `defaultFolderName` | 全域 | 內建文字 | 未輸入時的名稱 |
-| `overflow` | 實例 | 截斷 | 導覽型名稱過長的處理 |
-| `virtualScroll` | 實例 | 否 | 是否啟用虛擬捲動 |
-| `labels` | 全域 | 內建文字 | 所有顯示文字 |
+| `initialExpansion` | Global / instance | All expanded | Initial expansion state |
+| `selectionMode` | Instance | None | Selection mode |
+| `actions` | Instance | None | Action list with the conditions of each action |
+| `readonly` | Instance | No | Turns off every action |
+| `itemsPlacement` | Global / instance | Items first | Order of the item area and the subfolders |
+| `stickyDepth` | Global / instance | 0 | Number of sticky header levels |
+| `loadMoreMargin` | Global / instance | To be decided | Distance at which loading is triggered in advance |
+| `loadMoreMode` | Global / instance | Automatic | Automatic or manual loading |
+| `sortOptions` / `sortScope` | Instance | None / root only | Sort options and the levels where they appear |
+| `nameValidators` | Global / instance | The three built-in ones | Name validators |
+| `nameComparison` | Global / instance | Case-insensitive | How duplicate names are compared |
+| `duplicateStrategy` | Global / instance | See T-67 | How duplicates are handled |
+| `defaultFolderName` | Global | Built-in text | Name used when none is entered |
+| `overflow` | Instance | Truncate | What happens to long names in the navigator |
+| `virtualScroll` | Instance | No | Whether virtual scrolling is on |
+| `labels` | Global | Built-in texts | Every displayed text |
 
-## 5. 樣式契約
+## 5. Style contract
 
-Class（部位）：
+Classes (parts):
 
-- `mki-tree`、`mki-tree-node`、`mki-tree-header`、`mki-tree-toggle`、`mki-tree-icon`、`mki-tree-label`、`mki-tree-actions`
-- `mki-tree-items`、`mki-tree-children`、`mki-tree-empty`、`mki-tree-loading`、`mki-tree-end`、`mki-tree-sort`
+- `mki-tree`, `mki-tree-node`, `mki-tree-header`, `mki-tree-toggle`, `mki-tree-icon`, `mki-tree-label`, `mki-tree-actions`
+- `mki-tree-items`, `mki-tree-children`, `mki-tree-empty`, `mki-tree-loading`, `mki-tree-end`, `mki-tree-sort`
 
-Class（修飾）：
+Classes (modifiers):
 
-- `mki-tree-browser`、`mki-tree-nav`（呈現類型）
-- `mki-tree-compact`（密度）、`mki-tree-lines`（縮排參考線）
-- `mki-tree-items-wrap`、`mki-tree-items-grid`、`mki-tree-items-list`（項目區排列）
+- `mki-tree-browser`, `mki-tree-nav` (presentation)
+- `mki-tree-compact` (density), `mki-tree-lines` (indentation guide lines)
+- `mki-tree-items-wrap`, `mki-tree-items-grid`, `mki-tree-items-list` (arrangement of the item area)
 
-狀態 attribute：
+State attributes:
 
-- 節點：`data-kind`（`folder`／`item`）、`data-level`、`data-expanded`、`data-selected`、`data-loading`、`data-error`
-- 標頭：`data-sticky`
+- Node: `data-kind` (`folder` / `item`), `data-level`, `data-expanded`, `data-selected`, `data-loading`, `data-error`
+- Header: `data-sticky`
 
-CSS 變數（節錄，實作時補齊）：
+CSS variables (excerpt, completed during implementation):
 
-- `--mki-tree-indent`、`--mki-tree-row-height`、`--mki-tree-gap`
-- `--mki-tree-header-bg`、`--mki-tree-line-color`、`--mki-tree-accent`
-- `--mki-tree-items-max-height`、`--mki-tree-item-min-width`
-- `--mki-tree-level`（由行為層寫入，供縮排計算）
+- `--mki-tree-indent`, `--mki-tree-row-height`, `--mki-tree-gap`
+- `--mki-tree-header-bg`, `--mki-tree-line-color`, `--mki-tree-accent`
+- `--mki-tree-items-max-height`, `--mki-tree-item-min-width`
+- `--mki-tree-level` (written by the behavior layer, used to compute the indentation)
 
-## 6. 無障礙
+## 6. Accessibility
 
-- 依 WAI-ARIA 樹狀模式：樹與節點角色、層級、同層位置與總數、展開狀態、選取狀態。
-- 整棵樹只有一個節點在 Tab 順序中；其餘以方向鍵移動。
-- 鍵盤：上下移動；右鍵展開或進入第一個子節點；左鍵收合或回到父節點；Home／End；輸入字元跳到相符節點；確認鍵啟動節點。
-- 動作選單可由鍵盤開啟；關閉後焦點回到原節點。
-- 載入中、載入失敗、已無更多資料等狀態變化要能被輔助技術得知。
-- 瀏覽型的項目區內，焦點順序由使用端的 template 內容決定；元件提供進出項目區的鍵盤方式。
+- Follows the WAI-ARIA tree pattern: tree and node roles, level, position among siblings and number of siblings, expansion state, selection state.
+- Only one node of the whole tree is in the Tab order; the others are reached with the arrow keys.
+- Keyboard: Up and Down move; Right expands or enters the first child; Left collapses or goes back to the parent; Home / End; typing characters jumps to a matching node; the confirm key activates a node.
+- The action menu can be opened with the keyboard; after it closes, focus returns to the original node.
+- State changes such as loading, load failure and no more data must be announced to assistive technologies.
+- Inside the item area of the browser, the focus order follows the content of the application's template; the component provides keyboard ways into and out of the item area.
 
-## 7. 已知陷阱
+## 7. Known pitfalls
 
-- **以名稱組路徑**：同名節點或改名後路徑即失效。一律使用識別碼。
-- **遞迴渲染**：每個節點一個元件實例，深層或大量資料時成本高，還要逐層轉發事件。改為攤平的可見清單可同時解決效能、事件轉發與深度限制。
-- **展開狀態存在節點元件內**：節點重建（資料更新、虛擬捲動回收）時狀態遺失。展開狀態必須存在核心。
-- **以捲動事件判斷到底**：內容不足以捲動時永遠不會觸發；事件連發時容易重複請求。改用可視範圍偵測，並由元件自行防止重複。
-- **黏性標頭高度只量一次**：標頭換行或容器尺寸改變後位移錯誤，造成標頭互相覆蓋或出現縫隙。需持續觀察高度。
-- **黏性定位與捲動容器**：祖先元素若建立了自己的捲動或裁切範圍，黏性定位會相對於該祖先而失效。需在文件中說明版面限制。
-- **內建動作規則**：在元件內寫死「某層級隱藏某動作」會讓元件無法通用。改由每個動作自行宣告適用條件。
-- **元件內建對話框**：外觀與文字無法替換，且強迫所有使用者載入。改為意圖事件加可選配件。
-- **以失焦關閉選單**：依賴失焦來關閉選單在鍵盤與觸控下行為不一致。選單的開關要有明確狀態。
-- **重新命名漏檢重名**：只在建立時檢查會產生同層同名。兩者都要檢查。
-- **不相關的功能互相綁定**：某控制是否顯示不可依賴另一個無關設定。
+- **Building paths from names**: paths break with nodes of the same name or after renaming. Always use identifiers.
+- **Recursive rendering**: one component instance per node is expensive for deep or large data, and events have to be forwarded level by level. A flattened visible list solves performance, event forwarding and the depth limit at once.
+- **Expansion state kept in node components**: the state is lost when a node is recreated (data update, recycling by virtual scrolling). The expansion state must live in the core.
+- **Detecting the end with scroll events**: never fires when the content is too short to scroll, and repeated events easily cause duplicate requests. Use visibility detection instead, and let the component prevent duplicates itself.
+- **Measuring sticky header heights only once**: after a header wraps or the container size changes, the offsets are wrong and headers overlap or leave gaps. Heights must be observed continuously.
+- **Sticky positioning and scroll containers**: when an ancestor creates its own scrolling or clipping area, sticky positioning becomes relative to that ancestor and stops working. The documentation must describe this layout restriction.
+- **Built-in action rules**: hard-coding "hide this action at that level" in the component makes it unusable elsewhere. Let every action declare its own conditions instead.
+- **Dialogs built into the component**: their appearance and texts cannot be replaced, and every user is forced to load them. Use intent events plus optional add-ons instead.
+- **Closing menus on blur**: relying on blur to close a menu behaves inconsistently with keyboard and touch. A menu needs an explicit open state.
+- **Renaming without the duplicate check**: checking only when creating lets siblings end up with the same name. Check in both cases.
+- **Unrelated features tied together**: whether a control is shown must not depend on an unrelated setting.
 
-## 8. 驗收情境
+## 8. Acceptance scenarios
 
-1. 黏性層數設為 3，捲動三層以上的資料：前三層標頭依序固定且不重疊，第四層隨內容捲動。
-2. 收合一個資料夾再展開：其子孫的展開狀態與收合前相同。
-3. 資料更新（新增一筆項目）後：既有節點的展開與選取狀態不變。
-4. 建立資料夾未輸入名稱，同層已有預設名稱：依重名策略得到帶序號的名稱。
-5. 輸入含禁用字元的名稱：顯示原因，確認無法送出。
-6. 重新命名為原名稱：不發出事件。重新命名為同層既有名稱：依重名策略處理。
-7. 項目區尾端進入可視範圍且還有資料：只發出一次載入請求，直到使用端回報結束。
-8. 第一頁資料不足以產生捲軸且還有資料：仍會發出載入請求。
-9. 只有一頁資料：不顯示結尾提示。
-10. 某動作宣告不適用於根層：根層看不到該動作，其他層看得到。
-11. 一萬個節點並啟用虛擬捲動：捲動順暢，畫面上的節點數量與可視範圍相當。
-12. 僅用鍵盤完成：移動、展開、收合、選取、開啟動作選單並執行。
-13. 展開「尚未載入」的資料夾失敗：顯示錯誤，重試後成功並展開。
+1. Sticky depth set to 3, scroll data with more than three levels: the headers of the first three levels stay fixed in order without overlapping; the fourth level scrolls with the content.
+2. Collapse a folder and expand it again: the expansion state of its descendants is the same as before collapsing.
+3. After a data update (one item added): existing nodes keep their expansion and selection state.
+4. Create a folder without entering a name while a sibling already has the default name: the duplicate strategy produces a name with a sequence number.
+5. Enter a name with a forbidden character: the reason is shown and confirmation cannot be submitted.
+6. Rename to the original name: no event is emitted. Rename to the name of an existing sibling: handled by the duplicate strategy.
+7. The end of the item area enters the visible range and there is more data: exactly one load request is emitted until the application reports the end.
+8. The first page is too short to produce a scrollbar and there is more data: a load request is still emitted.
+9. Only one page of data: no end notice is shown.
+10. An action declares that it does not apply to the root level: the root level does not show it, other levels do.
+11. Ten thousand nodes with virtual scrolling on: scrolling is smooth and the number of nodes on screen matches the visible range.
+12. Keyboard only: move, expand, collapse, select, open the action menu and run an action.
+13. Expanding a "not loaded yet" folder fails: an error is shown; retrying succeeds and the folder expands.
 
-## 9. 不在範圍與後續
+## 9. Out of scope and follow-ups
 
-不在範圍：資料的取得、快取與排序實作；檔案上傳。
+Out of scope: fetching, caching and sorting the data; file upload.
 
-之後可選配：拖放搬移與排序、搜尋過濾並自動展開命中路徑、三態核取方塊、節點的右鍵選單。
+Possible later options: moving and reordering by drag and drop, search filtering that expands matching paths, tri-state checkboxes, context menus on nodes.
 
-## 10. 待決事項
+## 10. Open questions
 
-- `loadMoreMargin` 的預設值。
-- 內建「檔案系統禁用字元」驗證器的字元集合。
-- 自動加序號的格式。
-- 瀏覽型在啟用虛擬捲動時，項目區高度不固定的處理方式。
+- The default value of `loadMoreMargin`.
+- The character set of the built-in "characters forbidden by file systems" validator.
+- The format of the automatic sequence number.
+- How the browser handles item areas of varying height when virtual scrolling is on.

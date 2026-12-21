@@ -593,3 +593,79 @@ describe('MkiWindowStore (no rendering)', () => {
     });
   });
 });
+
+describe('MkiWindowStore snapshots', () => {
+  it('W-123: freezes the list, the records and their geometry', () => {
+    const store = createStore();
+    open(store, { id: 'a' });
+    const record = store.get('a')!;
+
+    expect(Object.isFrozen(store.windows)).toBeTrue();
+    expect(Object.isFrozen(store.openWindows)).toBeTrue();
+    expect(Object.isFrozen(record)).toBeTrue();
+    expect(Object.isFrozen(record.position)).toBeTrue();
+    expect(Object.isFrozen(record.size)).toBeTrue();
+    expect(Object.isFrozen(record.minSize)).toBeTrue();
+    expect(Object.isFrozen(record.resizeEdges)).toBeTrue();
+    expect(Object.isFrozen(store.area)).toBeTrue();
+  });
+
+  it('W-122, W-123: copies objects from the caller instead of freezing them', () => {
+    const store = createStore();
+    const size = { width: 300, height: 200 };
+    const position = { x: 10, y: 20 };
+    const edges: ('e' | 's')[] = ['e', 's'];
+    const data = { text: 'hello' };
+    open(store, { id: 'a', size, position, resizeEdges: edges, data });
+    store.setPosition('a', { x: 40, y: 50 });
+
+    expect(Object.isFrozen(size)).toBeFalse();
+    expect(Object.isFrozen(position)).toBeFalse();
+    expect(Object.isFrozen(edges)).toBeFalse();
+    // Data belongs to the content and is passed through untouched.
+    expect(Object.isFrozen(data)).toBeFalse();
+    expect(store.get('a')!.data).toBe(data);
+  });
+
+  it('W-123: hands frozen snapshots to the placement strategy', () => {
+    let seen: Parameters<MkiWindowStoreConfig['placement']>[0] | undefined;
+    const store = createStore({
+      placement: (context) => {
+        seen = context;
+        return { x: 0, y: 0 };
+      },
+    });
+    open(store, { id: 'a' });
+    open(store, { id: 'b' });
+
+    expect(seen).toBeDefined();
+    expect(Object.isFrozen(seen)).toBeTrue();
+    expect(Object.isFrozen(seen!.windows)).toBeTrue();
+    expect(Object.isFrozen(seen!.windows[0])).toBeTrue();
+    expect(Object.isFrozen(seen!.size)).toBeTrue();
+    expect(Object.isFrozen(seen!.area)).toBeTrue();
+    expect(Object.isFrozen(seen!.bounds)).toBeTrue();
+    expect(Object.isFrozen(seen!.insets)).toBeTrue();
+    expect(() => {
+      (seen!.windows as MkiWindowRecord[]).pop();
+    }).toThrowError(TypeError);
+  });
+
+  it('W-123: hands a frozen snapshot to the eviction strategy, which cannot change the state', () => {
+    const store = createStore({
+      maxWindows: 1,
+      evictionStrategy: (context) => {
+        expect(Object.isFrozen(context)).toBeTrue();
+        expect(Object.isFrozen(context.windows)).toBeTrue();
+        expect(() => {
+          (context.windows[0] as { title: string }).title = 'changed';
+        }).toThrowError(TypeError);
+        return { action: 'reject' };
+      },
+    });
+    open(store, { id: 'a', title: 'A' });
+
+    expect(store.open({ content: 'content', id: 'b' }).status).toBe('rejected');
+    expect(store.get('a')!.title).toBe('A');
+  });
+});

@@ -50,16 +50,16 @@ import { NoteWindowComponent } from './note-window.component';
   template: `
     <div class="scope-toolbar">
       <button type="button" class="demo-button" data-test="scope-open" (click)="open()">
-        在範圍內開新視窗
+        Open window in scope
       </button>
       <button type="button" class="demo-button" data-test="scope-pin-all" (click)="pinAll(true)">
-        全部釘選
+        Pin all
       </button>
-      <button type="button" class="demo-button" (click)="pinAll(false)">全部取消釘選</button>
-      <span data-test="scope-count">範圍內視窗數：{{ manager.windows().length }}（上限 3）</span>
+      <button type="button" class="demo-button" (click)="pinAll(false)">Unpin all</button>
+      <span data-test="scope-count">Windows in scope: {{ manager.windows().length }} (limit 3)</span>
     </div>
     <div class="scope-area">
-      <p>虛線框是這個範圍的邊界，視窗無法移出。</p>
+      <p>The dashed frame is the boundary of this scope. Windows cannot leave it.</p>
       <mki-window-host boundary="parent" />
     </div>
   `,
@@ -69,7 +69,7 @@ export class ScopePanelComponent {
   private counter = 0;
 
   protected open(): void {
-    const name = `範圍視窗 ${++this.counter}`;
+    const name = `Scope window ${++this.counter}`;
     this.manager.open(NoteWindowComponent, { title: name, data: { note: name } });
   }
 

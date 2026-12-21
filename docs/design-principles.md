@@ -1,94 +1,112 @@
-# 設計原則
+# Design principles
 
-本文件是所有元件共用的設計約定。個別元件的行為寫在 `docs/specs/` 下。
+This document holds the design conventions shared by all components. The behavior of each component is written in `docs/specs/`.
 
-## 1. 定位
+## 1. Positioning
 
-- Angular 元件庫，提供工具型 UI 元件（浮動視窗、資料夾樹等）。
-- 每個元件都是依行為規格重新設計與實作，不是從既有專案搬移程式碼。
-- 規格只描述行為與需求，不含來源專案的程式碼、業務名詞或素材。
+- An Angular component library of utility UI components (floating windows, folder trees and so on).
+- Every component is designed and implemented anew from a behavior specification. No code is moved over from existing projects.
+- Specifications describe behavior and requirements only. They contain no code, business terms or assets of the source project.
 
-## 2. 三層分工
+## 2. Three layers
 
-| 層 | 內容 | 可否單獨使用 |
+| Layer | Contents | Usable on its own |
 |---|---|---|
-| 行為層 | directive、component、service。處理狀態、互動、無障礙。不帶外觀。 | 可以。不載 stylesheet 時功能照常，只是沒有外觀。 |
-| 樣式層 | 單一 stylesheet，以 class 呼叫（做法類似 DaisyUI）。 | 可以。純 HTML 套 class 也能得到外觀。 |
-| 主題層 | CSS custom properties。 | 換主題只需覆寫變數。 |
+| Behavior layer | Directives, components, services. Handles state, interaction and accessibility. Carries no appearance. | Yes. Without the stylesheet everything works, only without appearance. |
+| Style layer | One stylesheet, applied through classes (similar to DaisyUI). | Yes. Plain HTML with the classes gets the appearance too. |
+| Theme layer | CSS custom properties. | Changing the theme only means overriding variables. |
 
-約定：
+Conventions:
 
-- Angular 元件不內嵌外觀樣式。元件只負責輸出固定的 class 與狀態 attribute。
-- 樣式層只讀 class 與 attribute，不依賴元件內部 DOM 結構以外的任何東西。
-- 不依賴任何 CSS 框架，也不依賴使用端的全域 class。
+- Angular components embed no appearance styles. A component only writes its fixed classes and state attributes.
+- The style layer reads classes and attributes only, and depends on nothing beyond the component's own DOM structure.
+- No dependency on any CSS framework, and none on global classes of the application.
 
-## 3. 命名
+## 3. Naming
 
-品牌前綴：`mki`。
+Brand prefix: `mki`.
 
-| 對象 | 規則 | 例 |
+| Target | Rule | Example |
 |---|---|---|
-| 元件 class | `mki-<元件>` | `mki-window` |
-| 部位 class | `mki-<元件>-<部位>` | `mki-window-header` |
-| 修飾 class | `mki-<元件>-<修飾>` | `mki-window-sm` |
-| 狀態 | `data-*` attribute，由行為層寫入 | `data-state="minimized"`、`data-focused` |
-| CSS 變數 | `--mki-<元件>-<屬性>`；全域主題用 `--mki-<屬性>` | `--mki-window-radius`、`--mki-color-surface` |
-| Angular selector | 元素 `mki-<元件>`；attribute `mki<Name>` | `mki-window-host`、`mkiWindowDragHandle` |
+| Component class | `mki-<component>` | `mki-window` |
+| Part class | `mki-<component>-<part>` | `mki-window-header` |
+| Modifier class | `mki-<component>-<modifier>` | `mki-window-sm` |
+| State | `data-*` attribute written by the behavior layer | `data-state="minimized"`, `data-focused` |
+| CSS variable | `--mki-<component>-<property>`; global theme variables use `--mki-<property>` | `--mki-window-radius`, `--mki-color-surface` |
+| Angular selector | Element `mki-<component>`; attribute `mki<Name>` | `mki-window-host`, `mkiWindowDragHandle` |
 
-修飾 class 表達使用者選擇的外觀變體（尺寸、密度、色調）。狀態 attribute 表達執行期狀態。兩者不混用。
+Modifier classes express an appearance variant the user chooses (size, density, tone). State attributes express runtime state. The two are never mixed.
 
 ## 4. Stylesheet
 
-- 純 CSS 出貨。可直接 `@import`，Tailwind v4 專案也能直接引入。
-- 所有規則放在 `@layer mki` 內。使用端的 CSS 不需要拼 specificity 就能覆寫。
-- 提供整包與各元件單檔兩種引入方式。
-- 動畫尊重 `prefers-reduced-motion`。
-- 支援明暗主題，透過變數切換，不寫死顏色。
+- Shipped as plain CSS. It can be imported with `@import` directly, and Tailwind v4 projects can include it as is.
+- All rules sit inside `@layer mki`, so the application's CSS can override them without fighting specificity.
+- Two ways to include it: everything at once, or one file per component.
+- Animations respect `prefers-reduced-motion`.
+- Light and dark themes are supported through variables. No hard-coded colors.
 
-## 5. 參數化
+## 5. Parameters
 
-設定分三層，優先序由高到低：
+Settings come in three levels, from highest to lowest priority:
 
-1. 單次呼叫或單一實例（input、options）。
-2. 局部範圍的 provider（掛在 route 或宿主元件上）。
-3. 全域預設。
+1. One call or one instance (inputs, options).
+2. Scope providers (on a route or a host component).
+3. Global defaults.
 
-分流原則：
+How parameters are split:
 
-- 視覺類參數（尺寸、間距、顏色、圓角、陰影）走 CSS 變數，不做成 input。
-- 行為類參數（上限、邊界、策略、驗證規則）走設定。
-- 可替換的邏輯（定位、淘汰、命名、驗證）做成策略：內建幾個常用實作，也接受使用者自訂函式。
-- 可替換的畫面（標頭、列、空狀態、載入狀態）做成 template slot。
-- 所有顯示文字集中在一份可替換的文字設定，預設單一語言，不混語言。
+- Visual parameters (size, spacing, color, radius, shadow) are CSS variables, not inputs.
+- Behavior parameters (limits, boundaries, strategies, validation rules) are settings.
+- Replaceable logic (placement, eviction, naming, validation) is a strategy: a few common implementations are built in, and user functions are accepted.
+- Replaceable views (header, row, empty state, loading state) are template slots.
+- All displayed texts live in one replaceable text setting. The default is a single language; languages are never mixed.
 
-## 6. 版本與相依
+## 6. Versions and dependencies
 
-- `peerDependencies`：`@angular/core`、`@angular/common`、`@angular/cdk`，皆 `>=19`。
-- 可使用：signal、`input()`、`output()`、`model()`、新版 control flow、standalone。
-- 不使用在 Angular 19 仍屬實驗性的 API。
-- 寫法保持 zoneless 相容，但不要求使用端啟用。
-- 不直接存取全域 `window`／`document`；一律經由注入的 token，確保伺服器端渲染不出錯。
+- `peerDependencies`: `@angular/core`, `@angular/common`, `@angular/cdk`, all `>=19`.
+- Allowed: signals, `input()`, `output()`, `model()`, the new control flow, standalone.
+- No APIs that are still experimental in Angular 19.
+- The code stays zoneless-compatible, without requiring the application to go zoneless.
+- No direct access to the global `window` / `document`; always through injected tokens, so server-side rendering does not break.
 
-## 7. 無障礙
+## 7. Accessibility
 
-- 每個元件依對應的 WAI-ARIA 模式實作角色、狀態與鍵盤操作。
-- 所有以指標完成的操作都要有鍵盤替代方式。
-- 指標互動使用 Pointer Events，同時涵蓋滑鼠、觸控與筆。
-- 焦點可見；焦點移入與歸還的行為寫在各元件規格中。
+- Every component implements roles, states and keyboard interaction following the matching WAI-ARIA pattern.
+- Every pointer interaction has a keyboard alternative.
+- Pointer interaction uses Pointer Events, which cover mouse, touch and pen alike.
+- Focus is visible. How focus moves in and is returned is written in each component's specification.
 
-## 8. 專案結構（規劃）
+## 8. Project structure (planned)
 
-- Angular workspace：一個 library 專案 + 一個展示用 app。
-- Library 以 secondary entry point 分元件，使用端只打包用到的部分。
-- 展示 app 同時作為文件與手動驗收環境。
+- Angular workspace: one library project plus one demo app.
+- The library splits components into secondary entry points, so applications only bundle what they use.
+- The demo app is also the documentation and the manual acceptance environment.
 
-## 9. 套件名稱
+## 9. Package name
 
-- npm 套件名稱待定。`@mki` scope 已被他人使用。候選：`@mki-ng/components`。
-- 名稱不影響 class 前綴、CSS 變數前綴與 selector，這三者固定使用 `mki`。
+- The npm package name is not decided yet. The `@mki` scope is taken by someone else. Candidate: `@mki-ng/components`.
+- The name does not affect the class prefix, the CSS variable prefix or the selectors; all three always use `mki`.
 
-## 10. 品質門檻
+## 10. Quality bar
 
-- 每條規格需求對應至少一個測試。規格的需求編號寫進測試名稱。
-- 核心狀態邏輯與畫面分離，可在不渲染的情況下測試。
-- 公開 API 變動依 semver；發佈 1.0 前允許破壞性調整。
+- Every requirement of a specification has at least one test. The requirement ID goes into the test name.
+- Core state logic is separate from rendering and can be tested without rendering.
+- Public API changes follow semver; breaking changes are allowed before 1.0.
+- The export list of every entry point has a snapshot test, see section 11.
+
+## 11. Public scope
+
+Applications can rely on four kinds of API only, and only these stay compatible across versions:
+
+1. Settings and options: provider functions, settings objects, the options of each call, component inputs, the public members of services and reference objects.
+2. Appearance: classes, `data-*` attributes, CSS variables (the style contract).
+3. Template slots.
+4. Strategies: the built-in strategies, and the function and context types a custom strategy needs.
+
+Everything else is internal and may change:
+
+- Each entry point exports only the symbols the four kinds need. State cores, geometry and internal components that a component renders itself are not exported. The `exports` of the package only open the entry points and the stylesheets, so deep paths cannot be imported.
+- Internal state uses ES `#private`. Members that templates or other classes must reach are marked `@internal` and removed from the type declarations by `stripInternal` at build time. No public field can be rewritten from outside.
+- The library controls the layer structure. Applications influence it only through settings, options, CSS and template slots; they cannot insert or replace a layer in between.
+- Public signals are read-only. Settings are frozen once resolved; state snapshots handed to applications and strategy functions are immutable. Objects passed in by the application are copied before freezing, so the originals stay untouched.
+- Objects that only the library creates (for example window references) are public as abstract classes, so applications cannot create them.

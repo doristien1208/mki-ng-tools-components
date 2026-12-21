@@ -1,6 +1,6 @@
 import { Provider } from '@angular/core';
 
-import { MkiWindowConfigInput, provideMkiWindowConfig } from './config';
+import { MkiWindowConfig, provideMkiWindowConfig } from './config';
 import { MkiWindowManager } from './window-manager';
 
 /**
@@ -14,6 +14,6 @@ import { MkiWindowManager } from './window-manager';
  * - In the `providers` of a route: Angular keeps the injector of a route after navigating
  *   away, so the windows stay and show up again when the route is visited again.
  */
-export function provideMkiWindowScope(config: MkiWindowConfigInput = {}): Provider[] {
+export function provideMkiWindowScope(config: MkiWindowConfig = {}): Provider[] {
   return [provideMkiWindowConfig(config), MkiWindowManager];
 }

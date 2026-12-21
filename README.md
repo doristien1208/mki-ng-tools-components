@@ -1,28 +1,28 @@
 # mki-ng-tools-components
 
-Angular 的工具型 UI 元件庫。每個元件都依行為規格重新設計與實作，規格在 [`docs/specs`](docs/specs)，共用的設計約定在 [`docs/design-principles.md`](docs/design-principles.md)。
+Utility UI components for Angular. Every component is designed and implemented anew from a behavior specification. The specifications are in [`docs/specs`](docs/specs); the conventions shared by all components are in [`docs/design-principles.md`](docs/design-principles.md).
 
-| 元件 | Entry point | 狀態 | 文件 |
+| Component | Entry point | Status | Documentation |
 |---|---|---|---|
-| Window（浮動視窗管理） | `@mki-ng/components/window` | 已實作，尚未發佈 | [使用說明](docs/guides/window.md)、[規格](docs/specs/window.md) |
-| Tree（資料夾樹） | — | 規格階段 | [規格](docs/specs/tree.md) |
+| Window (floating window manager) | `@mki-ng/components/window` | Implemented, not published yet | [Usage guide](docs/guides/window.md), [specification](docs/specs/window.md) |
+| Tree (folder tree) | — | Specification stage | [Specification](docs/specs/tree.md) |
 
-> 套件名稱 `@mki-ng/components` 是暫定的，尚未發佈到 npm。class、CSS 變數與 selector 的前綴固定是 `mki`，不受套件名稱影響。
+> The package name `@mki-ng/components` is provisional and not published to npm yet. The prefix of classes, CSS variables and selectors is always `mki`, whatever the package name.
 
-## 需求
+## Requirements
 
-- Angular 19 以上（`@angular/core`、`@angular/common`、`@angular/cdk` 皆為 peer dependency，`>=19`）。
-- 不依賴任何 CSS 框架。樣式是一份純 CSS，全部在 `@layer mki` 內。
+- Angular 19 or later (`@angular/core`, `@angular/common` and `@angular/cdk` are peer dependencies, `>=19`).
+- No CSS framework needed. The styles are one plain CSS stylesheet, entirely inside `@layer mki`.
 
-## 快速開始
+## Quick start
 
-### 1. 安裝
+### 1. Install
 
 ```bash
 npm install @mki-ng/components @angular/cdk
 ```
 
-發佈前想在別的專案試用，可以先在本 repo 建置，再安裝產物資料夾：
+To try it in another project before it is published, build it in this repository and install the output folder:
 
 ```bash
 npm run build
@@ -32,17 +32,17 @@ npm run build
 npm install /path/to/mki-ng-tools-components/dist/components
 ```
 
-### 2. 引入樣式
+### 2. Add the styles
 
-在全域 CSS 加一行（整包，含主題變數與所有元件）：
+Add one line to your global CSS (everything: theme variables and every component):
 
 ```css
 @import '@mki-ng/components/styles/mki.css';
 ```
 
-只要 Window 時，改在 `angular.json` 的 `styles` 加入 `node_modules/@mki-ng/components/styles/window.css`（已包含主題變數）。
+For Window only, add `node_modules/@mki-ng/components/styles/window.css` to `styles` in `angular.json` instead (it includes the theme variables).
 
-所有規則都在 `@layer mki`，自己沒有分層的 CSS 一定贏，覆寫時不必拼 specificity：
+Every rule sits in `@layer mki`, so your own unlayered CSS always wins and overrides need no specificity tricks:
 
 ```css
 :root {
@@ -51,11 +51,11 @@ npm install /path/to/mki-ng-tools-components/dist/components
 }
 ```
 
-明暗主題預設跟隨系統；在祖先元素設 `data-mki-theme="light"` 或 `"dark"` 可固定。
+Light and dark themes follow the system by default. Set `data-mki-theme="light"` or `"dark"` on an ancestor element to fix one.
 
-### 3. 開啟第一個視窗
+### 3. Open your first window
 
-在根元件放一個宿主層 `<mki-window-host>`，再以 `MkiWindowManager` 開啟視窗。宿主層蓋住整個 viewport，但不攔截指標事件。
+Put a host layer `<mki-window-host>` in the root component, then open windows with `MkiWindowManager`. No provider or setting is needed. The host layer covers the whole viewport but does not catch pointer events.
 
 ```ts
 import { Component, inject } from '@angular/core';
@@ -67,7 +67,7 @@ import { NotesComponent } from './notes.component';
   selector: 'app-root',
   imports: [MkiWindowHost],
   template: `
-    <button type="button" (click)="openNotes()">開啟筆記</button>
+    <button type="button" (click)="openNotes()">Open notes</button>
     <mki-window-host />
   `,
 })
@@ -76,7 +76,7 @@ export class AppComponent {
 
   openNotes(): void {
     const ref = this.windows.open<NotesComponent, string>(NotesComponent, {
-      title: '筆記',
+      title: 'Notes',
       data: { text: 'hello' },
     });
     ref?.closed.then((result) => console.log('closed with', result));
@@ -84,7 +84,7 @@ export class AppComponent {
 }
 ```
 
-內容是任意元件。`data` 依它的 input 做型別檢查；它可以注入自己所在視窗的參照 `MkiWindowRef`。
+The content is any component. `data` is type-checked against its inputs, and the content can inject `MkiWindowRef`, the reference of its own window.
 
 ```ts
 import { Component, inject, input } from '@angular/core';
@@ -94,7 +94,7 @@ import { MkiWindowRef } from '@mki-ng/components/window';
   selector: 'app-notes',
   template: `
     <p>{{ text() }}</p>
-    <button type="button" (click)="done()">完成</button>
+    <button type="button" (click)="done()">Done</button>
   `,
 })
 export class NotesComponent {
@@ -107,21 +107,21 @@ export class NotesComponent {
 }
 ```
 
-### 接下來
+### Next steps
 
-[Window 使用說明](docs/guides/window.md) 有完整內容：
+The [Window usage guide](docs/guides/window.md) covers everything:
 
-- 開啟選項與視窗參照的 API（關閉回傳值、關閉前檢查、標題、釘選）
-- 設定的三層：全域 `provideMkiWindowConfig()`、局部範圍 `provideMkiWindowScope()`、單次 options
-- 定位策略與淘汰策略：內建項目與自訂寫法
-- Dock 的位置與 template 取代
-- 樣式客製：class、`data-*` attribute、CSS 變數、明暗主題，以及不載入 stylesheet 時要補的規則
-- 鍵盤操作（`F6` 切換視窗、方向鍵移動、`Alt`+方向鍵縮放）與無障礙
-- 常見做法與已知限制
+- The API of the open options and the window reference (close result, close guards, title, pinning)
+- The three configuration levels: global `provideMkiWindowConfig()`, scope `provideMkiWindowScope()`, options of one call
+- Placement and eviction strategies: the built-in ones and how to write your own
+- Dock position and replacing the dock with templates
+- Styling: classes, `data-*` attributes, CSS variables, light and dark themes, and the rules to add when the stylesheet is not loaded
+- Keyboard interaction (`F6` switches windows, arrow keys move, `Alt` + arrow keys resize) and accessibility
+- Recipes, supported scope (which API stays compatible) and known limitations
 
-## 開發
+## Development
 
-需要 Node 22。
+Requires Node 22.
 
 ```bash
 npm install
@@ -131,7 +131,7 @@ npm install
 npm start
 ```
 
-`npm start` 啟動展示 app（`projects/demo`），它同時是手動驗收頁，可走完規格第 8 節的 12 個情境。
+`npm start` starts the demo app (`projects/demo`). It is also the manual acceptance page and walks through the 12 scenarios of section 8 of the specification.
 
 ```bash
 npm test
@@ -141,8 +141,8 @@ npm test
 npm run build
 ```
 
-`npm test` 以 headless Chrome 跑 library 的測試；`npm run build` 把 library 建置到 `dist/components`。專案結構與新增元件的流程見 [`docs/README.md`](docs/README.md)。
+`npm test` first compares the public API with its snapshot, then runs the library tests in headless Chrome. `npm run build` builds the library into `dist/components`. The project structure and the steps to add a component are in [`docs/README.md`](docs/README.md).
 
-## 授權
+## License
 
 [MIT](LICENSE)

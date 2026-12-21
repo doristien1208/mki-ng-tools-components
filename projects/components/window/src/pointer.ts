@@ -1,3 +1,4 @@
+/** @internal */
 export interface PointerSessionHandlers {
   /** Called for every move, with the distance travelled since the session started. */
   move(dx: number, dy: number): void;
@@ -6,6 +7,7 @@ export interface PointerSessionHandlers {
 }
 
 /**
+ * @internal
  * Follows one pointer from `pointerdown` until it is released.
  *
  * The pointer is captured, so moves keep arriving while it is outside the element, over an

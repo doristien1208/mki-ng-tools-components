@@ -1,6 +1,7 @@
 import {
   Component,
   EnvironmentProviders,
+  Injector,
   Provider,
   TemplateRef,
   Type,
@@ -11,12 +12,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import {
   MKI_WINDOW_CONFIG,
-  MkiWindowConfigInput,
+  MkiWindowConfig,
   MkiWindowDockPosition,
   provideMkiWindowConfig,
 } from './config';
@@ -28,7 +30,7 @@ import { provideMkiWindowScope } from './providers';
 import { MkiWindowDockItemTemplate, MkiWindowDockTemplate } from './window-dock';
 import { MkiWindowHost } from './window-host';
 import { MkiWindowManager } from './window-manager';
-import { MkiWindowRef } from './window-ref';
+import { MkiWindowRef, MkiWindowRefImpl } from './window-ref';
 
 // ------------------------------------------------------------------ fixtures
 
@@ -224,7 +226,7 @@ function setup<T>(
   return fixture;
 }
 
-function setupStage(config?: MkiWindowConfigInput) {
+function setupStage(config?: MkiWindowConfig) {
   const fixture = setup(StageComponent, config ? [provideMkiWindowConfig(config)] : []);
   return { fixture, manager: TestBed.inject(MkiWindowManager), root: fixture.nativeElement as HTMLElement };
 }
@@ -390,7 +392,7 @@ describe('Window (rendered)', () => {
 
       // Global: overrides the built-in default, keeps what it does not mention.
       expect(global.open(NoteComponent)!.size()).toEqual({ width: 500, height: 350 });
-      expect(global.config.minSize).toEqual({ width: 200, height: 150 });
+      expect(global._config.minSize).toEqual({ width: 200, height: 150 });
       // Scope: overrides the global value, inherits the rest.
       expect(scope.manager.open(NoteComponent)!.size()).toEqual({ width: 260, height: 180 });
       expect(scope.config.keyboardStep).toBe(7);
@@ -632,8 +634,8 @@ describe('Window (rendered)', () => {
       fixture.detectChanges();
       const frame = frameOf(root, 'A');
       const header = headerOf(frame);
-      let commits = 0;
-      manager.store.subscribe(() => commits++);
+      // The manager hands every stored change to the window reference: one call per change.
+      const commits = spyOn(ref as MkiWindowRefImpl, '_update').and.callThrough();
 
       pointer(header, 'pointerdown', 200, 200);
       pointer(header, 'pointermove', 260, 240);
@@ -643,7 +645,7 @@ describe('Window (rendered)', () => {
       expect(frame.style.transform).toBe('translate3d(60px, 40px, 0px)');
       expect(rectOf(frame).x).toBe(100);
       expect(ref.position()).toEqual({ x: 100, y: 100 });
-      expect(commits).toBe(0);
+      expect(commits).not.toHaveBeenCalled();
 
       pointer(header, 'pointerup', 260, 240);
       fixture.detectChanges();
@@ -653,7 +655,7 @@ describe('Window (rendered)', () => {
       expect(frame.style.transform).toBe('');
       expect(rectOf(frame)).toEqual(jasmine.objectContaining({ x: 160, y: 140 }));
       expect(ref.position()).toEqual({ x: 160, y: 140 });
-      expect(commits).toBe(1);
+      expect(commits).toHaveBeenCalledTimes(1);
 
       // The next drag starts from the new position without a jump.
       drag(fixture, header, 10, 10);
@@ -761,8 +763,8 @@ describe('Window (rendered)', () => {
 
     it('W-45: the default steps are 10 and 50', () => {
       const { manager } = setupStage();
-      expect(manager.config.keyboardStep).toBe(10);
-      expect(manager.config.keyboardStepLarge).toBe(50);
+      expect(manager._config.keyboardStep).toBe(10);
+      expect(manager._config.keyboardStepLarge).toBe(50);
     });
 
     it('W-46: a window opened as not movable ignores pointer and keyboard moves', () => {
@@ -815,7 +817,7 @@ describe('Window (rendered)', () => {
         nw: [330, 180, 370, 320],
       };
       for (const edge of MKI_WINDOW_RESIZE_EDGES) {
-        manager.store.setRect(ref.id, { x: 300, y: 200, width: 400, height: 300 });
+        manager._setRect(ref.id, { x: 300, y: 200, width: 400, height: 300 });
         fixture.detectChanges();
         drag(fixture, handleOf(frameOf(root, 'A'), edge), 30, -20);
         const { position, size } = ref.record();
@@ -976,7 +978,7 @@ describe('Window (rendered)', () => {
       const ref = manager.open(NoteComponent, { title: 'A', pinned: true })!;
       fixture.detectChanges();
       const close = controlOf(frameOf(root, 'A'), 'close');
-      const explanation = manager.config.labels.closeDisabled;
+      const explanation = manager._config.labels.closeDisabled;
 
       expect(close.getAttribute('aria-disabled')).toBe('true');
       expect(close.getAttribute('title')).toBe(explanation);
@@ -1196,7 +1198,7 @@ describe('Window (rendered)', () => {
       }
       const pinnedClose = pinnedRow.querySelector<HTMLButtonElement>('.mki-window-dock-close')!;
       expect(pinnedClose.getAttribute('aria-disabled')).toBe('true');
-      expect(pinnedClose.getAttribute('title')).toBe(manager.config.labels.closeDisabled);
+      expect(pinnedClose.getAttribute('title')).toBe(manager._config.labels.closeDisabled);
       expect(pinnedClose.getAttribute('aria-label')).toBe('Close Pinned');
 
       pinnedClose.click();
@@ -1363,7 +1365,7 @@ describe('Window (rendered)', () => {
       expect(host.getAttribute('data-boundary')).toBe('parent');
       expect(getComputedStyle(host).position).toBe('absolute');
       expect([box.left, box.top, box.width, box.height]).toEqual([stage.left, stage.top, 1000, 800]);
-      expect(manager.store.area).toEqual({ x: 0, y: 0, width: 1000, height: 800 });
+      expect(manager._area()).toEqual({ x: 0, y: 0, width: 1000, height: 800 });
     });
 
     it('W-92: the boundary can be any element, which the layer then follows', async () => {
@@ -1388,7 +1390,7 @@ describe('Window (rendered)', () => {
       ]);
       // Following an element: left, top, width and height, but no right or bottom.
       expect([host.style.right, host.style.bottom]).toEqual(['', '']);
-      expect(manager.store.area).toEqual({ x: 0, y: 0, width: 500, height: 400 });
+      expect(manager._area()).toEqual({ x: 0, y: 0, width: 500, height: 400 });
 
       const ref = manager.open(NoteComponent, { title: 'A', position: { x: 900, y: 900 } })!;
       expect(ref.position()).toEqual({ x: 100, y: 100 });
@@ -1410,7 +1412,7 @@ describe('Window (rendered)', () => {
       expect(host.getAttribute('data-boundary')).toBe('viewport');
       expect(getComputedStyle(host).position).toBe('fixed');
       expect([box.left, box.top]).toEqual([0, 0]);
-      expect(TestBed.inject(MkiWindowManager).store.area).toEqual({
+      expect(TestBed.inject(MkiWindowManager)._area()).toEqual({
         x: 0,
         y: 0,
         width: document.documentElement.clientWidth,
@@ -1423,7 +1425,7 @@ describe('Window (rendered)', () => {
       fixture.componentInstance.insets.set({ top: 48, left: 200 });
       fixture.detectChanges();
       const ref = manager.open(NoteComponent, { title: 'A', position: { x: 0, y: 0 } })!;
-      expect(manager.store.area).toEqual({ x: 200, y: 48, width: 800, height: 752 });
+      expect(manager._area()).toEqual({ x: 200, y: 48, width: 800, height: 752 });
       expect(ref.position()).toEqual({ x: 200, y: 48 });
 
       fixture.componentInstance.insets.set({ top: 100, left: 300, right: 500 });
@@ -1470,7 +1472,7 @@ describe('Window (rendered)', () => {
           '0px',
         ]);
         expect([box.left, box.top, box.width, box.height]).toEqual([0, 0, width, height]);
-        expect(manager.store.area).toEqual({ x: 0, y: 0, width, height });
+        expect(manager._area()).toEqual({ x: 0, y: 0, width, height });
         const ref = manager.open(NoteComponent, { title: 'A', position: { x: 40, y: 30 } })!;
         expect(ref.position()).toEqual({ x: 40, y: 30 });
         expect(ref.size()).toEqual({ width: 400, height: 300 });
@@ -1490,7 +1492,7 @@ describe('Window (rendered)', () => {
           '0px',
         ]);
         expect([box.left, box.top, box.width, box.height]).toEqual([stage.left, stage.top, 1000, 800]);
-        expect(manager.store.area).toEqual({ x: 0, y: 0, width: 1000, height: 800 });
+        expect(manager._area()).toEqual({ x: 0, y: 0, width: 1000, height: 800 });
       });
 
       it('W-78: a custom dock receives the pointer without styles of its own', () => {
@@ -1630,7 +1632,7 @@ describe('Window (rendered)', () => {
       }
       const header = headerOf(frame);
       expect(document.getElementById(header.getAttribute('aria-describedby')!)?.textContent).toBe(
-        manager.config.labels.moveHint,
+        manager._config.labels.moveHint,
       );
     });
 
@@ -1691,7 +1693,7 @@ describe('Window (rendered)', () => {
         fixture.detectChanges();
         return event;
       };
-      expect(manager.config.cycleShortcut).toBe('F6');
+      expect(manager._config.cycleShortcut).toBe('F6');
       expect(document.activeElement).toBe(frameOf(root, 'C'));
 
       expect(press().defaultPrevented).toBeTrue();
@@ -1747,5 +1749,85 @@ describe('Window (rendered)', () => {
       fixture.detectChanges();
       expect(manager.focusedWindow()?.title).toBe('A');
     });
+  });
+});
+
+@Component({
+  selector: 'test-intruder-stage',
+  imports: [MkiWindowHost],
+  template: `
+    <mki-window-host>
+      <p class="intruder">not a template slot</p>
+    </mki-window-host>
+  `,
+})
+class IntruderStageComponent {}
+
+describe('Window public surface', () => {
+  it('W-121: the host renders its own layers and nothing else', () => {
+    const fixture = setup(IntruderStageComponent);
+    TestBed.inject(MkiWindowManager).open(NoteComponent, { title: 'A' });
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('.intruder')).toBeNull();
+    expect(root.querySelectorAll('.mki-window-host > .mki-window').length).toBe(1);
+  });
+
+  it('W-121: an injector passed to open() cannot replace the window reference', () => {
+    const { fixture, manager } = setupStage();
+    const injector = Injector.create({
+      providers: [{ provide: MkiWindowRef, useValue: { id: 'fake' } }],
+    });
+    const ref = manager.open(NoteComponent, { title: 'A', injector })!;
+    fixture.detectChanges();
+    const note = fixture.debugElement.query(By.directive(NoteComponent))
+      .componentInstance as NoteComponent;
+
+    expect(note.windowRef).toBe(ref);
+  });
+
+  it('W-122: freezes the resolved config and leaves the objects of the caller writable', () => {
+    const defaultSize = { width: 500, height: 350 };
+    const labels = { close: 'Shut' };
+    TestBed.configureTestingModule({
+      providers: [provideMkiWindowConfig({ defaultSize, labels })],
+    });
+    const config = TestBed.inject(MKI_WINDOW_CONFIG);
+
+    expect(Object.isFrozen(config)).toBeTrue();
+    expect(Object.isFrozen(config.defaultSize)).toBeTrue();
+    expect(Object.isFrozen(config.labels)).toBeTrue();
+    expect(Object.isFrozen(config.insets)).toBeTrue();
+    expect(config.defaultSize).toEqual(defaultSize);
+    expect(config.labels.close).toBe('Shut');
+    expect(Object.isFrozen(defaultSize)).toBeFalse();
+    expect(Object.isFrozen(labels)).toBeFalse();
+  });
+
+  it('W-123: exposes read-only signals and frozen window snapshots', () => {
+    const manager = TestBed.inject(MkiWindowManager);
+    const ref = manager.open(NoteComponent, { title: 'A' })!;
+    const signals: unknown[] = [
+      manager.windows,
+      manager.openWindows,
+      manager.minimizedWindows,
+      manager.focusedWindow,
+      ref.record,
+      ref.title,
+      ref.state,
+      ref.data,
+      ref.isClosed,
+    ];
+
+    for (const value of signals) {
+      expect((value as { set?: unknown }).set).toBeUndefined();
+      expect((value as { update?: unknown }).update).toBeUndefined();
+    }
+    expect(Object.isFrozen(manager.windows())).toBeTrue();
+    expect(Object.isFrozen(manager.openWindows())).toBeTrue();
+    expect(Object.isFrozen(ref.record())).toBeTrue();
+    expect(Object.isFrozen(ref.position())).toBeTrue();
+    expect(Object.isFrozen(ref.size())).toBeTrue();
   });
 });

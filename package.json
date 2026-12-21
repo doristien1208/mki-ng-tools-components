@@ -6,8 +6,10 @@
     "start": "ng serve demo",
     "build": "ng build components",
     "build:demo": "ng build demo",
-    "test": "ng test components --watch=false --browsers=ChromeHeadless",
-    "test:watch": "ng test components"
+    "test": "node scripts/check-public-api.mjs && ng test components --watch=false --browsers=ChromeHeadless",
+    "test:watch": "ng test components",
+    "test:api": "node scripts/check-public-api.mjs",
+    "api:update": "node scripts/check-public-api.mjs --update"
   },
   "private": true,
   "dependencies": {

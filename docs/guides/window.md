@@ -1,59 +1,59 @@
-# Window 使用說明
+# Window usage guide
 
-浮動視窗管理：在頁面上開啟可移動、可縮放、可最小化、可釘選的視窗，內容是任意 Angular 元件。
+Floating window manager: open windows on the page that can be moved, resized, minimized and pinned, with any Angular component as content.
 
-這份文件寫給使用元件的開發者。行為的完整定義（每條需求、驗收情境、設計取捨）在 [規格](../specs/window.md)。
+This document is for developers who use the component. The full definition of the behavior (every requirement, the acceptance scenarios, the design trade-offs) is in the [specification](../specs/window.md).
 
-- [1. 安裝](#1-安裝)
-- [2. 引入 stylesheet](#2-引入-stylesheet)
-- [3. 快速開始](#3-快速開始)
-- [4. 開啟選項](#4-開啟選項)
-- [5. 視窗參照](#5-視窗參照)
-- [6. 視窗管理器](#6-視窗管理器)
-- [7. 宿主層](#7-宿主層)
-- [8. 設定的三層](#8-設定的三層)
-- [9. 定位策略與淘汰策略](#9-定位策略與淘汰策略)
+- [1. Installation](#1-installation)
+- [2. Adding the stylesheet](#2-adding-the-stylesheet)
+- [3. Quick start](#3-quick-start)
+- [4. Open options](#4-open-options)
+- [5. Window reference](#5-window-reference)
+- [6. Window manager](#6-window-manager)
+- [7. Host layer](#7-host-layer)
+- [8. Three levels of settings](#8-three-levels-of-settings)
+- [9. Placement and eviction strategies](#9-placement-and-eviction-strategies)
 - [10. Dock](#10-dock)
-- [11. 自訂拖曳把手](#11-自訂拖曳把手)
-- [12. 樣式客製](#12-樣式客製)
-- [13. 鍵盤操作與無障礙](#13-鍵盤操作與無障礙)
-- [14. 常見做法](#14-常見做法)
-- [15. 不透過 Angular 使用狀態核心](#15-不透過-angular-使用狀態核心)
-- [16. 已知限制](#16-已知限制)
+- [11. Custom drag handles](#11-custom-drag-handles)
+- [12. Styling](#12-styling)
+- [13. Keyboard and accessibility](#13-keyboard-and-accessibility)
+- [14. Recipes](#14-recipes)
+- [15. Supported scope](#15-supported-scope)
+- [16. Known limitations](#16-known-limitations)
 
-## 1. 安裝
+## 1. Installation
 
 ```bash
 npm install @mki-ng/components @angular/cdk
 ```
 
-| Peer dependency | 版本 | 用途 |
+| Peer dependency | Version | Purpose |
 |---|---|---|
 | `@angular/core` | `>=19.0.0` | |
 | `@angular/common` | `>=19.0.0` | |
-| `@angular/cdk` | `>=19.0.0` | 目前 Window 只用到 `@angular/cdk/platform` 判斷是否在瀏覽器執行 |
+| `@angular/cdk` | `>=19.0.0` | Window currently uses only `@angular/cdk/platform`, to tell whether it runs in a browser |
 
-所有 API 都從 secondary entry point `@mki-ng/components/window` 匯入。元件與指令都是 standalone，用到哪個就放進該元件的 `imports`。
+Every API is imported from the secondary entry point `@mki-ng/components/window`. Components and directives are standalone; put the ones you use into the `imports` of your component.
 
-> 套件名稱 `@mki-ng/components` 是暫定的，尚未發佈到 npm。發佈前可以在本 repo 執行 `npm run build`，再以 `npm install <repo 路徑>/dist/components` 安裝建置產物。
+> The package name `@mki-ng/components` is provisional and not published to npm yet. Until it is, run `npm run build` in this repository and install the build output with `npm install <repository path>/dist/components`.
 
-## 2. 引入 stylesheet
+## 2. Adding the stylesheet
 
-Angular 元件本身不帶任何外觀，只輸出 class 與 `data-*` attribute。外觀來自套件附帶的純 CSS，全部包在 `@layer mki` 內。
+The Angular components carry no appearance; they only write classes and `data-*` attributes. The appearance comes from the plain CSS shipped with the package, entirely inside `@layer mki`.
 
-| 檔案 | 內容 |
+| File | Contents |
 |---|---|
-| `styles/mki.css` | 整包：主題變數加上所有元件 |
-| `styles/theme.css` | 只有主題變數（`--mki-*`） |
-| `styles/window.css` | Window 的規則；檔案開頭已 `@import './theme.css'` |
+| `styles/mki.css` | Everything: theme variables plus every component |
+| `styles/theme.css` | Theme variables (`--mki-*`) only |
+| `styles/window.css` | The Window rules; the file starts with `@import './theme.css'` |
 
-**方式一：整包。** 在全域 CSS 加一行：
+**Option 1: everything.** Add one line to your global CSS:
 
 ```css
 @import '@mki-ng/components/styles/mki.css';
 ```
 
-**方式二：只引入 Window。** 在 `angular.json` 的 `styles` 列出需要的檔案：
+**Option 2: Window only.** List the files you need in `styles` in `angular.json`:
 
 ```json
 "styles": [
@@ -63,13 +63,13 @@ Angular 元件本身不帶任何外觀，只輸出 class 與 `data-*` attribute�
 ]
 ```
 
-`window.css` 已經引入 `theme.css`，所以只列 `window.css` 也可以；兩個都列不會重複輸出（Angular 建置時會合併相同的檔案）。同樣的檔案也可以在全域 CSS 用 `@import '@mki-ng/components/styles/window.css'` 引入。
+`window.css` already imports `theme.css`, so listing `window.css` alone works too; listing both does not duplicate the output (the Angular build merges identical files). The same file can also be imported from your global CSS with `@import '@mki-ng/components/styles/window.css'`.
 
-### 不載入 stylesheet 時
+### Without the stylesheet
 
-以下行為由元件以 inline style 寫入，不依賴 stylesheet：宿主層蓋住邊界、視窗的位置、尺寸、堆疊順序、宿主層讓指標事件穿透、最小化時隱藏、拖曳標題列移動、所有鍵盤操作。
+The component writes the following as inline styles, so they do not depend on the stylesheet: the host layer covering the boundary; the position, size and stacking order of windows; pointer events passing through the host layer; hiding when minimized; moving by dragging the title bar; all keyboard interaction.
 
-缺少的是外觀與縮放把手的幾何：把手是空的 `div`，沒有位置與尺寸，就無法用指標縮放。要自己寫外觀時，至少補上這些規則：
+What is missing is the appearance and the geometry of the resize handles: the handles are empty `div` elements without position or size, so windows cannot be resized with the pointer. When you write your own appearance, add at least these rules:
 
 ```css
 .mki-window {
@@ -103,11 +103,11 @@ Angular 元件本身不帶任何外觀，只輸出 class 與 `data-*` attribute�
 }
 ```
 
-`.mki-window-body` 的三條規則讓內容在視窗內捲動；最後一段把 Dock 放到右下角（不寫的話 Dock 會出現在宿主層左上角，仍可使用）。
+The three `.mki-window-body` rules let the content scroll inside the window; the last block puts the dock in the bottom-right corner (without it the dock appears in the top-left corner of the host layer and still works).
 
-## 3. 快速開始
+## 3. Quick start
 
-**步驟 1：放置宿主層。** 宿主層是所有視窗繪製的地方。在根元件放一個 `<mki-window-host>`；它蓋住整個 viewport，但不攔截指標事件，底下的內容照常可以操作。
+**Step 1: place the host layer.** The host layer is where every window is drawn. Put one `<mki-window-host>` in the root component. It covers the whole viewport but does not catch pointer events, so the content below stays usable. The global window manager is provided by the root injector; no provider or setting is needed.
 
 ```ts
 import { Component, inject } from '@angular/core';
@@ -119,7 +119,7 @@ import { NotesComponent } from './notes.component';
   selector: 'app-root',
   imports: [MkiWindowHost],
   template: `
-    <button type="button" (click)="openNotes()">開啟筆記</button>
+    <button type="button" (click)="openNotes()">Open notes</button>
     <mki-window-host />
   `,
 })
@@ -128,7 +128,7 @@ export class AppComponent {
 
   openNotes(): void {
     const ref = this.windows.open<NotesComponent, string>(NotesComponent, {
-      title: '筆記',
+      title: 'Notes',
       data: { text: 'hello' },
     });
     ref?.closed.then((result) => console.log('closed with', result));
@@ -136,7 +136,7 @@ export class AppComponent {
 }
 ```
 
-**步驟 2：寫內容元件。** 內容是一般的元件。`data` 的每個 key 對應它的一個 input，編譯期會檢查名稱與型別。內容元件可以注入自己所在視窗的參照 `MkiWindowRef`，不需要知道識別碼。
+**Step 2: write the content component.** The content is a regular component. Every key of `data` matches one of its inputs, and the compiler checks names and types. The content component can inject `MkiWindowRef`, the reference of the window it is in, without knowing the identifier.
 
 ```ts
 import { Component, inject, input } from '@angular/core';
@@ -146,7 +146,7 @@ import { MkiWindowRef } from '@mki-ng/components/window';
   selector: 'app-notes',
   template: `
     <p>{{ text() }}</p>
-    <button type="button" (click)="done()">完成</button>
+    <button type="button" (click)="done()">Done</button>
   `,
 })
 export class NotesComponent {
@@ -159,186 +159,190 @@ export class NotesComponent {
 }
 ```
 
-`open()` 的第二個型別參數（這裡是 `string`）是關閉時回傳值的型別。按「完成」時，開啟端的 `ref.closed` 會收到 `'done'`；從標題列的關閉鈕關閉時收到 `undefined`。
+The second type parameter of `open()` (`string` here) is the type of the close result. Pressing "Done" makes `ref.closed` on the opening side receive `'done'`; closing with the close button of the title bar gives `undefined`.
 
-## 4. 開啟選項
+## 4. Open options
 
-`MkiWindowManager.open(component, options)` 的 `options` 全部可省略。標示「設定」的預設值來自[設定的三層](#8-設定的三層)，括號內是內建預設。
+Every field of `options` in `MkiWindowManager.open(component, options)` is optional. Defaults marked "setting" come from the [three levels of settings](#8-three-levels-of-settings); the built-in default is in parentheses.
 
-| 選項 | 型別 | 預設 | 說明 |
+| Option | Type | Default | Description |
 |---|---|---|---|
-| `id` | `string` | 自動產生（`mki-window-1`、`mki-window-2`……） | 視窗識別碼。以已存在的 id 再次開啟時不會建立第二個實例，見下方「重複開啟」 |
-| `title` | `string` | `''` | 標題列文字，也是視窗的無障礙名稱 |
-| `data` | 內容元件 input 的部分集合 | 不傳 | 交給內容元件的 input。不是 input 的 key 會在執行期丟出錯誤 |
-| `icon` | `string \| TemplateRef<unknown>` | 無 | 標題列與 Dock 的圖示：文字（emoji、icon font 的 ligature）或 template |
-| `position` | `{ x: number; y: number }` | 由 `placement` 決定 | 左上角在邊界內的座標，會被限制在邊界內 |
-| `size` | `{ width: number; height: number }` | 設定 `defaultSize`（400×300） | 會被限制在 `minSize`、`maxSize` 與邊界內 |
-| `pinned` | `boolean` | `false` | 開啟時就釘選 |
-| `movable` | `boolean` | 設定 `movable`（`true`） | 是否可移動 |
-| `resizable` | `boolean` | 設定 `resizable`（`true`） | 是否可縮放 |
-| `resizeEdges` | `readonly MkiWindowResizeEdge[]` | 設定 `resizeEdges`（八向） | 啟用的縮放方向：`'n'`、`'ne'`、`'e'`、`'se'`、`'s'`、`'sw'`、`'w'`、`'nw'` |
-| `minSize` | `{ width; height }` | 設定 `minSize`（200×150） | 最小尺寸。與邊界衝突時以最小尺寸為準 |
-| `maxSize` | `{ width; height } \| null` | 設定 `maxSize`（`null`） | 最大尺寸；`null` 表示以邊界為上限 |
-| `placement` | `MkiWindowPlacementStrategy` | 設定 `placement`（`cascadePlacement()`） | 沒給 `position` 時用來決定位置 |
-| `reopenBehavior` | `'focus' \| 'update'` | 設定 `reopenBehavior`（`'focus'`） | 重複開啟時是否換成這次的 `data` |
-| `closeOnEscape` | `boolean` | 設定 `closeOnEscape`（`false`） | 焦點在視窗內時按 `Esc` 是否關閉 |
-| `injector` | `Injector` | 視窗外框的 injector | 內容元件的父 injector，見下方說明 |
+| `id` | `string` | Generated (`mki-window-1`, `mki-window-2`, …) | Window identifier. Opening again with an existing id does not create a second instance, see "Opening again" below |
+| `title` | `string` | `''` | Title bar text, also the accessible name of the window |
+| `data` | Part of the inputs of the content component | Not passed | Passed to the inputs of the content component. A key that is not an input throws an error at runtime |
+| `icon` | `string \| TemplateRef<unknown>` | None | Icon of the title bar and the dock: text (an emoji, an icon font ligature) or a template |
+| `position` | `{ x: number; y: number }` | Decided by `placement` | Top-left corner inside the boundary, limited to the boundary |
+| `size` | `{ width: number; height: number }` | Setting `defaultSize` (400×300) | Limited by `minSize`, `maxSize` and the boundary |
+| `pinned` | `boolean` | `false` | Pinned from the start |
+| `movable` | `boolean` | Setting `movable` (`true`) | Whether the window can be moved |
+| `resizable` | `boolean` | Setting `resizable` (`true`) | Whether the window can be resized |
+| `resizeEdges` | `readonly MkiWindowResizeEdge[]` | Setting `resizeEdges` (all eight) | Enabled resize directions: `'n'`, `'ne'`, `'e'`, `'se'`, `'s'`, `'sw'`, `'w'`, `'nw'` |
+| `minSize` | `{ width; height }` | Setting `minSize` (200×150) | Minimum size. Wins when it conflicts with the boundary |
+| `maxSize` | `{ width; height } \| null` | Setting `maxSize` (`null`) | Maximum size; `null` means the boundary is the limit |
+| `placement` | `MkiWindowPlacementStrategy` | Setting `placement` (`cascadePlacement()`) | Decides the position when no `position` is given |
+| `reopenBehavior` | `'focus' \| 'update'` | Setting `reopenBehavior` (`'focus'`) | Whether opening again swaps in the `data` of this call |
+| `closeOnEscape` | `boolean` | Setting `closeOnEscape` (`false`) | Whether `Esc` closes the window while focus is inside it |
+| `injector` | `Injector` | The injector of the window frame | Parent injector of the content component, see below |
 
-**回傳值。** 視窗參照 `MkiWindowRef<C, R>`。已達 `maxWindows` 且淘汰策略拒絕時回傳 `null`。
+**Return value.** The window reference `MkiWindowRef<C, R>`. `null` when `maxWindows` is reached and the eviction strategy refuses.
 
-**例外。** 第一個參數不是元件，或 `data` 有不是 input 的 key，`open()` 會丟出 `Error`，視窗不會開啟。
+**Errors.** When the first argument is not a component, or `data` has a key that is not an input, `open()` throws an `Error` and no window opens.
 
-**重複開啟。** 以已存在的 `id` 呼叫 `open()`：最小化中的會還原，視窗移到最上層並取得焦點，回傳同一個參照。`reopenBehavior` 為 `'update'` 且這次有傳 `data` 時才換成新的資料；標題、尺寸等其他選項一律不變。
+**Opening again.** Calling `open()` with an existing `id`: a minimized window is restored, the window moves to the top and receives focus, and the same reference is returned. Only when `reopenBehavior` is `'update'` and this call passes `data` is the data replaced; the title, size and other options never change.
 
-**`injector`。** 預設情況下，內容元件從 `<mki-window-host>` 所在位置往上找 service，而不是從呼叫 `open()` 的元件。要讓內容元件取得開啟端的 providers，把開啟端的 injector 傳進來；`MkiWindowRef` 仍然可以注入。
+**`injector`.** By default the content component looks up services from where `<mki-window-host>` is, not from the component that calls `open()`. To give the content component the providers of the opening side, pass the injector of the opening side; `MkiWindowRef` can still be injected.
 
 ```ts
 private readonly injector = inject(Injector);
 
 openWithMyProviders(): void {
-  // 內容元件改從這個元件的 injector 往上找 service
-  this.windows.open(NotesComponent, { title: '筆記', injector: this.injector });
+  // The content now looks up services from this component's injector
+  this.windows.open(NotesComponent, { title: 'Notes', injector: this.injector });
 }
 ```
 
-**`data` 的型別。** 依內容元件推導：`input()`、`model()` 宣告的 signal input 以寫入型別檢查；其他公開、不是 signal、output 或方法的成員（例如 `@Input()` 欄位）在編譯期也接受，開啟時再檢查它是不是 input。必填 input（`input.required()`）有沒有傳，編譯期無法檢查。
+**Type of `data`.** Derived from the content component: signal inputs declared with `input()` and `model()` are checked against their write type; other public members that are not signals, outputs or methods (such as `@Input()` fields) are also accepted at compile time and checked to be inputs when opening. Whether required inputs (`input.required()`) are passed cannot be checked at compile time.
 
-## 5. 視窗參照
+## 5. Window reference
 
-`MkiWindowRef<C, R>` 是一個視窗的操作介面。`C` 是內容元件，`R` 是關閉時回傳值的型別。取得方式有三種：
+`MkiWindowRef<C, R>` is the control interface of one window. `C` is the content component, `R` the type of the close result. There are three ways to get one:
 
-- 開啟端：`open()` 的回傳值。
-- 內容元件內：`inject(MkiWindowRef)`。要型別時寫成 `inject<MkiWindowRef<MyContent, MyResult>>(MkiWindowRef)`。
-- 任何地方：`MkiWindowManager.get(id)`。
+- On the opening side: the return value of `open()`.
+- Inside the content component: `inject(MkiWindowRef)`. With types: `inject<MkiWindowRef<MyContent, MyResult>>(MkiWindowRef)`.
+- Anywhere: `MkiWindowManager.get(id)`.
 
-### 唯讀狀態（signal）
+`MkiWindowRef` is an abstract class. Only the manager creates references; you cannot create one with `new`.
 
-| 成員 | 型別 | 說明 |
+### Read-only state (signals)
+
+| Member | Type | Description |
 |---|---|---|
-| `id` | `string` | 識別碼（一般屬性，不是 signal） |
-| `title` | `Signal<string>` | 標題 |
-| `state` | `Signal<'open' \| 'minimized'>` | 開啟中或最小化。關閉後視窗不存在，沒有「已關閉」狀態 |
-| `pinned` | `Signal<boolean>` | 是否釘選 |
-| `position` | `Signal<{ x; y }>` | 左上角座標 |
-| `size` | `Signal<{ width; height }>` | 尺寸 |
-| `data` | `Signal<…>` | 目前交給內容元件的資料 |
-| `focused` | `Signal<boolean>` | 是否為最上層的開啟中視窗 |
-| `isClosed` | `Signal<boolean>` | 是否已關閉 |
-| `record` | `Signal<MkiWindowEntry>` | 完整的視窗紀錄；關閉後保留最後的值 |
-| `closed` | `Promise<R \| undefined>` | 視窗消失後 resolve，值是 `close()` 帶的回傳值 |
+| `id` | `string` | Identifier (a plain property, not a signal) |
+| `title` | `Signal<string>` | Title |
+| `state` | `Signal<'open' \| 'minimized'>` | Open or minimized. A closed window no longer exists, so there is no "closed" state |
+| `pinned` | `Signal<boolean>` | Whether the window is pinned |
+| `position` | `Signal<{ x; y }>` | Top-left corner |
+| `size` | `Signal<{ width; height }>` | Size |
+| `data` | `Signal<…>` | The data currently passed to the content component |
+| `focused` | `Signal<boolean>` | Whether this is the open window on top |
+| `isClosed` | `Signal<boolean>` | Whether the window is closed |
+| `record` | `Signal<MkiWindowEntry>` | The full window record; keeps its last value after closing |
+| `closed` | `Promise<R \| undefined>` | Resolves once the window is gone, with the result passed to `close()` |
 
-### 操作
+### Methods
 
-| 方法 | 說明 |
+| Method | Description |
 |---|---|
-| `close(result?: R): Promise<boolean>` | 要求關閉。釘選中、或關閉前檢查不通過時 resolve `false`，視窗留著 |
-| `minimize()` | 最小化到 Dock |
-| `restore()` | 從 Dock 還原，位置、尺寸、捲動位置與內容狀態都保留 |
-| `focus()` | 移到最上層並取得焦點；最小化中的會先還原 |
-| `setPinned(pinned: boolean)`、`togglePin()` | 設定或切換釘選 |
-| `setTitle(title: string)` | 變更標題 |
-| `setPosition({ x, y })` | 移動，會被限制在邊界內 |
-| `setSize({ width, height })` | 以左上角為基準改尺寸，套用尺寸限制與邊界 |
-| `setData(data)` | 換掉交給內容元件的資料 |
-| `addCloseGuard(guard): () => void` | 加入關閉前檢查，回傳移除這個檢查的函式 |
+| `close(result?: R): Promise<boolean>` | Requests closing. Resolves `false` and keeps the window when it is pinned or a close guard does not agree |
+| `minimize()` | Minimizes to the dock |
+| `restore()` | Restores from the dock, keeping position, size, scroll position and content state |
+| `focus()` | Moves to the top and takes focus; a minimized window is restored first |
+| `setPinned(pinned: boolean)`, `togglePin()` | Sets or toggles pinning |
+| `setTitle(title: string)` | Changes the title |
+| `setPosition({ x, y })` | Moves, limited to the boundary |
+| `setSize({ width, height })` | Resizes from the top-left corner, applying the size limits and the boundary |
+| `setData(data)` | Replaces the data passed to the content component |
+| `addCloseGuard(guard): () => void` | Adds a close guard and returns a function that removes it |
 
-### 開啟端的用法
+### Usage on the opening side
 
 ```ts
 async openAndWait(): Promise<void> {
   const ref = this.windows.open<NotesComponent, string>(NotesComponent, {
     id: 'notes',
-    title: '筆記',
+    title: 'Notes',
   });
   if (!ref) {
-    return; // 已達上限，且淘汰策略拒絕開啟
+    return; // The limit is reached and the eviction strategy refused
   }
 
-  ref.setTitle('筆記（編輯中）');
+  ref.setTitle('Notes (editing)');
   ref.setPinned(true);
   console.log(ref.state(), ref.pinned(), ref.position(), ref.size());
 
-  console.log(await ref.close('bye')); // false：釘選中的視窗不會關閉
+  console.log(await ref.close('bye')); // false: a pinned window stays open
   ref.setPinned(false);
   console.log(await ref.close('bye')); // true
   console.log(await ref.closed); // 'bye'
 }
 ```
 
-### 內容元件內的用法
+### Usage inside the content component
 
-見[快速開始](#3-快速開始)的 `NotesComponent`，以及[常見做法](#14-常見做法)的關閉前檢查與自動關閉。
+See `NotesComponent` in the [quick start](#3-quick-start), and the close guard and automatic closing in the [recipes](#14-recipes).
 
-### 關閉回傳值
+### Close result
 
-`closed` 一定會 resolve，值依關閉方式而定：
+`closed` always resolves; its value depends on how the window was closed:
 
-| 關閉方式 | `closed` 的值 |
+| Closed by | Value of `closed` |
 |---|---|
-| `ref.close(result)`、`manager.close(id, result)` | `result` |
-| 標題列或 Dock 的關閉鈕、`Esc`、`closeAll()` | `undefined` |
-| 被淘汰、`forceCloseAll()`、局部範圍銷毀 | `undefined` |
+| `ref.close(result)`, `manager.close(id, result)` | `result` |
+| The close button of the title bar or the dock, `Esc`, `closeAll()` | `undefined` |
+| Eviction, `forceCloseAll()`, destroying a scope | `undefined` |
 
-### 關閉前檢查
+### Close guards
 
-`addCloseGuard(guard)` 的 `guard` 是 `() => boolean | Promise<boolean>`。回傳 `false`、resolve `false` 或丟出例外都會讓視窗留著。同一個視窗可以加多個檢查，依加入順序執行，任一個不通過就停止。
+The `guard` of `addCloseGuard(guard)` is `() => boolean | Promise<boolean>`. Returning `false`, resolving `false` or throwing keeps the window open. A window can have several guards; they run in the order they were added and stop at the first one that does not agree.
 
-- 會經過檢查：`close()`、標題列與 Dock 的關閉鈕、`Esc`、`manager.close()`、`manager.closeAll()`。
-- 不經過檢查：被淘汰、`forceCloseAll()`、局部範圍銷毀。
-- 釘選中的視窗不會執行檢查，直接回報未關閉。
-- 視窗關閉後它的檢查自動移除，內容元件不需要自己清理。
+- Guards run for: `close()`, the close buttons of the title bar and the dock, `Esc`, `manager.close()`, `manager.closeAll()`.
+- Guards do not run for: eviction, `forceCloseAll()`, destroying a scope.
+- A pinned window does not run its guards; it reports not closed right away.
+- The guards of a window are removed automatically when it closes, so the content component needs no cleanup.
 
-## 6. 視窗管理器
+## 6. Window manager
 
-`MkiWindowManager` 管理一組視窗。根 injector 有一個全域實例；`provideMkiWindowScope()` 會在它所在的 injector 另建一個。
+`MkiWindowManager` manages a set of windows. The root injector has one global instance; `provideMkiWindowScope()` creates another one in the injector it is provided in.
 
-| 成員 | 說明 |
+| Member | Description |
 |---|---|
-| `open(component, options?)` | 開啟視窗，見[開啟選項](#4-開啟選項) |
-| `get(id)` | 取得視窗參照，不存在時為 `undefined` |
-| `close(id, result?)` | 等同 `ref.close()` |
-| `minimize(id)`、`restore(id)`、`focus(id)` | 等同視窗參照的同名方法 |
-| `activate(id)` | 移到最上層，但不移動鍵盤焦點 |
-| `setData(id, data)` | 等同 `ref.setData()`（不做編譯期型別檢查） |
-| `minimizeAll()` | 全部最小化 |
-| `closeAll(): Promise<void>` | 關閉所有未釘選的視窗，關閉前檢查照常執行 |
-| `forceCloseAll()` | 關閉全部，包含釘選與最小化的視窗，不經過關閉前檢查 |
-| `cycle(direction?: 1 \| -1): boolean` | 焦點移到下一個（`1`）或上一個（`-1`）開啟中的視窗；沒有視窗時回傳 `false` |
-| `windows`、`openWindows`、`minimizedWindows` | `Signal` 形式的視窗清單，依堆疊順序，最後一個在最上層 |
-| `focusedWindow` | 最上層的開啟中視窗，或 `null` |
-| `config` | 這個管理器實際使用的設定 |
-| `store` | 背後不依賴 Angular 的狀態核心，見[第 15 節](#15-不透過-angular-使用狀態核心) |
+| `open(component, options?)` | Opens a window, see [open options](#4-open-options) |
+| `get(id)` | Returns the window reference, or `undefined` when it does not exist |
+| `close(id, result?)` | Same as `ref.close()` |
+| `minimize(id)`, `restore(id)`, `focus(id)` | Same as the methods of the window reference with these names |
+| `setData(id, data)` | Same as `ref.setData()` (without compile-time type checking) |
+| `minimizeAll()` | Minimizes every window |
+| `closeAll(): Promise<void>` | Closes every window that is not pinned; close guards run as usual |
+| `forceCloseAll()` | Closes everything, pinned and minimized windows included, skipping close guards |
+| `cycle(direction?: 1 \| -1): boolean` | Moves focus to the next (`1`) or previous (`-1`) open window; returns `false` when there is no window |
+| `windows`, `openWindows`, `minimizedWindows` | Window lists as `Signal`, in stacking order, the last one on top |
+| `focusedWindow` | The open window on top, or `null` |
+
+The lists and the window records in them (type `MkiWindowEntry`) are frozen; changing them throws a `TypeError`.
 
 ```ts
 async tidyUp(): Promise<void> {
   this.windows.minimizeAll();
-  await this.windows.closeAll(); // 釘選的留下；關閉前檢查照常執行
-  this.windows.forceCloseAll(); // 全部關閉，不經過關閉前檢查
+  await this.windows.closeAll(); // Pinned windows stay; close guards still run
+  this.windows.forceCloseAll(); // Closes every window and skips close guards
 }
 ```
 
-## 7. 宿主層
+## 7. Host layer
 
-`<mki-window-host>` 繪製一個管理器的所有視窗與 Dock。每個管理器放一個：根元件放一個給全域管理器；每個局部範圍內再各放一個。同一個管理器放了兩個宿主層時，開發模式會在 console 警告。
+`<mki-window-host>` draws every window and the dock of one manager. Use one per manager: one in the root component for the global manager, and one inside every scope. When a manager has two host layers, development mode warns in the console.
 
-| Input | 型別 | 預設 | 說明 |
+| Input | Type | Default | Description |
 |---|---|---|---|
-| `boundary` | `'viewport' \| 'parent' \| HTMLElement \| ElementRef<HTMLElement> \| (() => HTMLElement \| ElementRef<HTMLElement> \| null \| undefined)` | 設定 `boundary`（`'viewport'`） | 視窗的活動範圍。`'parent'` 填滿最近的定位祖先；元素則跟隨該元素的 padding box |
-| `insets` | `Partial<{ top; right; bottom; left }>` | 設定 `insets`（全為 0） | 邊界內視窗不得進入的保留區域，與設定逐項合併 |
-| `dockPosition` | `'top-left' \| 'top-right' \| 'bottom-left' \| 'bottom-right'` | 設定 `dockPosition`（`'bottom-right'`） | Dock 所在角落 |
+| `boundary` | `'viewport' \| 'parent' \| HTMLElement \| ElementRef<HTMLElement> \| (() => HTMLElement \| ElementRef<HTMLElement> \| null \| undefined)` | Setting `boundary` (`'viewport'`) | Area windows may move in. `'parent'` fills the nearest positioned ancestor; an element makes it follow the padding box of that element |
+| `insets` | `Partial<{ top; right; bottom; left }>` | Setting `insets` (all 0) | Reserved area inside the boundary that windows must not enter, merged side by side with the settings |
+| `dockPosition` | `'top-left' \| 'top-right' \| 'bottom-left' \| 'bottom-right'` | Setting `dockPosition` (`'bottom-right'`) | Corner of the dock |
 
-邊界或保留區域變動時（視窗縮放、元素尺寸改變、input 改變），所有視窗會重新限制在範圍內。
+When the boundary or the reserved area changes (window resize, element size change, input change), every window is limited to the area again.
 
-以某個元素為邊界，並保留上方 48px 給工具列：
+Using an element as the boundary and reserving 48px at the top for a toolbar:
 
 ```ts
+import { Component } from '@angular/core';
+import { MkiWindowHost } from '@mki-ng/components/window';
+
 @Component({
   selector: 'app-workspace-layout',
   imports: [MkiWindowHost],
   template: `
     <div class="layout">
-      <aside>側欄</aside>
-      <main #workspace class="workspace">工作區</main>
+      <aside>Sidebar</aside>
+      <main #workspace class="workspace">Workspace</main>
     </div>
     <mki-window-host [boundary]="workspace" [insets]="{ top: 48 }" />
   `,
@@ -346,62 +350,66 @@ async tidyUp(): Promise<void> {
 export class WorkspaceLayoutComponent {}
 ```
 
-宿主層的層級由 CSS 變數 `--mki-window-host-z`（預設 `1000`）決定。所有視窗都在這一層之內排序，不會和頁面其他元素的 `z-index` 互相競爭。
+The stacking level of the host layer is the CSS variable `--mki-window-host-z` (default `1000`). Every window is ordered inside this layer, so windows never compete with the `z-index` of other elements on the page.
 
-## 8. 設定的三層
+## 8. Three levels of settings
 
-設定由外而內合併，內層蓋過外層，沒寫的項目往外繼承：
+Settings are merged from the outside in; inner levels win, and missing items are inherited from outer levels:
 
-1. 內建預設值（`MKI_WINDOW_DEFAULT_CONFIG`）。
-2. **全域**：`provideMkiWindowConfig()` 放在 application providers。
-3. **局部範圍**：`provideMkiWindowScope()` 放在元件或 route 的 providers（兩者的生命週期不同，見[常見做法](#綁在某個頁面或區塊的局部範圍)）。巢狀的範圍繼承外層範圍。
-4. **宿主層 input**：只有 `boundary`、`insets`、`dockPosition`。
-5. **單次 `open()` options**：只有開啟選項表中有的項目。
+1. Built-in defaults (see the settings table below).
+2. **Global**: `provideMkiWindowConfig()` in the application providers.
+3. **Scope**: `provideMkiWindowScope()` in the providers of a component or a route (the two have different lifetimes, see the [recipes](#a-scope-tied-to-a-page-or-area)). Nested scopes inherit from the outer scope.
+4. **Host layer inputs**: `boundary`, `insets` and `dockPosition` only.
+5. **Options of one `open()` call**: only the items in the open options table.
 
-`insets` 與 `labels` 逐項合併，其他項目整個取代。
+`insets` and `labels` are merged key by key; every other item is replaced as a whole. The type of the settings object is `MkiWindowConfig`, and every item is optional.
 
-設定在管理器建立時讀取一次，之後不會再變。另外，`provideMkiWindowConfig()` 只影響在它之下建立的管理器：放在一般元件的 providers 而沒有同時建立範圍，全域管理器看不到它。要讓某個區塊有不同設定，用 `provideMkiWindowScope()`。
+Settings are read once, when the manager is created, and do not change afterwards. Resolving copies the objects passed in and freezes the result, so changing the original object later does not affect managers that already exist. Also, `provideMkiWindowConfig()` only affects managers created below it: in the providers of a regular component without a scope, the global manager does not see it. To give an area different settings, use `provideMkiWindowScope()`.
 
-### 設定項一覽
+### Settings
 
-| 設定項 | 型別 | 內建預設 | 可設定的位置 |
+| Setting | Type | Built-in default | Where it can be set |
 |---|---|---|---|
-| `maxWindows` | `number \| null` | `null`（無上限） | 全域、範圍 |
-| `evictionStrategy` | `MkiWindowEvictionStrategy` | `evictOldestUnpinned()` | 全域、範圍 |
-| `reopenBehavior` | `'focus' \| 'update'` | `'focus'` | 全域、範圍、單次 |
-| `defaultSize` | `{ width; height }` | 400×300 | 全域、範圍（單次用 `size`） |
-| `minSize` | `{ width; height }` | 200×150 | 全域、範圍、單次 |
-| `maxSize` | `{ width; height } \| null` | `null`（以邊界為上限） | 全域、範圍、單次 |
-| `placement` | `MkiWindowPlacementStrategy` | `cascadePlacement()` | 全域、範圍、單次 |
-| `boundary` | 見[宿主層](#7-宿主層) | `'viewport'` | 全域、範圍、宿主層 |
-| `insets` | `Partial<{ top; right; bottom; left }>` | 全為 0 | 全域、範圍、宿主層 |
-| `movable` | `boolean` | `true` | 全域、範圍、單次 |
-| `resizable` | `boolean` | `true` | 全域、範圍、單次 |
-| `resizeEdges` | `readonly MkiWindowResizeEdge[]` | 八向 | 全域、範圍、單次 |
-| `keyboardStep` | `number` | `10`（px） | 全域、範圍 |
-| `keyboardStepLarge` | `number` | `50`（px） | 全域、範圍 |
-| `closeOnEscape` | `boolean` | `false` | 全域、範圍、單次 |
-| `cycleShortcut` | `string \| null` | `'F6'` | 全域、範圍 |
-| `dockPosition` | `'top-left' \| 'top-right' \| 'bottom-left' \| 'bottom-right'` | `'bottom-right'` | 全域、範圍、宿主層 |
-| `labels` | `Partial<MkiWindowLabels>` | 英文，見下表 | 全域、範圍 |
+| `maxWindows` | `number \| null` | `null` (no limit) | Global, scope |
+| `evictionStrategy` | `MkiWindowEvictionStrategy` | `evictOldestUnpinned()` | Global, scope |
+| `reopenBehavior` | `'focus' \| 'update'` | `'focus'` | Global, scope, one call |
+| `defaultSize` | `{ width; height }` | 400×300 | Global, scope (one call uses `size`) |
+| `minSize` | `{ width; height }` | 200×150 | Global, scope, one call |
+| `maxSize` | `{ width; height } \| null` | `null` (the boundary is the limit) | Global, scope, one call |
+| `placement` | `MkiWindowPlacementStrategy` | `cascadePlacement()` | Global, scope, one call |
+| `boundary` | See [host layer](#7-host-layer) | `'viewport'` | Global, scope, host layer |
+| `insets` | `Partial<{ top; right; bottom; left }>` | All 0 | Global, scope, host layer |
+| `movable` | `boolean` | `true` | Global, scope, one call |
+| `resizable` | `boolean` | `true` | Global, scope, one call |
+| `resizeEdges` | `readonly MkiWindowResizeEdge[]` | All eight | Global, scope, one call |
+| `keyboardStep` | `number` | `10` (px) | Global, scope |
+| `keyboardStepLarge` | `number` | `50` (px) | Global, scope |
+| `closeOnEscape` | `boolean` | `false` | Global, scope, one call |
+| `cycleShortcut` | `string \| null` | `'F6'` | Global, scope |
+| `dockPosition` | `'top-left' \| 'top-right' \| 'bottom-left' \| 'bottom-right'` | `'bottom-right'` | Global, scope, host layer |
+| `labels` | `Partial<MkiWindowLabels>` | English, see the table below | Global, scope |
 
-`cycleShortcut` 的寫法：最後一段是按鍵（`KeyboardEvent.key`，不分大小寫），前面可加 `ctrl`、`alt`、`meta`（或 `cmd`），以 `+` 連接，例如 `'ctrl+F6'`、`'alt+w'`。加按 `Shift` 一律反向切換。`null` 停用。
+How to write `cycleShortcut`: the last part is the key (`KeyboardEvent.key`, case-insensitive), optionally preceded by `ctrl`, `alt` or `meta` (or `cmd`), joined with `+`, for example `'ctrl+F6'` or `'alt+w'`. Adding `Shift` always cycles backwards. `null` turns it off.
 
-### 顯示文字（`labels`）
+### Displayed texts (`labels`)
 
-| Key | 內建值 | 用途 |
+Every text the component shows or announces comes from `labels`; the built-in texts are English. To localize, provide `labels` in the global or scope settings, listing only the keys you change; the rest are inherited from the outer settings.
+
+| Key | Built-in value | Purpose |
 |---|---|---|
-| `close` | `Close` | 關閉鈕名稱 |
-| `closeDisabled` | `Pinned windows cannot be closed. Unpin the window first.` | 釘選時關閉鈕的說明 |
-| `minimize` | `Minimize` | 最小化鈕名稱 |
-| `pin`／`unpin` | `Pin`／`Unpin` | 釘選鈕名稱與提示 |
-| `pinned` | `Pinned` | Dock 內釘選標記的替代文字 |
-| `moveHint` | `Arrow keys move the window. Hold Shift for larger steps. Hold Alt to resize instead.` | 拖曳把手的鍵盤說明 |
-| `dock` | `Minimized windows` | Dock 的名稱與標題 |
-| `restore` | `(title) => 'Restore ' + title` | Dock 還原鈕名稱 |
-| `closeWindow` | `(title) => 'Close ' + title` | Dock 關閉鈕名稱 |
+| `close` | `Close` | Name of the close button |
+| `closeDisabled` | `Pinned windows cannot be closed. Unpin the window first.` | Explanation on the close button of a pinned window |
+| `minimize` | `Minimize` | Name of the minimize button |
+| `pin` / `unpin` | `Pin` / `Unpin` | Name and hint of the pin button |
+| `pinned` | `Pinned` | Alternative text of the pinned marker in the dock |
+| `moveHint` | `Arrow keys move the window. Hold Shift for larger steps. Hold Alt to resize instead.` | Keyboard hint of the drag handle |
+| `dock` | `Minimized windows` | Name and heading of the dock |
+| `restore` | `(title) => 'Restore ' + title` | Name of the restore button in the dock |
+| `closeWindow` | `(title) => 'Close ' + title` | Name of the close button in the dock |
 
-### 全域
+### Global
+
+The example below sets a limit and a default size, and rewrites every displayed text. The built-in texts are English; `labels` is the setting for localization, and takes text in any language. To keep the example in English, it shows another English wording.
 
 ```ts
 // app.config.ts
@@ -414,25 +422,25 @@ export const appConfig: ApplicationConfig = {
       maxWindows: 8,
       defaultSize: { width: 480, height: 360 },
       labels: {
-        close: '關閉',
-        closeDisabled: '已釘選的視窗無法關閉，請先取消釘選。',
-        minimize: '最小化',
-        pin: '釘選',
-        unpin: '取消釘選',
-        pinned: '已釘選',
-        moveHint: '方向鍵移動視窗，按住 Shift 移動較大距離，按住 Alt 改為調整尺寸。',
-        dock: '已最小化的視窗',
-        restore: (title) => `還原 ${title}`,
-        closeWindow: (title) => `關閉 ${title}`,
+        close: 'Close window',
+        closeDisabled: 'This window is pinned. Unpin it to close it.',
+        minimize: 'Minimize window',
+        pin: 'Pin window',
+        unpin: 'Unpin window',
+        pinned: 'Pinned window',
+        moveHint: 'Use the arrow keys to move the window, with Shift for bigger steps. Add Alt to resize it.',
+        dock: 'Minimized',
+        restore: (title) => `Show ${title}`,
+        closeWindow: (title) => `Close ${title} window`,
       },
     }),
   ],
 };
 ```
 
-### 局部範圍
+### Scope
 
-`provideMkiWindowScope(config)` 建立一個新的管理器，並可同時覆寫設定。範圍內注入 `MkiWindowManager` 會拿到這個管理器；在範圍內放一個宿主層來繪製它的視窗。範圍所在的元件銷毀時，它的視窗一併關閉（不經過關閉前檢查）。
+`provideMkiWindowScope(config)` creates a new manager and can override settings at the same time. Injecting `MkiWindowManager` inside the scope gives this manager; put a host layer inside the scope to draw its windows. When the component of the scope is destroyed, its windows close too (without running close guards).
 
 ```ts
 import { Component, inject } from '@angular/core';
@@ -451,69 +459,69 @@ import { NotesComponent } from './notes.component';
   providers: [provideMkiWindowScope({ maxWindows: 3, dockPosition: 'top-right' })],
   template: `
     <section class="editor-area">
-      <button type="button" (click)="openNotes()">開啟筆記</button>
+      <button type="button" (click)="openNotes()">Open notes</button>
       <mki-window-host boundary="parent" />
     </section>
   `,
   styles: `
     .editor-area {
-      position: relative; /* boundary="parent" 填滿最近的定位祖先 */
+      position: relative; /* boundary="parent" fills the nearest positioned ancestor */
       height: 480px;
     }
   `,
 })
 export class EditorPageComponent {
-  private readonly windows = inject(MkiWindowManager); // 這個範圍自己的管理器
+  private readonly windows = inject(MkiWindowManager); // The manager of this scope
 
   openNotes(): void {
     this.windows.open(NotesComponent, {
-      title: '筆記',
-      placement: centerPlacement(), // 單次 options 優先於範圍與全域設定
+      title: 'Notes',
+      placement: centerPlacement(), // Options of one call win over the scope and the global config
       resizable: false,
     });
   }
 }
 ```
 
-### 單次
+### One call
 
-上例 `openNotes()` 的 `placement` 與 `resizable` 只影響這一個視窗。
+In the example above, `placement` and `resizable` in `openNotes()` affect only that one window.
 
-## 9. 定位策略與淘汰策略
+## 9. Placement and eviction strategies
 
-兩者都是函式，可以直接換成自己寫的。
+Both are functions, and you can replace them with your own.
 
-### 定位策略
+### Placement strategies
 
-沒有指定 `position` 時，由定位策略決定新視窗的左上角。
+When no `position` is given, the placement strategy decides the top-left corner of a new window.
 
-| 內建 | 參數與預設 | 行為 |
+| Built-in | Parameters and defaults | Behavior |
 |---|---|---|
-| `cascadePlacement(options?)` | `origin`：`{ x: 24, y: 24 }`；`offset`：`{ x: 28, y: 28 }` | 階梯排列：從 `origin` 起每格往右下偏移 `offset`，使用第一個沒有被佔用的位置；關閉視窗後該位置可再使用 |
-| `centerPlacement()` | — | 置中 |
-| `edgePlacement(options)` | `edge`：`'top' \| 'right' \| 'bottom' \| 'left'`（必填）；`margin`：`16`；`align`：`'start' \| 'center' \| 'end'`，預設 `'center'` | 貼齊可用區域的一邊 |
+| `cascadePlacement(options?)` | `origin`: `{ x: 24, y: 24 }`; `offset`: `{ x: 28, y: 28 }` | Cascade: starting at `origin`, every slot is shifted right and down by `offset`, and the first slot not taken is used; a slot becomes free again when its window closes |
+| `centerPlacement()` | — | Centered |
+| `edgePlacement(options)` | `edge`: `'top' \| 'right' \| 'bottom' \| 'left'` (required); `margin`: `16`; `align`: `'start' \| 'center' \| 'end'`, default `'center'` | Against one side of the usable area |
 
 ```ts
 cascadePlacement({ origin: { x: 40, y: 40 }, offset: { x: 32, y: 32 } });
 edgePlacement({ edge: 'right', margin: 24, align: 'start' });
 ```
 
-自訂策略的型別是 `MkiWindowPlacementStrategy`：接收一個 context，回傳 `{ x, y }`。
+The type of a custom strategy is `MkiWindowPlacementStrategy`: it receives a context and returns `{ x, y }`.
 
-| Context 欄位 | 內容 |
+| Context field | Contents |
 |---|---|
-| `size` | 新視窗的尺寸（已套用尺寸限制） |
-| `bounds` | 邊界尺寸 |
-| `insets` | 保留區域 |
-| `area` | 可用區域（邊界扣掉保留區域），`{ x, y, width, height }`，座標以邊界左上角為原點 |
-| `windows` | 已存在的視窗紀錄（含最小化的），依堆疊順序 |
+| `size` | Size of the new window (size limits already applied) |
+| `bounds` | Size of the boundary |
+| `insets` | Reserved area |
+| `area` | Usable area (the boundary minus the reserved area), `{ x, y, width, height }`, with the top-left corner of the boundary as origin |
+| `windows` | Existing window records (minimized ones included), in stacking order |
 
-回傳值會先取整數，再限制在邊界內，所以策略不需要自己處理超出範圍。
+The context and the window records in it are frozen read-only snapshots, so a strategy cannot change the window state through them. The return value is rounded to integers and then limited to the boundary, so a strategy need not handle going out of range.
 
 ```ts
 import { MkiWindowPlacementStrategy } from '@mki-ng/components/window';
 
-/** 沿可用區域的右緣由上往下排，每多一個視窗往下錯開 40px。 */
+/** Stacks windows down the right edge of the usable area, 40px apart. */
 export function rightColumnPlacement(gap = 16): MkiWindowPlacementStrategy {
   return ({ size, area, windows }) => ({
     x: area.x + area.width - size.width - gap,
@@ -522,27 +530,27 @@ export function rightColumnPlacement(gap = 16): MkiWindowPlacementStrategy {
 }
 ```
 
-### 淘汰策略
+### Eviction strategies
 
-只在設定了 `maxWindows`、且視窗數（含最小化的）已達上限時，開啟新視窗前呼叫。
+Called before a new window opens, only when `maxWindows` is set and the number of windows (minimized ones included) has reached it.
 
-| 內建 | 行為 |
+| Built-in | Behavior |
 |---|---|
-| `evictOldestUnpinned()` | 預設。依開啟順序關閉最舊的未釘選視窗，直到新視窗放得下。全部都釘選時沒有可關閉的，允許超過上限 |
-| `rejectWhenFull()` | 拒絕開啟，`open()` 回傳 `null` |
+| `evictOldestUnpinned()` | Default. Closes the oldest unpinned windows in opening order until the new window fits. When every window is pinned, nothing can be closed and the limit may be exceeded |
+| `rejectWhenFull()` | Refuses to open; `open()` returns `null` |
 
-自訂策略的型別是 `MkiWindowEvictionStrategy`：接收 `{ windows, maxWindows }`，回傳以下其一：
+The type of a custom strategy is `MkiWindowEvictionStrategy`: it receives `{ windows, maxWindows }` (a frozen read-only snapshot; copy `windows` before sorting, for example with `filter()` or `[...windows]`) and returns one of these:
 
-| 回傳 | 結果 |
+| Return | Result |
 |---|---|
-| `{ action: 'evict', ids: [...] }` | 關閉這些視窗（不經過關閉前檢查），再開啟新視窗 |
-| `{ action: 'reject' }` | 不開啟，`open()` 回傳 `null` |
-| `{ action: 'allow' }` | 照樣開啟，允許超過上限 |
+| `{ action: 'evict', ids: [...] }` | Closes these windows (without running close guards), then opens the new window |
+| `{ action: 'reject' }` | Does not open; `open()` returns `null` |
+| `{ action: 'allow' }` | Opens anyway and lets the limit be exceeded |
 
 ```ts
 import { MkiWindowEvictionStrategy } from '@mki-ng/components/window';
 
-/** 先淘汰最小化的視窗，再淘汰最舊的；騰不出空間就拒絕開啟。 */
+/** Evicts minimized windows first, then the oldest ones. Refuses when no room can be made. */
 export function evictMinimizedFirst(): MkiWindowEvictionStrategy {
   return ({ windows, maxWindows }) => {
     const needed = windows.length - maxWindows + 1;
@@ -558,9 +566,9 @@ export function evictMinimizedFirst(): MkiWindowEvictionStrategy {
 }
 ```
 
-視窗紀錄的 `order` 是建立順序（越小越舊），與堆疊順序無關。
+The `order` of a window record is its creation order (smaller is older), unrelated to the stacking order.
 
-兩個自訂策略都透過設定使用：
+Both custom strategies are used through the settings:
 
 ```ts
 provideMkiWindowConfig({
@@ -572,13 +580,13 @@ provideMkiWindowConfig({
 
 ## 10. Dock
 
-有最小化的視窗時，宿主層顯示 Dock：一份可收合的清單，每列有還原與關閉兩個按鈕，釘選的視窗有標記、關閉鈕停用。
+While there are minimized windows, the host layer shows the dock: a collapsible list in which every row has a restore button and a close button; pinned windows have a marker and a disabled close button.
 
-位置用設定 `dockPosition` 或宿主層 input `dockPosition` 指定四個角落之一。Dock 會避開 `insets` 保留的區域。
+Set its position to one of the four corners with the `dockPosition` setting or the `dockPosition` input of the host layer. The dock stays out of the area reserved by `insets`.
 
-### 取代每一列
+### Replacing each row
 
-在宿主層內放 `<ng-template mkiWindowDockItem let-window>`。`window` 是該列視窗的 `MkiWindowRef`。Dock 的外框、標題與收合仍由元件提供，列裡的按鈕由你負責。
+Put `<ng-template mkiWindowDockItem let-window>` inside the host layer. `window` is the `MkiWindowRef` of the window of that row. The component still provides the frame, heading and collapsing of the dock; the buttons in the row are yours.
 
 ```ts
 import { Component } from '@angular/core';
@@ -593,7 +601,7 @@ import { MkiWindowDockItemTemplate, MkiWindowHost } from '@mki-ng/components/win
         <button type="button" class="mki-window-dock-restore" (click)="window.restore()">
           <span class="mki-window-dock-title">{{ window.title() }}</span>
         </button>
-        <button type="button" [disabled]="window.pinned()" (click)="window.close()">關閉</button>
+        <button type="button" [disabled]="window.pinned()" (click)="window.close()">Close</button>
       </ng-template>
     </mki-window-host>
   `,
@@ -601,11 +609,11 @@ import { MkiWindowDockItemTemplate, MkiWindowHost } from '@mki-ng/components/win
 export class DockRowsComponent {}
 ```
 
-### 取代整個 Dock
+### Replacing the whole dock
 
-放 `<ng-template mkiWindowDock let-windows let-position="position">`。`windows` 是所有最小化視窗的 `MkiWindowRef` 陣列，`position` 是解析後的 `dockPosition`。外觀、定位與無障礙都由你負責。
+Put `<ng-template mkiWindowDock let-windows let-position="position">`. `windows` is the array of `MkiWindowRef` of every minimized window, `position` the resolved `dockPosition`. Appearance, positioning and accessibility are yours.
 
-宿主層本身不接收指標事件，但 template 外面有一層由元件渲染的 `display: contents; pointer-events: auto` 容器，所以自訂 Dock 不需要額外設定就能點擊；這層容器沒有方框，不會擋住底下的內容。
+The host layer itself does not receive pointer events, but the component renders a `display: contents; pointer-events: auto` container around the template, so a custom dock is clickable without extra settings; the container has no box and does not cover the content below.
 
 ```ts
 import { Component } from '@angular/core';
@@ -617,7 +625,7 @@ import { MkiWindowDockTemplate, MkiWindowHost } from '@mki-ng/components/window'
   template: `
     <mki-window-host [insets]="{ bottom: 40 }">
       <ng-template mkiWindowDock let-windows let-position="position">
-        <nav class="task-bar" [attr.data-position]="position" aria-label="已最小化的視窗">
+        <nav class="task-bar" [attr.data-position]="position" aria-label="Minimized windows">
           @for (window of windows; track window.id) {
             <button type="button" (click)="window.restore()">{{ window.title() }}</button>
           }
@@ -631,7 +639,7 @@ import { MkiWindowDockTemplate, MkiWindowHost } from '@mki-ng/components/window'
       left: 0;
       right: 0;
       bottom: 0;
-      height: var(--mki-window-inset-bottom); /* 用 insets 保留的空間，視窗不會蓋住它 */
+      height: var(--mki-window-inset-bottom); /* The space reserved with insets, which windows stay out of */
       display: flex;
       gap: 4px;
     }
@@ -640,13 +648,13 @@ import { MkiWindowDockTemplate, MkiWindowHost } from '@mki-ng/components/window'
 export class TaskBarComponent {}
 ```
 
-宿主層會寫入 `--mki-window-inset-top`、`-right`、`-bottom`、`-left` 四個變數（值為 px），自訂 Dock 可以用它們定位。
+The host layer writes four variables, `--mki-window-inset-top`, `-right`, `-bottom` and `-left` (values in px), which a custom dock can use for positioning.
 
-## 11. 自訂拖曳把手
+## 11. Custom drag handles
 
-標題列本身就是拖曳把手。要在內容裡多提供一個（例如工具列），在該元素加上 `mkiWindowDragHandle`。它和標題列的行為相同：指標拖曳移動，取得焦點時方向鍵移動、`Alt`+方向鍵縮放。
+The title bar is a drag handle. To offer another one inside the content (for example a toolbar), add `mkiWindowDragHandle` to that element. It behaves like the title bar: dragging with the pointer moves the window; with focus, arrow keys move and `Alt`+arrow keys resize.
 
-把手內的按鈕、連結、輸入欄位、`contenteditable` 不會開始拖曳；其他元素要排除時加上 `data-mki-no-drag`。
+Buttons, links, input fields and `contenteditable` elements inside the handle do not start a drag; add `data-mki-no-drag` to exclude other elements.
 
 ```ts
 import { Component } from '@angular/core';
@@ -657,31 +665,31 @@ import { MkiWindowDragHandle } from '@mki-ng/components/window';
   imports: [MkiWindowDragHandle],
   template: `
     <div class="toolbar" mkiWindowDragHandle>
-      <span>拖曳工具列也能移動視窗</span>
-      <button type="button">按鈕不會開始拖曳</button>
-      <span data-mki-no-drag>標了 data-mki-no-drag 的區塊也不會</span>
+      <span>Dragging the toolbar moves the window too</span>
+      <button type="button">Buttons do not start a drag</button>
+      <span data-mki-no-drag>Neither does an element marked data-mki-no-drag</span>
     </div>
   `,
 })
 export class ViewerComponent {}
 ```
 
-這個指令只能用在視窗的內容元件裡。
+This directive works only inside the content component of a window.
 
-## 12. 樣式客製
+## 12. Styling
 
-### 結構與 class
+### Structure and classes
 
 ```
 mki-window-host                  [data-boundary]
 ├─ mki-window                    [data-state] [data-focused] [data-pinned] [data-dragging] [data-resizing]
-│  ├─ mki-window-header          拖曳把手
+│  ├─ mki-window-header          drag handle
 │  │  ├─ mki-window-icon
 │  │  ├─ mki-window-title
 │  │  └─ mki-window-controls
-│  │     └─ mki-window-control   [data-action]（三個）
-│  ├─ mki-window-body            內容元件
-│  └─ mki-window-resize-handle   [data-edge]（每個啟用的方向一個）
+│  │     └─ mki-window-control   [data-action] (three)
+│  ├─ mki-window-body            content component
+│  └─ mki-window-resize-handle   [data-edge] (one per enabled edge)
 └─ mki-window-dock               [data-expanded] [data-position]
    ├─ mki-window-dock-header
    │  ├─ mki-window-dock-label
@@ -695,112 +703,112 @@ mki-window-host                  [data-boundary]
          └─ mki-window-dock-close
 ```
 
-### 狀態 attribute
+### State attributes
 
-| Attribute | 所在元素 | 值 |
+| Attribute | Element | Values |
 |---|---|---|
-| `data-state` | `.mki-window` | `open`、`minimized` |
-| `data-focused` | `.mki-window` | 存在時為最上層的開啟中視窗 |
-| `data-pinned` | `.mki-window`、`.mki-window-dock-item` | 存在時為釘選 |
-| `data-dragging` | `.mki-window` | 存在時正在以指標拖曳 |
-| `data-resizing` | `.mki-window` | 存在時正在以指標縮放 |
-| `data-action` | `.mki-window-control` | `pin`、`minimize`、`close` |
-| `data-edge` | `.mki-window-resize-handle` | `n`、`ne`、`e`、`se`、`s`、`sw`、`w`、`nw` |
-| `data-boundary` | `.mki-window-host` | `viewport`、`parent`、`element` |
-| `data-expanded` | `.mki-window-dock` | 存在時清單展開 |
-| `data-position` | `.mki-window-dock` | `top-left`、`top-right`、`bottom-left`、`bottom-right` |
-| `data-mki-window-resizing` | 文件根元素（`<html>`） | 縮放進行中才存在，值為方向 |
-| `data-mki-window-dragging` | 文件根元素（`<html>`） | 拖曳進行中才存在 |
+| `data-state` | `.mki-window` | `open`, `minimized` |
+| `data-focused` | `.mki-window` | Present on the open window on top |
+| `data-pinned` | `.mki-window`, `.mki-window-dock-item` | Present when pinned |
+| `data-dragging` | `.mki-window` | Present while dragged with the pointer |
+| `data-resizing` | `.mki-window` | Present while resized with the pointer |
+| `data-action` | `.mki-window-control` | `pin`, `minimize`, `close` |
+| `data-edge` | `.mki-window-resize-handle` | `n`, `ne`, `e`, `se`, `s`, `sw`, `w`, `nw` |
+| `data-boundary` | `.mki-window-host` | `viewport`, `parent`, `element` |
+| `data-expanded` | `.mki-window-dock` | Present when the list is expanded |
+| `data-position` | `.mki-window-dock` | `top-left`, `top-right`, `bottom-left`, `bottom-right` |
+| `data-mki-window-resizing` | Document root element (`<html>`) | Present only while resizing; the value is the direction |
+| `data-mki-window-dragging` | Document root element (`<html>`) | Present only while dragging |
 
-布林狀態以 attribute 是否存在表達，請用 `[data-pinned]` 而不是 `[data-pinned='true']`。停用的控制鈕以 `aria-disabled="true"` 表達，釘選鈕的狀態以 `aria-pressed` 表達。
+Boolean states are expressed by whether the attribute is present: use `[data-pinned]`, not `[data-pinned='true']`. Disabled controls are expressed with `aria-disabled="true"`; the state of the pin button with `aria-pressed`.
 
-### CSS 變數
+### CSS variables
 
-Window 專屬變數，未設定時退回主題變數：
+Window variables, which fall back to the theme variables when unset:
 
-| 變數 | 預設 | 用途 |
+| Variable | Default | Purpose |
 |---|---|---|
-| `--mki-window-host-z` | `1000` | 宿主層的層級 |
-| `--mki-window-bg`／`--mki-window-fg` | `--mki-color-surface`／`--mki-color-on-surface` | 視窗與 Dock 的底色、文字色 |
-| `--mki-window-border` | `--mki-color-border` | 邊框與分隔線 |
-| `--mki-window-radius` | `--mki-radius` | 圓角 |
-| `--mki-window-shadow`／`--mki-window-shadow-focused` | `--mki-shadow`／`--mki-shadow-raised` | 一般與焦點視窗的陰影 |
-| `--mki-window-accent` | `--mki-color-accent` | 焦點與釘選標示 |
-| `--mki-window-header-height` | `2.25rem` | 標題列高度 |
-| `--mki-window-header-bg`／`--mki-window-header-fg` | `--mki-color-surface-muted`／`--mki-color-muted` | 標題列底色、非焦點時的文字色 |
-| `--mki-window-body-padding` | `0.75rem` | 內容區內距 |
-| `--mki-window-resize-handle-size` | `8px` | 縮放把手的感應寬度 |
-| `--mki-window-dock-width`／`--mki-window-dock-max-height`／`--mki-window-dock-offset` | `15rem`／`15rem`／`1rem` | Dock 寬度、清單最大高度、與邊界的距離 |
+| `--mki-window-host-z` | `1000` | Stacking level of the host layer |
+| `--mki-window-bg` / `--mki-window-fg` | `--mki-color-surface` / `--mki-color-on-surface` | Background and text color of windows and the dock |
+| `--mki-window-border` | `--mki-color-border` | Borders and separators |
+| `--mki-window-radius` | `--mki-radius` | Corner radius |
+| `--mki-window-shadow` / `--mki-window-shadow-focused` | `--mki-shadow` / `--mki-shadow-raised` | Shadow of regular and focused windows |
+| `--mki-window-accent` | `--mki-color-accent` | Focus and pinned markers |
+| `--mki-window-header-height` | `2.25rem` | Title bar height |
+| `--mki-window-header-bg` / `--mki-window-header-fg` | `--mki-color-surface-muted` / `--mki-color-muted` | Title bar background, text color when not focused |
+| `--mki-window-body-padding` | `0.75rem` | Padding of the content area |
+| `--mki-window-resize-handle-size` | `8px` | Sensitive width of the resize handles |
+| `--mki-window-dock-width` / `--mki-window-dock-max-height` / `--mki-window-dock-offset` | `15rem` / `15rem` / `1rem` | Dock width, maximum list height, distance from the boundary |
 
-主題變數（`theme.css`，所有元件共用）：`--mki-font`、`--mki-font-size`、`--mki-radius`、`--mki-radius-small`、`--mki-duration`、`--mki-easing`、`--mki-color-surface`、`--mki-color-surface-muted`、`--mki-color-on-surface`、`--mki-color-muted`、`--mki-color-border`、`--mki-color-hover`、`--mki-color-accent`、`--mki-color-on-accent`、`--mki-color-danger`、`--mki-color-on-danger`、`--mki-shadow`、`--mki-shadow-raised`。
+Theme variables (`theme.css`, shared by every component): `--mki-font`, `--mki-font-size`, `--mki-radius`, `--mki-radius-small`, `--mki-duration`, `--mki-easing`, `--mki-color-surface`, `--mki-color-surface-muted`, `--mki-color-on-surface`, `--mki-color-muted`, `--mki-color-border`, `--mki-color-hover`, `--mki-color-accent`, `--mki-color-on-accent`, `--mki-color-danger`, `--mki-color-on-danger`, `--mki-shadow`, `--mki-shadow-raised`.
 
-### 明暗主題
+### Light and dark themes
 
-預設跟隨系統（`prefers-color-scheme`）。要固定時，在宿主層的任一祖先元素設 `data-mki-theme`：
+By default the theme follows the system (`prefers-color-scheme`). To fix one, set `data-mki-theme` on any ancestor element of the host layer:
 
 ```html
 <html data-mki-theme="dark">
 ```
 
-值為 `light` 或 `dark`。視窗繪製在宿主層之內，所以這個 attribute 要放在宿主層的祖先上才有效。
+The value is `light` or `dark`. Windows are drawn inside the host layer, so the attribute only works on an ancestor of the host layer.
 
-使用者開啟「減少動態效果」（`prefers-reduced-motion: reduce`）時，開啟動畫與過場效果會關閉。
+When the user turns on reduced motion (`prefers-reduced-motion: reduce`), the opening animation and transitions are turned off.
 
-### 用自己的 CSS 覆寫
+### Overriding with your own CSS
 
-所有規則都在 `@layer mki`。沒有分層的 CSS 一定贏過分層的 CSS，所以覆寫時不需要提高 specificity。
+Every rule is in `@layer mki`. Unlayered CSS always wins over layered CSS, so overrides need no higher specificity.
 
 ```css
-/* 全站：主題變數與 Window 變數 */
+/* Whole site: theme tokens and window variables */
 :root {
   --mki-color-accent: #0d9488;
   --mki-window-radius: 4px;
 }
 
-/* 只影響某個區塊裡的視窗：變數設在該區塊宿主層的祖先上 */
+/* Windows of one area only: set the variables on an ancestor of its host layer */
 .editor-area {
   --mki-window-header-height: 2rem;
   --mki-window-body-padding: 0;
 }
 
-/* 直接改規則 */
+/* Change a rule directly */
 .mki-window[data-pinned] .mki-window-title {
   font-style: italic;
 }
 ```
 
-注意：
+Notes:
 
-- 覆寫要寫在全域 stylesheet。視窗外框屬於套件元件的 view，元件內 `styles` 的 CSS（預設的 emulated encapsulation）碰不到 `.mki-window-*`。內容元件自己的 `styles` 照常作用在內容上。
-- 你的 CSS 如果也使用 `@layer`，先宣告的 layer 優先序最低。要讓自己的 layer 都贏過 mki，在最前面宣告順序，例如 `@layer mki, base, components;`。
+- Write overrides in a global stylesheet. The window frame belongs to the view of a package component, so CSS in the `styles` of your component (with the default emulated encapsulation) cannot reach `.mki-window-*`. The `styles` of a content component apply to its content as usual.
+- If your CSS uses `@layer` too, the layer declared first has the lowest priority. To make all of your layers win over mki, declare the order first, for example `@layer mki, base, components;`.
 
-## 13. 鍵盤操作與無障礙
+## 13. Keyboard and accessibility
 
-| 按鍵 | 焦點位置 | 動作 |
+| Key | Focus | Action |
 |---|---|---|
-| `F6`／`Shift`+`F6`（`cycleShortcut`） | 任何位置 | 依開啟順序切換到下一個／上一個開啟中的視窗；焦點在所有視窗之外時，進入最上層視窗 |
-| `Tab`／`Shift`+`Tab` | 視窗內 | 依序為拖曳把手（標題列）、釘選、最小化、關閉、內容 |
-| 方向鍵 | 拖曳把手 | 移動 `keyboardStep`（10px）；加 `Shift` 移動 `keyboardStepLarge`（50px） |
-| `Alt`+方向鍵 | 拖曳把手 | 調整右緣與下緣，步距同上；加 `Shift` 使用較大步距 |
-| `Enter`／`Space` | 控制鈕、Dock 的列 | 啟動該控制 |
-| `Esc` | 視窗內 | `closeOnEscape` 為 `true` 時關閉視窗 |
+| `F6` / `Shift`+`F6` (`cycleShortcut`) | Anywhere | Moves to the next / previous open window in opening order; when focus is outside every window, it enters the window on top |
+| `Tab` / `Shift`+`Tab` | Inside a window | In order: drag handle (title bar), pin, minimize, close, content |
+| Arrow keys | Drag handle | Move by `keyboardStep` (10px); with `Shift` by `keyboardStepLarge` (50px) |
+| `Alt`+arrow keys | Drag handle | Move the right and bottom edges by the same step; `Shift` uses the larger step |
+| `Enter` / `Space` | Control, dock row | Activates the control |
+| `Esc` | Inside a window | Closes the window when `closeOnEscape` is `true` |
 
-無障礙：
+Accessibility:
 
-- 視窗是 `role="dialog"`、`aria-modal="false"`，以標題為名稱（`aria-labelledby`）。
-- 開啟與還原時，焦點移到視窗本身。關閉後焦點回到開啟前的元素；該元素已不存在時，交給下一個最上層視窗。最小化時焦點同樣移出。
-- 控制鈕都是原生 `<button>`，名稱來自 `labels`。釘選中的關閉鈕以 `aria-disabled` 表達停用，並以 `aria-describedby` 說明原因。
-- 拖曳把手的鍵盤操作說明以 `aria-describedby` 提供（`labels.moveHint`）。
-- 最小化的視窗設為 `inert` 與 `aria-hidden`，不會被 Tab 或螢幕閱讀器讀到。
-- Dock 是 `role="region"` 的清單，每列的還原與關閉是兩個獨立按鈕。
-- 鍵盤焦點移入某個視窗時，該視窗也會移到最上層。
-- 有多個宿主層時，切換快捷鍵由焦點所在的宿主層處理，只在它自己的視窗之間切換。焦點不在任何視窗內時，由最早建立、且有開啟中視窗的宿主層處理。
+- A window is `role="dialog"` with `aria-modal="false"`, named by its title (`aria-labelledby`).
+- Opening and restoring move focus to the window itself. After closing, focus returns to the element that had it before opening; when that element is gone, it goes to the next window on top. Minimizing moves focus out as well.
+- Every control is a native `<button>` named from `labels`. The close button of a pinned window is disabled through `aria-disabled` and explains why through `aria-describedby`.
+- The keyboard hint of the drag handle is provided through `aria-describedby` (`labels.moveHint`).
+- A minimized window is `inert` and `aria-hidden`, so neither Tab nor screen readers reach it.
+- The dock is a list in a `role="region"`; the restore and close controls of every row are two separate buttons.
+- When keyboard focus enters a window, that window also moves to the top.
+- With several host layers, the cycle shortcut is handled by the host layer that holds focus, and cycles only through its own windows. When focus is in no window, the earliest created host layer with open windows handles it.
 
-## 14. 常見做法
+## 14. Recipes
 
-### 單一實例視窗
+### Single-instance windows
 
-給固定的 `id`。再次開啟只會聚焦既有的視窗；要換成新資料時加 `reopenBehavior: 'update'`。
+Give a fixed `id`. Opening again only focuses the existing window; add `reopenBehavior: 'update'` to swap in new data.
 
 ```ts
 import { Component, inject, input } from '@angular/core';
@@ -822,16 +830,16 @@ export class ItemListComponent {
 
   inspect(item: Item): void {
     this.windows.open(InspectorComponent, {
-      id: 'inspector', // 固定的 id：整個 app 只有一個屬性視窗
-      title: '屬性',
+      id: 'inspector', // A fixed id: one inspector window for the whole app
+      title: 'Properties',
       data: { item },
-      reopenBehavior: 'update', // 已開啟時換成新的 item；預設的 'focus' 只聚焦、不換資料
+      reopenBehavior: 'update', // Swaps in the new item when open; the default 'focus' only focuses
     });
   }
 
   inspectEach(item: Item): void {
     this.windows.open(InspectorComponent, {
-      id: `inspector-${item.id}`, // 每個項目各一個視窗
+      id: `inspector-${item.id}`, // One window per item
       title: item.name,
       data: { item },
     });
@@ -839,9 +847,9 @@ export class ItemListComponent {
 }
 ```
 
-### 有未儲存的變更時擋下關閉
+### Blocking close while there are unsaved changes
 
-在內容元件的建構式加入關閉前檢查。檢查也可以回傳 `Promise<boolean>`，例如等待自己的確認對話框。
+Add a close guard in the constructor of the content component. A guard can also return `Promise<boolean>`, for example to wait for your own confirmation dialog.
 
 ```ts
 import { DOCUMENT } from '@angular/common';
@@ -852,7 +860,7 @@ import { MkiWindowRef } from '@mki-ng/components/window';
   selector: 'app-draft',
   template: `
     <textarea (input)="dirty.set(true)"></textarea>
-    <button type="button" (click)="save()">儲存</button>
+    <button type="button" (click)="save()">Save</button>
   `,
 })
 export class DraftComponent {
@@ -861,26 +869,26 @@ export class DraftComponent {
   private readonly document = inject(DOCUMENT);
 
   constructor() {
-    // 標題列與 Dock 的關閉鈕、close()、closeAll()、Esc 都會先經過這裡
+    // Close buttons (title bar and dock), close(), closeAll() and Esc all ask here first
     this.windowRef.addCloseGuard(
       () =>
         !this.dirty() ||
-        (this.document.defaultView?.confirm('有未儲存的變更，確定要關閉嗎？') ?? false),
+        (this.document.defaultView?.confirm('You have unsaved changes. Close anyway?') ?? false),
     );
   }
 
   save(): void {
-    // ……寫回資料……
+    // ...write the data back...
     this.dirty.set(false);
   }
 }
 ```
 
-被淘汰、`forceCloseAll()` 與局部範圍銷毀不會經過這個檢查。需要保證不被淘汰的視窗，請釘選它或改用 `rejectWhenFull()`。
+Eviction, `forceCloseAll()` and destroying a scope do not run this guard. For a window that must never be evicted, pin it or use `rejectWhenFull()`.
 
-### 動作完成後自動關閉，釘選時保留
+### Closing after an action, unless pinned
 
-釘選表示使用者想讓視窗留著。`close()` 對釘選的視窗本來就會回報 `false`，明確判斷 `pinned()` 能讓意圖更清楚。
+Pinning means the user wants the window to stay. `close()` already reports `false` for a pinned window, but checking `pinned()` explicitly makes the intent clearer.
 
 ```ts
 import { Component, inject } from '@angular/core';
@@ -899,8 +907,8 @@ export class ColorPickerComponent {
   private readonly windowRef = inject<MkiWindowRef<ColorPickerComponent, string>>(MkiWindowRef);
 
   pick(color: string): void {
-    // ……套用顏色……
-    // 選完就關閉；使用者釘選了視窗，代表想連續套用，就留著
+    // ...apply the color...
+    // Close after picking. A pinned window means the user wants to keep picking.
     if (!this.windowRef.pinned()) {
       void this.windowRef.close(color);
     }
@@ -914,24 +922,24 @@ export class ToolbarComponent {
   async chooseColor(): Promise<void> {
     const ref = this.windows.open<ColorPickerComponent, string>(ColorPickerComponent, {
       id: 'color-picker',
-      title: '選擇顏色',
+      title: 'Choose a color',
     });
-    const color = await ref?.closed; // 從標題列關閉時是 undefined
+    const color = await ref?.closed; // undefined when closed from the title bar
     console.log(color);
   }
 }
 ```
 
-### 綁在某個頁面或區塊的局部範圍
+### A scope tied to a page or area
 
-把 `provideMkiWindowScope()` 放在頁面元件的 `providers`，並在頁面內放宿主層，見[第 8 節的局部範圍範例](#局部範圍)。離開頁面時元件銷毀，這個範圍的視窗一起關閉；全域的視窗不受影響。
+Put `provideMkiWindowScope()` in the `providers` of the page component and a host layer inside the page, see the [scope example in section 8](#scope). Leaving the page destroys the component, and the windows of this scope close with it; global windows are unaffected.
 
-也可以放在 route 的 `providers`，但生命週期不同：Angular 不會在離開頁面時銷毀 route 的 injector，所以視窗會留在管理器裡，回到該頁面時再次出現，直到整個 app 結束。兩種掛法的行為都有測試驗證（`W-04`）。
+It can also go into the `providers` of a route, with a different lifetime: Angular does not destroy the route injector when the user leaves the page, so the windows stay in the manager and show up again when the page is visited again, until the app ends. Both ways are covered by tests (`W-04`).
 
-| 掛法 | 離開頁面時 | 回到頁面時 |
+| Provided in | Leaving the page | Coming back to the page |
 |---|---|---|
-| 元件的 `providers` | 視窗關閉（不經過關閉前檢查），`closed` 收到 `undefined` | 新的管理器，沒有視窗 |
-| route 的 `providers` | 視窗留在管理器裡，畫面上不顯示 | 同一個管理器，原本的視窗再次出現 |
+| The `providers` of a component | The windows close (without running close guards); `closed` receives `undefined` | A new manager without windows |
+| The `providers` of a route | The windows stay in the manager, not shown | The same manager; the windows show up again |
 
 ```ts
 import { Component } from '@angular/core';
@@ -948,56 +956,45 @@ import { EditorPageComponent } from '../editor-page.component';
 export class BoardPageComponent {}
 
 export const routes: Routes = [
-  // 範圍寫在元件的 providers：離開頁面時元件銷毀，視窗一起關閉
+  // Scope in the component providers: leaving the page destroys the component and its windows
   { path: 'editor', component: EditorPageComponent },
-  // 範圍寫在 route 的 providers：Angular 不會在離開頁面時銷毀 route 的 injector，
-  // 視窗會留著，回到這個頁面時再次出現
+  // Scope in the route providers: Angular keeps the route injector after navigating away,
+  // so the windows stay and show up again when the route is visited again
   { path: 'board', component: BoardPageComponent, providers: provideMkiWindowScope({ maxWindows: 5 }) },
 ];
 ```
 
-## 15. 不透過 Angular 使用狀態核心
+## 15. Supported scope
 
-`MkiWindowStore` 是不依賴 Angular 的狀態核心：視窗清單（清單順序就是堆疊順序）、開啟與淘汰、限制在邊界內、關閉前檢查。它和 Angular 層一起從 `@mki-ng/components/window` 匯出，所以專案仍需安裝 Angular，但核心本身不使用 Angular API，可以在測試或其他框架中使用。
+Only these four kinds of API are supported and stay compatible across versions:
 
-```ts
-import {
-  MKI_WINDOW_DEFAULT_CONFIG,
-  MKI_WINDOW_NO_INSETS,
-  MkiWindowRecord,
-  MkiWindowStore,
-} from '@mki-ng/components/window';
+| Kind | Contents |
+|---|---|
+| Settings and options | `provideMkiWindowConfig()`, `provideMkiWindowScope()` and the settings object `MkiWindowConfig`; the options of `open()`; the inputs of the host layer; the public members of `MkiWindowManager` and `MkiWindowRef` |
+| Appearance | The classes, `data-*` attributes and CSS variables listed in [styling](#12-styling) |
+| Template slots | `mkiWindowDock`, `mkiWindowDockItem`, `mkiWindowDragHandle` |
+| Strategies | The built-in placement and eviction strategies, and the function and context types for custom strategies |
 
-function render(windows: readonly MkiWindowRecord<string>[]): void {
-  console.log(windows.map((record) => `${record.title} ${record.state}`));
-}
+`@mki-ng/components/window` exports only the symbols these four kinds need; the full list is in `projects/components/window/public-api.golden.ts`. Everything else is internal and may change in any version:
 
-const store = new MkiWindowStore<string>(MKI_WINDOW_DEFAULT_CONFIG);
-store.setBounds({ width: 1280, height: 800 }, MKI_WINDOW_NO_INSETS);
-const unsubscribe = store.subscribe(render);
-store.onClosed((event) => console.log('closed', event.record.id, event.reason));
+- The state core, the geometry, the window frame and the dock component are not exported and cannot be imported through deep paths: the `exports` of the package only open the entry points and the stylesheets.
+- The library builds the layer structure (host layer → frame → content, plus the dock). The host layer reads only the two dock template slots; any other content placed inside `<mki-window-host>` is not shown. The `injector` of `open()` cannot replace the `MkiWindowRef` the content component receives either.
+- Public signals are read-only. The window lists, the window records, the contexts handed to strategies and the resolved settings are frozen; changing them throws a `TypeError`. `data`, the content component and the icon are stored as given and not frozen; objects passed in such as `size` and `position` are copied first, so the originals are unaffected.
+- The type declarations contain no internal members (members marked `@internal` are removed by `stripInternal` at build time). Members starting with `_` that are still visible at runtime are internal; do not use them.
 
-const result = store.open({ content: 'notes', title: 'Notes' });
-if (result.status === 'created') {
-  store.minimize(result.record.id);
-  void store.requestClose(result.record.id);
-}
-unsubscribe();
-```
+The public export list has a snapshot test: `npm test` compares the list first, and exporting more or fewer symbols fails.
 
-`content` 可以是任何值（Angular 層放的是元件類別）。`store.open()` 回傳 `{ status: 'created' | 'existing' | 'rejected' }`。關閉的原因 `reason` 為 `'close'`、`'evict'`、`'force'` 或 `'destroy'`。
+## 16. Known limitations
 
-## 16. 已知限制
+- **A shrinking boundary moves windows but does not shrink them (W-43)**: windows are moved back inside the boundary; a window larger than the boundary is anchored to the top-left corner, so its right and bottom parts go beyond the boundary, but the title bar is always within reach.
+- **Compile-time checking of `data` (W-11)**: only signal inputs are type-checked exactly; `@Input()` fields and other public members are accepted at compile time and checked to be inputs when opening. A missing required input is not caught at compile time.
+- **Server-side rendering (SSR) is not verified yet**: the code does not access the global `window` / `document` directly, but SSR has never been run.
+- **One host layer per manager**: to show separate windows in several areas, give each area its own `provideMkiWindowScope()`.
+- **Settings are read only when the manager is created**: changing the provider values later has no effect; the three inputs of the host layer can change at any time.
+- **The frame cannot be customized per window**: the open options have no class or title bar template, so a single window can only change its appearance through its content component.
+- **Focus lands on the window itself**: opening does not focus the first field of the content; the content component handles that when needed.
+- **Cases that skip close guards**: eviction, `forceCloseAll()`, destroying a scope.
+- **Resizing with the pointer needs the stylesheet**: or your own handle geometry, see [section 2](#without-the-stylesheet).
+- **Touch and pen**: tested with simulated Pointer Events, not yet on real devices.
 
-- **邊界縮小時只移動、不縮小（W-43）**：視窗會被移回邊界內；比邊界還大的視窗貼齊左上角，右側與下方會超出邊界，但標題列一定抓得到。
-- **`data` 的編譯期檢查範圍（W-11）**：只有 signal input 能精確檢查型別；`@Input()` 欄位與其他公開成員在編譯期都會接受，開啟時才檢查是不是 input。必填 input 漏傳在編譯期檢查不到。
-- **伺服器端渲染（SSR）尚未驗證**：程式碼沒有直接存取全域 `window`／`document`，但沒有實際跑過 SSR。
-- **一個管理器只能有一個宿主層**：要在多個區塊顯示各自的視窗，每個區塊用一個 `provideMkiWindowScope()`。
-- **設定只在管理器建立時讀取**：之後改變 provider 的值不會生效；宿主層的三個 input 可以隨時改。
-- **外框不能依視窗個別客製**：開啟選項沒有 class 或標題列 template，個別視窗只能透過內容元件改變外觀。
-- **焦點落在視窗本身**：開啟時不會自動聚焦內容裡的第一個欄位，需要時由內容元件自行處理。
-- **不經過關閉前檢查的情況**：被淘汰、`forceCloseAll()`、局部範圍銷毀。
-- **以指標縮放需要 stylesheet**：或自行提供把手幾何，見[第 2 節](#不載入-stylesheet-時)。
-- **觸控與觸控筆**：以模擬的 Pointer Events 測試過，尚未在實體裝置上驗證。
-
-仍在討論的設計問題列在[規格第 10.2 節](../specs/window.md#102-尚未決定)。
+Design questions still under discussion are listed in [section 10.2 of the specification](../specs/window.md#102-not-decided-yet).
