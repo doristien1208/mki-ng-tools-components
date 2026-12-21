@@ -46,3 +46,6 @@ Thumbs.db
 
 # Traditional Chinese copy of the docs, kept for local reading only
 /docs-zh/
+
+# Local instructions for Claude Code, kept out of version control
+/CLAUDE.md
