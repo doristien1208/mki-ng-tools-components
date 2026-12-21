@@ -110,3 +110,10 @@ Everything else is internal and may change:
 - The library controls the layer structure. Applications influence it only through settings, options, CSS and template slots; they cannot insert or replace a layer in between.
 - Public signals are read-only. Settings are frozen once resolved; state snapshots handed to applications and strategy functions are immutable. Objects passed in by the application are copied before freezing, so the originals stay untouched.
 - Objects that only the library creates (for example window references) are public as abstract classes, so applications cannot create them.
+
+## 12. Defaults and failures
+
+- The shortest use needs no provider, no setting and no extra element in a template. A layer a component needs is created when it is first needed; placing it by hand is for customization, and a placed one takes over.
+- Explicit setups, such as scopes, create nothing by themselves. What is missing is reported in development mode.
+- A method returns what its type says, or throws a named error class. A `try…` variant returns `null` instead of throwing. The common path has no `| null` to check.
+- Outside the browser nothing touches the DOM; state keeps working.

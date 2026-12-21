@@ -25,6 +25,7 @@ export const WINDOW_PUBLIC_API: readonly string[] = [
   'type MkiWindowInputs',
   'interface MkiWindowInsets',
   'interface MkiWindowLabels',
+  'class MkiWindowLimitError',
   'class MkiWindowManager',
   'interface MkiWindowOpenOptions',
   'interface MkiWindowPlacementContext',

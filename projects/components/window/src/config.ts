@@ -149,6 +149,12 @@ export const MKI_WINDOW_CONFIG = new InjectionToken<MkiWindowResolvedConfig>('MK
   factory: () => MKI_WINDOW_DEFAULT_CONFIG,
 });
 
+/**
+ * @internal
+ * Marks the injector of a window scope. A scoped manager never creates a host layer by itself.
+ */
+export const MKI_WINDOW_SCOPE = new InjectionToken<boolean>('MKI_WINDOW_SCOPE');
+
 /** A frozen copy of a plain value object, or the value itself when it is frozen already. */
 function frozen<T extends object | null | undefined>(value: T): T {
   if (!value || Object.isFrozen(value)) {

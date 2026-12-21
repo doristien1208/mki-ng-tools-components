@@ -1,7 +1,9 @@
 import {
+  ApplicationRef,
   Component,
   EnvironmentProviders,
   Injector,
+  PLATFORM_ID,
   Provider,
   TemplateRef,
   Type,
@@ -29,7 +31,7 @@ import { MkiWindowDragHandle } from './drag-handle';
 import { provideMkiWindowScope } from './providers';
 import { MkiWindowDockItemTemplate, MkiWindowDockTemplate } from './window-dock';
 import { MkiWindowHost } from './window-host';
-import { MkiWindowManager } from './window-manager';
+import { MkiWindowLimitError, MkiWindowManager } from './window-manager';
 import { MkiWindowRef, MkiWindowRefImpl } from './window-ref';
 
 // ------------------------------------------------------------------ fixtures
@@ -498,10 +500,31 @@ describe('Window (rendered)', () => {
       );
     });
 
-    it('W-22: with the reject strategy open() returns null at the limit', () => {
+    it('W-22, W-25: with the reject strategy open() throws a named error at the limit', () => {
       const { manager } = setupStage({ maxWindows: 1, evictionStrategy: rejectWhenFull() });
-      expect(manager.open(NoteComponent)).not.toBeNull();
-      expect(manager.open(NoteComponent)).toBeNull();
+      expect(manager.open(NoteComponent)).toBeInstanceOf(MkiWindowRef);
+      expect(() => manager.open(NoteComponent)).toThrowMatching(
+        (error) =>
+          error instanceof MkiWindowLimitError &&
+          error.name === 'MkiWindowLimitError' &&
+          error.maxWindows === 1,
+      );
+      expect(manager.windows().length).toBe(1);
+    });
+
+    it('W-26: tryOpen() returns null at the limit instead of throwing', () => {
+      const { manager } = setupStage({ maxWindows: 1, evictionStrategy: rejectWhenFull() });
+      const first = manager.tryOpen(NoteComponent, { title: 'A' });
+      expect(first).toBeInstanceOf(MkiWindowRef);
+      expect(manager.tryOpen(NoteComponent, { title: 'B' })).toBeNull();
+      expect(manager.windows().map((record) => record.title)).toEqual(['A']);
+    });
+
+    it('W-13, W-24, W-25: opening an existing identifier at the limit neither throws nor evicts', () => {
+      const { manager } = setupStage({ maxWindows: 1, evictionStrategy: rejectWhenFull() });
+      const first = manager.open(NoteComponent, { id: 'only', title: 'Only' });
+      expect(manager.open(NoteComponent, { id: 'only' })).toBe(first);
+      expect(manager.tryOpen(NoteComponent, { id: 'only' })).toBe(first);
       expect(manager.windows().length).toBe(1);
     });
 
@@ -1829,5 +1852,240 @@ describe('Window public surface', () => {
     expect(Object.isFrozen(ref.record())).toBeTrue();
     expect(Object.isFrozen(ref.position())).toBeTrue();
     expect(Object.isFrozen(ref.size())).toBeTrue();
+  });
+});
+
+// ------------------------------------------------------------------ automatic host layer
+
+@Component({
+  selector: 'test-opens-early',
+  imports: [MkiWindowHost],
+  template: `<mki-window-host />`,
+})
+class OpensEarlyComponent {
+  readonly ref = inject(MkiWindowManager).open(NoteComponent, { title: 'Early' });
+}
+
+@Component({
+  selector: 'test-scope-late-host',
+  imports: [MkiWindowHost],
+  providers: [provideMkiWindowScope()],
+  template: `
+    @if (showHost()) {
+      <mki-window-host />
+    }
+  `,
+})
+class ScopeLateHostComponent {
+  readonly manager = inject(MkiWindowManager);
+  readonly showHost = signal(false);
+}
+
+/** Host layers added to the document body itself: the automatic ones. */
+const automaticHosts = (): HTMLElement[] => [
+  ...document.body.querySelectorAll<HTMLElement>(':scope > mki-window-host'),
+];
+
+describe('Window automatic host layer', () => {
+  beforeEach(() => (NoteComponent.created = 0));
+
+  it('W-94: open() without a host layer adds one over the viewport', async () => {
+    TestBed.configureTestingModule({});
+    const manager = TestBed.inject(MkiWindowManager);
+    const ref = manager.open(NoteComponent, { title: 'A', position: { x: 40, y: 30 } });
+    expect(ref).toBeInstanceOf(MkiWindowRef);
+    await wait(0);
+
+    const hosts = automaticHosts();
+    expect(hosts.length).toBe(1);
+    const host = hosts[0];
+    expect(host.getAttribute('data-boundary')).toBe('viewport');
+    expect(host.style.position).toBe('fixed');
+    const frame = frameOf(host, 'A');
+    expect(document.activeElement).toBe(frame);
+    expect(manager._area()).toEqual({
+      x: 0,
+      y: 0,
+      width: document.documentElement.clientWidth,
+      height: document.documentElement.clientHeight,
+    });
+    expect(rectOf(frame)).toEqual({ x: 40, y: 30, width: 400, height: 300 });
+
+    // Later windows go into the same layer.
+    manager.open(NoteComponent, { title: 'B' });
+    await wait(0);
+    TestBed.inject(ApplicationRef).tick();
+    expect(automaticHosts().length).toBe(1);
+    expect(host.querySelectorAll('.mki-window').length).toBe(2);
+  });
+
+  it('W-94: the automatic host layer works without the stylesheet', async () => {
+    const disabled = [...document.styleSheets].filter((sheet) => {
+      try {
+        return [...sheet.cssRules].some((rule) => rule.cssText.includes('.mki-window'));
+      } catch {
+        return false;
+      }
+    });
+    disabled.forEach((sheet) => (sheet.disabled = true));
+    try {
+      expect(disabled.length).withContext('the stylesheet was found and turned off').toBeGreaterThan(0);
+      TestBed.configureTestingModule({});
+      const manager = TestBed.inject(MkiWindowManager);
+      manager.open(NoteComponent, { title: 'A', position: { x: 40, y: 30 } });
+      await wait(0);
+
+      const host = automaticHosts()[0];
+      const box = host.getBoundingClientRect();
+      expect([host.style.top, host.style.right, host.style.bottom, host.style.left]).toEqual([
+        '0px',
+        '0px',
+        '0px',
+        '0px',
+      ]);
+      expect([box.left, box.top, box.width, box.height]).toEqual([
+        0,
+        0,
+        document.documentElement.clientWidth,
+        document.documentElement.clientHeight,
+      ]);
+      const frameBox = frameOf(host, 'A').getBoundingClientRect();
+      expect([frameBox.left, frameBox.top, frameBox.width, frameBox.height]).toEqual([40, 30, 400, 300]);
+    } finally {
+      disabled.forEach((sheet) => (sheet.disabled = false));
+    }
+  });
+
+  it('W-95: a host layer placed later takes over from the automatic one', async () => {
+    const warn = spyOn(console, 'warn');
+    TestBed.configureTestingModule({});
+    const manager = TestBed.inject(MkiWindowManager);
+    const ref = manager.open(NoteComponent, { title: 'A', position: { x: 40, y: 30 } });
+    await wait(0);
+    expect(automaticHosts().length).toBe(1);
+
+    const fixture = TestBed.createComponent(ViewportComponent);
+    fixture.detectChanges();
+    await wait(0);
+    fixture.detectChanges();
+
+    expect(automaticHosts().length).toBe(0);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelectorAll('.mki-window').length).toBe(1);
+    expect(ref.isClosed()).toBeFalse();
+    expect(ref.position()).toEqual({ x: 40, y: 30 });
+    // The window moved to the placed layer, so its content component was created again.
+    expect(NoteComponent.created).toBe(2);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('W-95: when the last placed host layer goes away, the automatic one comes back', async () => {
+    TestBed.configureTestingModule({});
+    const manager = TestBed.inject(MkiWindowManager);
+    const fixture = TestBed.createComponent(ViewportComponent);
+    fixture.detectChanges();
+    const ref = manager.open(NoteComponent, { title: 'A', position: { x: 40, y: 30 } });
+    fixture.detectChanges();
+    await wait(0);
+    expect(automaticHosts().length).toBe(0);
+
+    fixture.destroy();
+    await wait(0);
+    const hosts = automaticHosts();
+    expect(hosts.length).toBe(1);
+    expect(rectOf(frameOf(hosts[0], 'A'))).toEqual({ x: 40, y: 30, width: 400, height: 300 });
+    expect(ref.isClosed()).toBeFalse();
+  });
+
+  it('W-95: without windows no automatic host layer comes back', async () => {
+    TestBed.configureTestingModule({});
+    const manager = TestBed.inject(MkiWindowManager);
+    const fixture = TestBed.createComponent(ViewportComponent);
+    fixture.detectChanges();
+    manager.open(NoteComponent, { title: 'A' });
+    manager.forceCloseAll();
+    fixture.destroy();
+    await wait(0);
+    expect(automaticHosts().length).toBe(0);
+  });
+
+  it('W-95: no automatic host layer when the placed one arrives in the same task', async () => {
+    const fixture = setup(OpensEarlyComponent);
+    await wait(0);
+    fixture.detectChanges();
+
+    expect(automaticHosts().length).toBe(0);
+    expect(frameOf(fixture.nativeElement, 'Early')).toBeTruthy();
+    expect(NoteComponent.created).toBe(1);
+  });
+
+  it('W-96: a scope without a host layer creates none and reports it in development mode', async () => {
+    const error = spyOn(console, 'error');
+    const fixture = setup(ScopeLateHostComponent);
+    const scoped = fixture.componentInstance.manager;
+    const ref = scoped.open(NoteComponent, { title: 'Scoped' });
+    await wait(0);
+
+    expect(ref).toBeInstanceOf(MkiWindowRef);
+    expect(scoped.windows().length).toBe(1);
+    expect(document.querySelectorAll('mki-window-host').length).toBe(0);
+    expect(error).toHaveBeenCalledOnceWith(jasmine.stringContaining('provideMkiWindowScope()'));
+    expect(TestBed.inject(MkiWindowManager).windows().length).toBe(0);
+
+    // The window shows up as soon as a host layer is placed inside the scope.
+    fixture.componentInstance.showHost.set(true);
+    fixture.detectChanges();
+    expect(frameOf(fixture.nativeElement, 'Scoped')).toBeTruthy();
+    expect(automaticHosts().length).toBe(0);
+  });
+
+  it('W-96: a scope whose host layer goes away keeps its windows hidden, without an error', async () => {
+    const error = spyOn(console, 'error');
+    const fixture = setup(ScopeLateHostComponent);
+    fixture.componentInstance.showHost.set(true);
+    fixture.detectChanges();
+    const ref = fixture.componentInstance.manager.open(NoteComponent, { title: 'Scoped' });
+    fixture.detectChanges();
+
+    fixture.componentInstance.showHost.set(false);
+    fixture.detectChanges();
+    await wait(0);
+    expect(ref.isClosed()).toBeFalse();
+    expect(document.querySelectorAll('mki-window-host, .mki-window').length).toBe(0);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it('W-97: outside the browser open() works without creating any DOM', async () => {
+    const error = spyOn(console, 'error');
+    TestBed.configureTestingModule({ providers: [{ provide: PLATFORM_ID, useValue: 'server' }] });
+    const manager = TestBed.inject(MkiWindowManager);
+    const ref = manager.open<NoteComponent, string>(NoteComponent, { title: 'Server' });
+    await wait(0);
+
+    expect(ref).toBeInstanceOf(MkiWindowRef);
+    expect(manager.windows().map((record) => record.title)).toEqual(['Server']);
+    expect(document.querySelectorAll('mki-window-host, .mki-window').length).toBe(0);
+    expect(error).not.toHaveBeenCalled();
+    expect(await ref.close('done')).toBeTrue();
+    expect(await ref.closed).toBe('done');
+  });
+
+  it('W-98: the automatic host layer is removed when the application is destroyed', async () => {
+    TestBed.configureTestingModule({});
+    const ref = TestBed.inject(MkiWindowManager).open(NoteComponent, { title: 'A' });
+    await wait(0);
+    expect(automaticHosts().length).toBe(1);
+
+    TestBed.resetTestingModule();
+    expect(automaticHosts().length).toBe(0);
+    expect(document.querySelectorAll('.mki-window').length).toBe(0);
+    expect(ref.isClosed()).toBeTrue();
+
+    // Destroyed before the layer was due: it is never created.
+    TestBed.configureTestingModule({});
+    TestBed.inject(MkiWindowManager).open(NoteComponent, { title: 'B' });
+    TestBed.resetTestingModule();
+    await wait(0);
+    expect(automaticHosts().length).toBe(0);
   });
 });

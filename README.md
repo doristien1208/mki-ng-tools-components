@@ -55,21 +55,17 @@ Light and dark themes follow the system by default. Set `data-mki-theme="light"`
 
 ### 3. Open your first window
 
-Put a host layer `<mki-window-host>` in the root component, then open windows with `MkiWindowManager`. No provider or setting is needed. The host layer covers the whole viewport but does not catch pointer events.
+Inject `MkiWindowManager` and open a window. No provider, setting or extra element is needed: when the first window opens, the manager adds a host layer over the viewport by itself, which does not catch pointer events.
 
 ```ts
 import { Component, inject } from '@angular/core';
-import { MkiWindowHost, MkiWindowManager } from '@mki-ng/components/window';
+import { MkiWindowManager } from '@mki-ng/components/window';
 
 import { NotesComponent } from './notes.component';
 
 @Component({
   selector: 'app-root',
-  imports: [MkiWindowHost],
-  template: `
-    <button type="button" (click)="openNotes()">Open notes</button>
-    <mki-window-host />
-  `,
+  template: `<button type="button" (click)="openNotes()">Open notes</button>`,
 })
 export class AppComponent {
   private readonly windows = inject(MkiWindowManager);
@@ -79,7 +75,7 @@ export class AppComponent {
       title: 'Notes',
       data: { text: 'hello' },
     });
-    ref?.closed.then((result) => console.log('closed with', result));
+    ref.closed.then((result) => console.log('closed with', result));
   }
 }
 ```
@@ -112,6 +108,7 @@ export class NotesComponent {
 The [Window usage guide](docs/guides/window.md) covers everything:
 
 - The API of the open options and the window reference (close result, close guards, title, pinning)
+- Placing the host layer yourself: boundary, reserved insets, dock position, scopes
 - The three configuration levels: global `provideMkiWindowConfig()`, scope `provideMkiWindowScope()`, options of one call
 - Placement and eviction strategies: the built-in ones and how to write your own
 - Dock position and replacing the dock with templates
@@ -131,7 +128,7 @@ npm install
 npm start
 ```
 
-`npm start` starts the demo app (`projects/demo`). It is also the manual acceptance page and walks through the 12 scenarios of section 8 of the specification.
+`npm start` starts the demo app (`projects/demo`). It is also the manual acceptance page and walks through the 13 scenarios of section 8 of the specification.
 
 ```bash
 npm test

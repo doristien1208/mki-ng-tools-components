@@ -2,7 +2,6 @@ import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import {
   MkiWindowHost,
-  MkiWindowInsets,
   MkiWindowManager,
   MkiWindowOpenOptions,
   MkiWindowReopenBehavior,
@@ -15,9 +14,6 @@ import { ScopePanelComponent } from './scope-panel.component';
 
 type Theme = 'system' | 'light' | 'dark';
 
-/** Width of the control panel in pixels. Windows of the global manager stay out of it. */
-const PANEL_WIDTH = 340;
-
 @Component({
   selector: 'demo-root',
   imports: [MkiWindowHost, ScopePanelComponent],
@@ -29,7 +25,8 @@ export class AppComponent {
   protected readonly manager = inject(MkiWindowManager);
   private readonly document = inject(DOCUMENT);
 
-  protected readonly insets: Partial<MkiWindowInsets> = { left: PANEL_WIDTH };
+  /** Off: the manager adds a host layer by itself. On: the template places one. */
+  protected readonly placedHost = signal(false);
   protected readonly theme = signal<Theme>('system');
   protected readonly reopenBehavior = signal<MkiWindowReopenBehavior>('focus');
   protected readonly showScope = signal(true);
@@ -46,7 +43,7 @@ export class AppComponent {
       data: { note: title },
       ...options,
     });
-    if (ref && !existed) {
+    if (!existed) {
       void ref.closed.then((result) =>
         this.addLog(`"${ref.title()}" closed with result: ${result ?? '(none)'}`),
       );

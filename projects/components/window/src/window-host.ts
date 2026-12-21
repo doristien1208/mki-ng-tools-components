@@ -53,8 +53,10 @@ function parseShortcut(text: string | null): Shortcut | null {
 /**
  * The layer every window of one manager is drawn in.
  *
- * Place it once per window manager: once in the root component for the global manager, and
- * once inside every scope created with `provideMkiWindowScope()`.
+ * The global manager adds one over the viewport by itself when it opens a window and no host
+ * layer is placed. Place one yourself to choose the boundary, the reserved insets or the dock
+ * position; it then takes over from the automatic one. Every scope created with
+ * `provideMkiWindowScope()` needs one placed inside it.
  *
  * The layer itself lets pointer events through, so whatever lies below stays usable.
  */

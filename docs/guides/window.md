@@ -107,21 +107,17 @@ The three `.mki-window-body` rules let the content scroll inside the window; the
 
 ## 3. Quick start
 
-**Step 1: place the host layer.** The host layer is where every window is drawn. Put one `<mki-window-host>` in the root component. It covers the whole viewport but does not catch pointer events, so the content below stays usable. The global window manager is provided by the root injector; no provider or setting is needed.
+**Step 1: open a window.** Inject `MkiWindowManager` and call `open()`. The global window manager is provided by the root injector, so no provider or setting is needed. When it opens a window and no host layer renders it, it adds one over the viewport by itself. The host layer does not catch pointer events, so the content below stays usable. To choose the boundary, reserved insets or dock position, place the host layer yourself, see [host layer](#7-host-layer).
 
 ```ts
 import { Component, inject } from '@angular/core';
-import { MkiWindowHost, MkiWindowManager } from '@mki-ng/components/window';
+import { MkiWindowManager } from '@mki-ng/components/window';
 
 import { NotesComponent } from './notes.component';
 
 @Component({
   selector: 'app-root',
-  imports: [MkiWindowHost],
-  template: `
-    <button type="button" (click)="openNotes()">Open notes</button>
-    <mki-window-host />
-  `,
+  template: `<button type="button" (click)="openNotes()">Open notes</button>`,
 })
 export class AppComponent {
   private readonly windows = inject(MkiWindowManager);
@@ -131,7 +127,7 @@ export class AppComponent {
       title: 'Notes',
       data: { text: 'hello' },
     });
-    ref?.closed.then((result) => console.log('closed with', result));
+    ref.closed.then((result) => console.log('closed with', result));
   }
 }
 ```
@@ -184,9 +180,9 @@ Every field of `options` in `MkiWindowManager.open(component, options)` is optio
 | `closeOnEscape` | `boolean` | Setting `closeOnEscape` (`false`) | Whether `Esc` closes the window while focus is inside it |
 | `injector` | `Injector` | The injector of the window frame | Parent injector of the content component, see below |
 
-**Return value.** The window reference `MkiWindowRef<C, R>`. `null` when `maxWindows` is reached and the eviction strategy refuses.
+**Return value.** The window reference `MkiWindowRef<C, R>`, never `null`.
 
-**Errors.** When the first argument is not a component, or `data` has a key that is not an input, `open()` throws an `Error` and no window opens.
+**Errors.** When the first argument is not a component, or `data` has a key that is not an input, `open()` throws an `Error` and no window opens. When `maxWindows` is reached and the eviction strategy refuses the window, `open()` throws `MkiWindowLimitError` (its `maxWindows` holds the limit). That only happens with a strategy that can refuse, such as `rejectWhenFull()`; with the default strategy it never does. `tryOpen()` takes the same arguments and returns `null` instead of throwing `MkiWindowLimitError`.
 
 **Opening again.** Calling `open()` with an existing `id`: a minimized window is restored, the window moves to the top and receives focus, and the same reference is returned. Only when `reopenBehavior` is `'update'` and this call passes `data` is the data replaced; the title, size and other options never change.
 
@@ -252,9 +248,6 @@ async openAndWait(): Promise<void> {
     id: 'notes',
     title: 'Notes',
   });
-  if (!ref) {
-    return; // The limit is reached and the eviction strategy refused
-  }
 
   ref.setTitle('Notes (editing)');
   ref.setPinned(true);
@@ -297,6 +290,7 @@ The `guard` of `addCloseGuard(guard)` is `() => boolean | Promise<boolean>`. Ret
 | Member | Description |
 |---|---|
 | `open(component, options?)` | Opens a window, see [open options](#4-open-options) |
+| `tryOpen(component, options?)` | Same as `open()`, but returns `null` instead of throwing `MkiWindowLimitError` |
 | `get(id)` | Returns the window reference, or `undefined` when it does not exist |
 | `close(id, result?)` | Same as `ref.close()` |
 | `minimize(id)`, `restore(id)`, `focus(id)` | Same as the methods of the window reference with these names |
@@ -320,7 +314,20 @@ async tidyUp(): Promise<void> {
 
 ## 7. Host layer
 
-`<mki-window-host>` draws every window and the dock of one manager. Use one per manager: one in the root component for the global manager, and one inside every scope. When a manager has two host layers, development mode warns in the console.
+`<mki-window-host>` draws every window and the dock of one manager.
+
+**Automatic host layer.** The global manager needs no host layer in your templates: while it has windows and no host layer renders them, it adds one over the viewport by itself.
+
+- It is added after `open()`, once the current task has finished, as the last child of `document.body`. A host layer placed during the same task (for example in the template of a component that calls `open()` in its constructor) prevents it.
+- It uses the global settings: `boundary`, `insets` and `dockPosition` from `provideMkiWindowConfig()` apply to it.
+- It works without the stylesheet, like any host layer.
+- A host layer you place takes over: the automatic one is removed and the windows move into yours. Their content components are created again there, so place your host layer in the root component when the content must keep its state. When your last host layer goes away while windows remain, the automatic one comes back.
+- It is removed when the application is destroyed.
+- Outside the browser (server-side rendering) no host layer and no other DOM is created. `open()` still records the window and returns its reference; nothing is drawn, and closing works as usual.
+
+**Scopes.** A scope created with `provideMkiWindowScope()` never adds a host layer by itself; place one inside the scope. A window opened in a scope without a host layer stays in the scope, hidden until a host layer is placed, and development mode reports the missing host layer with `console.error`.
+
+**Placing the host layer yourself.** Place `<mki-window-host>` when you need a boundary other than the viewport, reserved insets or a dock position for one layer, or the dock templates of [section 10](#10-dock). Use one per manager; when a manager has two placed host layers, development mode warns in the console.
 
 | Input | Type | Default | Description |
 |---|---|---|---|
@@ -537,14 +544,14 @@ Called before a new window opens, only when `maxWindows` is set and the number o
 | Built-in | Behavior |
 |---|---|
 | `evictOldestUnpinned()` | Default. Closes the oldest unpinned windows in opening order until the new window fits. When every window is pinned, nothing can be closed and the limit may be exceeded |
-| `rejectWhenFull()` | Refuses to open; `open()` returns `null` |
+| `rejectWhenFull()` | Refuses to open: `open()` throws `MkiWindowLimitError`, `tryOpen()` returns `null` |
 
 The type of a custom strategy is `MkiWindowEvictionStrategy`: it receives `{ windows, maxWindows }` (a frozen read-only snapshot; copy `windows` before sorting, for example with `filter()` or `[...windows]`) and returns one of these:
 
 | Return | Result |
 |---|---|
 | `{ action: 'evict', ids: [...] }` | Closes these windows (without running close guards), then opens the new window |
-| `{ action: 'reject' }` | Does not open; `open()` returns `null` |
+| `{ action: 'reject' }` | Does not open: `open()` throws `MkiWindowLimitError`, `tryOpen()` returns `null` |
 | `{ action: 'allow' }` | Opens anyway and lets the limit be exceeded |
 
 ```ts
@@ -586,7 +593,7 @@ Set its position to one of the four corners with the `dockPosition` setting or t
 
 ### Replacing each row
 
-Put `<ng-template mkiWindowDockItem let-window>` inside the host layer. `window` is the `MkiWindowRef` of the window of that row. The component still provides the frame, heading and collapsing of the dock; the buttons in the row are yours.
+Put `<ng-template mkiWindowDockItem let-window>` inside a host layer you place (see [section 7](#7-host-layer)). `window` is the `MkiWindowRef` of the window of that row. The component still provides the frame, heading and collapsing of the dock; the buttons in the row are yours.
 
 ```ts
 import { Component } from '@angular/core';
@@ -924,7 +931,7 @@ export class ToolbarComponent {
       id: 'color-picker',
       title: 'Choose a color',
     });
-    const color = await ref?.closed; // undefined when closed from the title bar
+    const color = await ref.closed; // undefined when closed from the title bar
     console.log(color);
   }
 }
@@ -970,7 +977,7 @@ Only these four kinds of API are supported and stay compatible across versions:
 
 | Kind | Contents |
 |---|---|
-| Settings and options | `provideMkiWindowConfig()`, `provideMkiWindowScope()` and the settings object `MkiWindowConfig`; the options of `open()`; the inputs of the host layer; the public members of `MkiWindowManager` and `MkiWindowRef` |
+| Settings and options | `provideMkiWindowConfig()`, `provideMkiWindowScope()` and the settings object `MkiWindowConfig`; the options of `open()`; the inputs of the host layer; the public members of `MkiWindowManager` and `MkiWindowRef`, and the error class `MkiWindowLimitError` |
 | Appearance | The classes, `data-*` attributes and CSS variables listed in [styling](#12-styling) |
 | Template slots | `mkiWindowDock`, `mkiWindowDockItem`, `mkiWindowDragHandle` |
 | Strategies | The built-in placement and eviction strategies, and the function and context types for custom strategies |
@@ -988,7 +995,8 @@ The public export list has a snapshot test: `npm test` compares the list first, 
 
 - **A shrinking boundary moves windows but does not shrink them (W-43)**: windows are moved back inside the boundary; a window larger than the boundary is anchored to the top-left corner, so its right and bottom parts go beyond the boundary, but the title bar is always within reach.
 - **Compile-time checking of `data` (W-11)**: only signal inputs are type-checked exactly; `@Input()` fields and other public members are accepted at compile time and checked to be inputs when opening. A missing required input is not caught at compile time.
-- **Server-side rendering (SSR) is not verified yet**: the code does not access the global `window` / `document` directly, but SSR has never been run.
+- **Server-side rendering (SSR) is not verified yet**: the code does not access the global `window` / `document` directly, and `open()` outside the browser is tested by simulating the server platform, but SSR has never been run.
+- **Moving off the automatic host layer re-creates the content (W-95)**: when a placed host layer takes over, or the automatic one comes back, the content components are created again and lose their internal state.
 - **One host layer per manager**: to show separate windows in several areas, give each area its own `provideMkiWindowScope()`.
 - **Settings are read only when the manager is created**: changing the provider values later has no effect; the three inputs of the host layer can change at any time.
 - **The frame cannot be customized per window**: the open options have no class or title bar template, so a single window can only change its appearance through its content component.

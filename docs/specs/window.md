@@ -50,6 +50,8 @@ Not suited to: modal dialogs that block the background (use CDK Dialog).
 - **W-22** When another window is opened at the limit, the eviction strategy decides what happens. Built-in strategies: close the oldest window that is not pinned; refuse to open. (Setting: `evictionStrategy`)
 - **W-23** With the "close the oldest" strategy and every window pinned, the limit may be exceeded.
 - **W-24** An open request that hits W-13 (an existing window) does not trigger eviction.
+- **W-25** Opening returns a window reference whenever a window opens or an existing one is focused. When the eviction strategy refuses, opening fails with a named error and no window opens.
+- **W-26** A variant of opening behaves the same, but returns `null` instead of failing when the eviction strategy refuses.
 
 ### 3.4 Focus and stacking
 
@@ -113,6 +115,11 @@ Not suited to: modal dialogs that block the background (use CDK Dialog).
 - **W-91** The host layer exposes a single stacking setting. The order between windows is resolved inside the host layer.
 - **W-92** The boundary can be any element, not only the viewport.
 - **W-93** A reserved area inside the boundary (top, right, bottom, left) can be set; windows must not enter it.
+- **W-94** While the global manager has windows and no host layer renders them, it adds a host layer over the viewport by itself: after opening a window, and when the last host layer placed by the application goes away. The automatic layer uses the global settings and works without the stylesheet.
+- **W-95** A host layer placed by the application takes over from the automatic one, which is then removed; its windows move to the placed layer. The check waits until the current task has finished, so a host layer placed in the same task prevents the automatic one.
+- **W-96** A scope never adds a host layer by itself. A window opened in a scope without a host layer stays in the scope, hidden until a host layer is placed, and the missing host layer is reported as an error in development mode. A scope whose host layer goes away keeps its windows hidden without an error.
+- **W-97** Outside the browser no host layer and no other DOM is created. Opening a window still records it and returns its reference; nothing is drawn.
+- **W-98** The automatic host layer is removed when the application is destroyed.
 
 ### 3.11 Placement strategies
 
@@ -240,6 +247,7 @@ Keyboard interaction:
 10. Destroy a scope: all of its windows disappear; windows of other scopes are unaffected.
 11. A close guard reports that the window cannot close: the window stays open.
 12. Keyboard only: switch windows, move, resize, minimize, restore, close.
+13. Open a window without placing a host layer: it appears over the viewport. Place a host layer: the windows move into it. Remove it again: an automatic layer shows them again.
 
 ## 9. Out of scope and follow-ups
 
@@ -264,7 +272,8 @@ Decisions made during implementation:
 - **Lifetime of a scope (W-04)**: the scope follows the injector that provides it. In the providers of a component, destroying the component closes every window under it. In the providers of a route, Angular does not destroy the route injector when the user leaves the page, so the scope and its windows stay until the page is visited again (until the app ends). Both cases are tested.
 - **Pointer events of a custom dock (W-78)**: the `pointer-events: none` of the host layer is inherited, so a custom dock template is wrapped in a `display: contents; pointer-events: auto` container, and applications need not set it themselves.
 - **Cases that skip close guards**: eviction (W-22), force close all (W-83), destroying a scope (W-04). Eviction happens inside the synchronous open flow, which cannot wait for asynchronous guards.
-- **Refusing to open (W-22)**: `open()` returns `null`.
+- **Refusing to open (W-22, W-25, W-26)**: `open()` throws `MkiWindowLimitError` (the limit is in its `maxWindows`); `tryOpen()` returns `null` instead. Typing the return value by strategy was considered and dropped: the strategy comes from the settings of an injector, which the type of the call cannot see, so `open()` would have to keep `| null` for everyone. With the default strategy `open()` never throws.
+- **Automatic host layer (W-94 to W-98)**: created with `createComponent()` in the environment injector of the global manager, appended to the end of `document.body` and attached to the application. The check runs in a microtask, so a host layer placed during the same rendering wins and nothing flashes. When a placed layer takes over, the automatic one is destroyed in a microtask too, not while Angular renders; the windows are rendered by the placed layer, so their content components are created again there and lose their internal state. Scopes get no automatic layer, because a scope usually has a boundary of its own that only the application knows.
 - **Reopening with `reopenBehavior` set to `update` (W-14)**: the input data is replaced only when this call provides input data; otherwise nothing changes. Other options such as the title never change.
 - **Type checking of input data (W-11)**: at compile time the type is derived from the signal inputs of the content component; at runtime every key is checked to be an input of that component, otherwise an error is thrown. Whether required inputs are provided cannot be checked at compile time.
 - **Icon (W-02)**: text (an emoji or an icon font ligature) or a template.
@@ -281,5 +290,6 @@ Decisions made during implementation:
 - Whether windows that end up beyond a shrunken boundary should be shrunk into it automatically (currently they are only moved, not shrunk, see above).
 - Whether to offer a template slot for the title bar (currently `mkiWindowDragHandle` makes custom drag handles inside the content possible, but the title bar itself is fixed).
 - Whether to offer an option that puts focus on the first focusable element when opening.
-- Server-side rendering is not verified yet (the code does not access global objects directly, but SSR has never been run).
+- Server-side rendering is not verified yet (the code does not access global objects directly, and the server path of W-97 is tested by simulating the server platform, but SSR has never been run).
+- Whether the content state should survive the move from the automatic host layer to a placed one (currently the content components are created again).
 - The npm package name (provisionally `@mki-ng/components`).

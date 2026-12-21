@@ -18,7 +18,7 @@ export type {
 export { provideMkiWindowScope } from './src/providers';
 
 // Opening and controlling windows.
-export { MkiWindowManager } from './src/window-manager';
+export { MkiWindowLimitError, MkiWindowManager } from './src/window-manager';
 export type { MkiWindowOpenOptions } from './src/window-manager';
 export { MkiWindowRef } from './src/window-ref';
 export type { MkiWindowEntry, MkiWindowIcon, MkiWindowInputs } from './src/window-ref';

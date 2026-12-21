@@ -119,6 +119,11 @@
         bigger steps) and <kbd>Alt</kbd>+arrow keys resize it. <kbd>Tab</kbd> to a control and press
         <kbd>Enter</kbd> to minimize or close. <kbd>Enter</kbd> in the dock restores.
       </li>
+      <li>
+        With "Place a host layer by hand" unchecked, open and minimize a window: the manager adds a
+        host layer by itself (dock at the bottom right). Check it: the windows move into the placed
+        layer (dock at the top right). Uncheck it: the automatic layer comes back.
+      </li>
     </ol>
   </section>
 </aside>
@@ -141,6 +146,23 @@
   </section>
 
   <section class="card">
+    <h2>Host layer</h2>
+    <label>
+      <input
+        type="checkbox"
+        data-test="toggle-placed-host"
+        [checked]="placedHost()"
+        (change)="placedHost.set($any($event.target).checked)"
+      />
+      Place a host layer by hand (dock at the top right)
+    </label>
+    <p>
+      Unchecked, the page has no <code>&lt;mki-window-host&gt;</code> for the global windows: the
+      window manager adds one by itself when it opens a window.
+    </p>
+  </section>
+
+  <section class="card">
     <h2>Scope</h2>
     <label>
       <input
@@ -157,4 +179,6 @@
   </section>
 </main>
 
-<mki-window-host [insets]="insets" />
+@if (placedHost()) {
+  <mki-window-host dockPosition="top-right" />
+}

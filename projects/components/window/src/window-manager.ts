@@ -1,18 +1,23 @@
+import { Platform } from '@angular/cdk/platform';
 import { DOCUMENT } from '@angular/common';
 import {
+  ApplicationRef,
+  ComponentRef,
+  EnvironmentInjector,
   Injectable,
   Injector,
   OnDestroy,
   Signal,
   Type,
   computed,
+  createComponent,
   inject,
   isDevMode,
   reflectComponentType,
   signal,
 } from '@angular/core';
 
-import { MKI_WINDOW_CONFIG, MkiWindowResolvedConfig } from './config';
+import { MKI_WINDOW_CONFIG, MKI_WINDOW_SCOPE, MkiWindowResolvedConfig } from './config';
 import { MkiWindowPlacementStrategy } from './core/placement';
 import {
   MkiWindowCloseGuard,
@@ -25,6 +30,7 @@ import {
   MkiWindowSize,
 } from './core/types';
 import { MkiWindowStore } from './core/window-store';
+import { MkiWindowHost } from './window-host';
 import {
   MkiWindowEntry,
   MkiWindowIcon,
@@ -64,16 +70,37 @@ export interface MkiWindowOpenOptions<C = unknown> {
 type AnyRef = MkiWindowRefImpl<any, any>;
 
 /**
+ * Thrown by `open()` when the window limit is reached and the eviction strategy refuses the new
+ * window. Use `tryOpen()` to get `null` instead.
+ */
+export class MkiWindowLimitError extends Error {
+  override readonly name = 'MkiWindowLimitError';
+
+  constructor(readonly maxWindows: number) {
+    super(
+      `[mki-window] The limit of ${maxWindows} windows is reached and the eviction strategy ` +
+        'refused a new window. Use tryOpen() to get null instead of this error.',
+    );
+  }
+}
+
+/**
  * Single source of truth for a group of windows.
  *
- * The root instance serves the whole application. `provideMkiWindowScope()` creates a separate
- * instance for a route or a component; its windows disappear together with that scope.
+ * The root instance serves the whole application. When it opens a window and no
+ * `<mki-window-host>` renders it, it adds a host layer over the viewport by itself.
+ * `provideMkiWindowScope()` creates a separate instance for a route or a component; its windows
+ * disappear together with that scope, and the scope needs a `<mki-window-host>` of its own.
  */
 @Injectable({ providedIn: 'root' })
 export class MkiWindowManager implements OnDestroy {
   /** @internal The resolved settings of this manager. Frozen. */
   readonly _config: MkiWindowResolvedConfig = inject(MKI_WINDOW_CONFIG);
   readonly #document = inject(DOCUMENT);
+  readonly #isBrowser = inject(Platform).isBrowser;
+  readonly #scoped = inject(MKI_WINDOW_SCOPE, { optional: true }) ?? false;
+  readonly #appRef = inject(ApplicationRef);
+  readonly #environmentInjector = inject(EnvironmentInjector);
 
   /** The framework-free state behind this manager. */
   readonly #store = new MkiWindowStore<
@@ -87,7 +114,13 @@ export class MkiWindowManager implements OnDestroy {
   readonly #frames = new Map<string, HTMLElement>();
   readonly #returnFocus = new Map<string, Element | null>();
   #pendingFocus: string | null = null;
-  #hostCount = 0;
+  /** Host layers placed in templates by the application. */
+  #placedHosts = 0;
+  /** The host layer this manager created itself, while no placed host renders it. */
+  #autoHost: ComponentRef<MkiWindowHost> | null = null;
+  #creatingAutoHost = false;
+  #hostCheckPending = false;
+  #destroyed = false;
 
   /** Every window in stacking order. The last one is on top. The list is frozen. */
   readonly windows: Signal<readonly MkiWindowEntry[]> = this.#state.asReadonly();
@@ -113,6 +146,8 @@ export class MkiWindowManager implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.#destroyed = true;
+    this.#removeAutoHost();
     this.#store.destroy();
     this.#frames.clear();
     this.#returnFocus.clear();
@@ -121,12 +156,29 @@ export class MkiWindowManager implements OnDestroy {
   // ---------------------------------------------------------------- opening
 
   /**
-   * Opens a window that shows the given component.
-   *
-   * Returns the window reference, or `null` when the eviction strategy refused the window.
+   * Opens a window that shows the given component and returns its reference.
    * `R` is the type of the value the window is closed with.
+   *
+   * Throws {@link MkiWindowLimitError} when the window limit is reached and the eviction
+   * strategy refuses the window. That only happens with a strategy that can refuse, such as
+   * `rejectWhenFull()`; use {@link tryOpen} to get `null` instead.
    */
   open<C, R = unknown>(
+    component: Type<C>,
+    options: MkiWindowOpenOptions<C> = {},
+  ): MkiWindowRef<C, R> {
+    const ref = this.tryOpen<C, R>(component, options);
+    if (!ref) {
+      throw new MkiWindowLimitError(this._config.maxWindows ?? 0);
+    }
+    return ref;
+  }
+
+  /**
+   * Same as {@link open}, but returns `null` instead of throwing when the eviction strategy
+   * refuses the window.
+   */
+  tryOpen<C, R = unknown>(
     component: Type<C>,
     options: MkiWindowOpenOptions<C> = {},
   ): MkiWindowRef<C, R> | null {
@@ -146,6 +198,7 @@ export class MkiWindowManager implements OnDestroy {
       this.#returnFocus.set(record.id, previouslyFocused);
     }
     this.#requestDomFocus(record.id);
+    this.#ensureHost();
     return this.#refs.get(record.id) as MkiWindowRef<C, R>;
   }
 
@@ -286,13 +339,24 @@ export class MkiWindowManager implements OnDestroy {
 
   /** @internal */
   _attachHost(): () => void {
-    if (++this.#hostCount > 1 && isDevMode()) {
+    if (this.#creatingAutoHost) {
+      // The automatic host is tracked through its component reference.
+      return () => undefined;
+    }
+    this.#retireAutoHost();
+    if (++this.#placedHosts > 1 && isDevMode()) {
       console.warn(
         '[mki-window] More than one <mki-window-host> renders the same window manager. ' +
           'Use provideMkiWindowScope() to give each host its own windows.',
       );
     }
-    return () => this.#hostCount--;
+    return () => {
+      // Global windows stay visible: without a placed host the automatic one comes back.
+      // A scope keeps its windows hidden instead, for example while its route is not shown.
+      if (--this.#placedHosts === 0 && !this.#scoped && this.#store.windows.length) {
+        this.#ensureHost();
+      }
+    };
   }
 
   /** @internal */
@@ -325,6 +389,88 @@ export class MkiWindowManager implements OnDestroy {
     this.#pendingFocus = null;
     if (!this.#containsFocus(frame)) {
       frame.focus({ preventScroll: true });
+    }
+  }
+
+  // ---------------------------------------------------------------- automatic host layer
+
+  /**
+   * Makes sure some host layer renders the windows. A host placed in a template may still be on
+   * its way, for example when `open()` runs in the constructor of the component whose template
+   * holds it, so the check waits until the current task has finished. The check also skips
+   * managers that have no windows left by then.
+   */
+  #ensureHost(): void {
+    if (!this.#isBrowser || this.#hasHost() || this.#hostCheckPending) {
+      return;
+    }
+    this.#hostCheckPending = true;
+    void Promise.resolve().then(() => {
+      this.#hostCheckPending = false;
+      if (this.#destroyed || this.#hasHost() || !this.#store.windows.length) {
+        return;
+      }
+      if (this.#scoped) {
+        if (isDevMode()) {
+          console.error(
+            '[mki-window] A window was opened in a scope created with provideMkiWindowScope(), ' +
+              'but no <mki-window-host> renders that scope. Place <mki-window-host> inside the ' +
+              'scope. Until then its windows exist but are not shown.',
+          );
+        }
+        return;
+      }
+      this.#createAutoHost();
+    });
+  }
+
+  #hasHost(): boolean {
+    return this.#placedHosts > 0 || this.#autoHost !== null;
+  }
+
+  /** Adds a host layer over the viewport, as the last child of the document body. */
+  #createAutoHost(): void {
+    this.#creatingAutoHost = true;
+    let host: ComponentRef<MkiWindowHost>;
+    try {
+      host = createComponent(MkiWindowHost, { environmentInjector: this.#environmentInjector });
+    } finally {
+      this.#creatingAutoHost = false;
+    }
+    const element = host.location.nativeElement as HTMLElement;
+    host.onDestroy(() => {
+      element.remove();
+      if (this.#autoHost === host) {
+        this.#autoHost = null;
+      }
+    });
+    this.#autoHost = host;
+    this.#document.body.appendChild(element);
+    this.#appRef.attachView(host.hostView);
+    host.changeDetectorRef.detectChanges();
+  }
+
+  /**
+   * A host layer placed by the application takes over. The automatic one goes away once the
+   * current task has finished, not while Angular may still be rendering.
+   */
+  #retireAutoHost(): void {
+    const host = this.#autoHost;
+    this.#autoHost = null;
+    if (host) {
+      void Promise.resolve().then(() => {
+        if (!host.hostView.destroyed) {
+          host.destroy();
+        }
+      });
+    }
+  }
+
+  #removeAutoHost(): void {
+    const host = this.#autoHost;
+    this.#autoHost = null;
+    if (host && !host.hostView.destroyed) {
+      host.destroy();
     }
   }
 

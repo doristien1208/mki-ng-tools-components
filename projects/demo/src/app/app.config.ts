@@ -1,6 +1,9 @@
 import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
 import { MkiWindowLabels, provideMkiWindowConfig } from '@mki-ng/components/window';
 
+/** Width of the control panel in pixels. Windows of the global manager stay out of it. */
+export const PANEL_WIDTH = 340;
+
 /**
  * The library ships English texts. The demo replaces all of them with different wording to
  * show the global config layer. The same setting is how the texts are localized.
@@ -21,6 +24,8 @@ const LABELS: MkiWindowLabels = {
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
-    provideMkiWindowConfig({ labels: LABELS }),
+    // The insets apply to whichever host layer renders the global windows: the one the
+    // manager adds by itself, or the one placed with "Place a host layer by hand".
+    provideMkiWindowConfig({ labels: LABELS, insets: { left: PANEL_WIDTH } }),
   ],
 };

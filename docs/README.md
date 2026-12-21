@@ -20,7 +20,7 @@
 
 | Component | Specification | Implementation | Tests |
 |---|---|---|---|
-| Window | Draft (open questions are written back into section 10 of the specification) | Implemented in `projects/components/window`; not published to npm yet | Each of the 71 `W-xx` requirements has a test, 134 tests in total, plus a public API snapshot check |
+| Window | Draft (open questions are written back into section 10 of the specification) | Implemented in `projects/components/window`; not published to npm yet | Each of the 78 `W-xx` requirements has a test, 146 tests in total, plus a public API snapshot check |
 | Tree | Draft | Not started | — |
 
 ## Project structure
@@ -34,6 +34,6 @@
 | `projects/components/styles` | The style layer: `theme.css` (theme variables), `window.css` (Window only), `mki.css` (everything) |
 | `projects/components/README.md` | Text of the npm package page, packaged into `dist/components` by the build |
 | `projects/components/LICENSE` | Copy of the root `LICENSE`. ng-packagr can only copy files from the library folder, so the two copies must stay the same |
-| `projects/demo` | Demo app, which is also the manual acceptance page (the 12 scenarios of section 8 of the specification) |
+| `projects/demo` | Demo app, which is also the manual acceptance page (the 13 scenarios of section 8 of the specification) |
 
 Places where the package name appears (change them together when renaming): `projects/components/package.json`, `paths` in the root `tsconfig.json`, the imports in `projects/demo`, the root `README.md`, `projects/components/README.md`, `docs/guides/window.md`.

@@ -24,21 +24,17 @@ Import the styles in your global CSS:
 @import '@mki-ng/components/styles/mki.css';
 ```
 
-Put the host layer in the root component, then open a window (no provider or setting needed):
+Inject the window manager and open a window. No provider, setting or extra element is needed; the manager adds a host layer over the viewport by itself:
 
 ```ts
 import { Component, inject } from '@angular/core';
-import { MkiWindowHost, MkiWindowManager } from '@mki-ng/components/window';
+import { MkiWindowManager } from '@mki-ng/components/window';
 
 import { NotesComponent } from './notes.component';
 
 @Component({
   selector: 'app-root',
-  imports: [MkiWindowHost],
-  template: `
-    <button type="button" (click)="openNotes()">Open notes</button>
-    <mki-window-host />
-  `,
+  template: `<button type="button" (click)="openNotes()">Open notes</button>`,
 })
 export class AppComponent {
   private readonly windows = inject(MkiWindowManager);
@@ -48,7 +44,7 @@ export class AppComponent {
       title: 'Notes',
       data: { text: 'hello' },
     });
-    ref?.closed.then((result) => console.log('closed with', result));
+    ref.closed.then((result) => console.log('closed with', result));
   }
 }
 ```
