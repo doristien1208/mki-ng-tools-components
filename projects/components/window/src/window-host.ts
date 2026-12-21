@@ -1,0 +1,313 @@
+import { Platform } from '@angular/cdk/platform';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import {
+  AfterViewInit,
+  ChangeDetectionStrategy,
+  Component,
+  DoCheck,
+  ElementRef,
+  NgZone,
+  OnDestroy,
+  computed,
+  contentChild,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+
+import { MkiWindowBoundary, MkiWindowDockPosition } from './config';
+import { MkiWindowInsets, MkiWindowRect } from './core/types';
+import {
+  MkiWindowDock,
+  MkiWindowDockContext,
+  MkiWindowDockItemTemplate,
+  MkiWindowDockTemplate,
+} from './window-dock';
+import { MkiWindowFrame } from './window-frame';
+import { MkiWindowManager } from './window-manager';
+import { MkiWindowRef } from './window-ref';
+
+interface Shortcut {
+  readonly key: string;
+  readonly ctrl: boolean;
+  readonly alt: boolean;
+  readonly meta: boolean;
+}
+
+function parseShortcut(text: string | null): Shortcut | null {
+  if (!text) {
+    return null;
+  }
+  const parts = text.split('+').map((part) => part.trim().toLowerCase());
+  const key = parts.pop();
+  return key
+    ? {
+        key,
+        ctrl: parts.includes('ctrl') || parts.includes('control'),
+        alt: parts.includes('alt'),
+        meta: parts.includes('meta') || parts.includes('cmd'),
+      }
+    : null;
+}
+
+/**
+ * The layer every window of one manager is drawn in.
+ *
+ * Place it once per window manager: once in the root component for the global manager, and
+ * once inside every scope created with `provideMkiWindowScope()`.
+ *
+ * The layer itself lets pointer events through, so whatever lies below stays usable.
+ */
+@Component({
+  selector: 'mki-window-host',
+  imports: [MkiWindowFrame, MkiWindowDock, NgTemplateOutlet],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @for (record of ordered(); track record.id) {
+      <mki-window [windowId]="record.id" />
+    }
+    @if (minimized().length) {
+      @if (dockTemplate(); as custom) {
+        <ng-container *ngTemplateOutlet="custom.template; context: dockContext()" />
+      } @else {
+        <mki-window-dock
+          [windows]="minimized()"
+          [position]="resolvedDockPosition()"
+          [itemTemplate]="dockItemTemplate()?.template"
+        />
+      }
+    }
+  `,
+  host: {
+    class: 'mki-window-host',
+    '[attr.data-boundary]': 'mode()',
+    '[style.position]': 'mode() === "parent" ? "absolute" : "fixed"',
+    '[style.inset]': 'followedRect() ? null : "0"',
+    '[style.left.px]': 'followedRect()?.x',
+    '[style.top.px]': 'followedRect()?.y',
+    '[style.width.px]': 'followedRect()?.width',
+    '[style.height.px]': 'followedRect()?.height',
+    // The layer never takes the pointer. Windows and the dock switch it back on.
+    '[style.pointer-events]': '"none"',
+    // One number for the whole layer. Windows are ordered inside it.
+    '[style.z-index]': '"var(--mki-window-host-z, 1000)"',
+    '[style.--mki-window-inset-top]': 'resolvedInsets().top + "px"',
+    '[style.--mki-window-inset-right]': 'resolvedInsets().right + "px"',
+    '[style.--mki-window-inset-bottom]': 'resolvedInsets().bottom + "px"',
+    '[style.--mki-window-inset-left]': 'resolvedInsets().left + "px"',
+  },
+})
+export class MkiWindowHost implements AfterViewInit, DoCheck, OnDestroy {
+  /** Where windows may go. Default: the `boundary` of the window config. */
+  readonly boundary = input<MkiWindowBoundary | undefined>();
+  /** Reserved space inside the boundary. Default: the `insets` of the window config. */
+  readonly insets = input<Partial<MkiWindowInsets> | undefined>();
+  /** Corner of the dock. Default: the `dockPosition` of the window config. */
+  readonly dockPosition = input<MkiWindowDockPosition | undefined>();
+
+  private readonly manager = inject(MkiWindowManager);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly document = inject(DOCUMENT);
+  private readonly zone = inject(NgZone);
+  private readonly isBrowser = inject(Platform).isBrowser;
+
+  protected readonly dockTemplate = contentChild(MkiWindowDockTemplate);
+  protected readonly dockItemTemplate = contentChild(MkiWindowDockItemTemplate);
+
+  private readonly resolvedBoundary = computed(
+    () => this.boundary() ?? this.manager.config.boundary,
+  );
+  protected readonly mode = computed<'viewport' | 'parent' | 'element'>(() => {
+    const boundary = this.resolvedBoundary();
+    return boundary === 'viewport' || boundary === 'parent' ? boundary : 'element';
+  });
+  protected readonly resolvedInsets = computed<MkiWindowInsets>(() => ({
+    ...this.manager.config.insets,
+    ...this.insets(),
+  }));
+  protected readonly resolvedDockPosition = computed(
+    () => this.dockPosition() ?? this.manager.config.dockPosition,
+  );
+
+  /** Viewport rectangle of the boundary element the layer follows, in `element` mode. */
+  protected readonly followedRect = signal<MkiWindowRect | null>(null);
+
+  /**
+   * Windows in the order they were opened. The DOM order never changes, so raising a window
+   * does not move its element (which would reset scroll positions and reload iframes).
+   * Stacking is expressed with `z-index` inside the layer instead.
+   */
+  protected readonly ordered = computed(() =>
+    [...this.manager.windows()].sort((a, b) => a.order - b.order),
+  );
+  protected readonly minimized = computed<readonly MkiWindowRef[]>(() =>
+    this.manager
+      .minimizedWindows()
+      .map((record) => this.manager.get(record.id))
+      .filter((ref): ref is MkiWindowRef => !!ref),
+  );
+  protected readonly dockContext = computed<MkiWindowDockContext>(() => ({
+    $implicit: this.minimized(),
+    position: this.resolvedDockPosition(),
+  }));
+
+  private readonly shortcut = parseShortcut(this.manager.config.cycleShortcut);
+  private readonly detachHost = this.manager._attachHost();
+  private resizeObserver: ResizeObserver | null = null;
+  private observedElement: HTMLElement | null = null;
+  private lastInsets: MkiWindowInsets | null = null;
+  private viewReady = false;
+
+  private readonly onKeydown = (event: KeyboardEvent): void => {
+    const shortcut = this.shortcut;
+    if (
+      !shortcut ||
+      event.defaultPrevented ||
+      event.key.toLowerCase() !== shortcut.key ||
+      event.ctrlKey !== shortcut.ctrl ||
+      event.altKey !== shortcut.alt ||
+      event.metaKey !== shortcut.meta
+    ) {
+      return;
+    }
+    // Focus inside the window of another host layer: that layer handles the shortcut.
+    const owner = this.document.activeElement?.closest('.mki-window-host');
+    if (owner && owner !== this.element) {
+      return;
+    }
+    this.zone.run(() => {
+      if (this.manager.cycle(event.shiftKey ? -1 : 1)) {
+        event.preventDefault();
+      }
+    });
+  };
+
+  private readonly onViewportChange = (): void => {
+    if (this.observedElement) {
+      this.syncFollowedRect();
+    }
+  };
+
+  constructor() {
+    if (this.isBrowser) {
+      // Listening outside the zone keeps unrelated key presses and scrolling from triggering
+      // change detection. The handlers enter the zone again when they change something.
+      this.zone.runOutsideAngular(() => {
+        const view = this.document.defaultView;
+        this.document.addEventListener('keydown', this.onKeydown);
+        view?.addEventListener('resize', this.onViewportChange);
+        view?.addEventListener('scroll', this.onViewportChange, { capture: true, passive: true });
+      });
+    }
+  }
+
+  ngAfterViewInit(): void {
+    this.viewReady = true;
+    if (!this.isBrowser) {
+      return;
+    }
+    const ResizeObserverClass = this.document.defaultView?.ResizeObserver;
+    if (ResizeObserverClass) {
+      this.resizeObserver = new ResizeObserverClass(() =>
+        this.zone.run(() => {
+          this.syncFollowedRect();
+          this.measure();
+        }),
+      );
+      this.resizeObserver.observe(this.element);
+    }
+    this.syncBoundaryElement();
+    this.measure();
+  }
+
+  ngDoCheck(): void {
+    if (!this.viewReady || !this.isBrowser) {
+      return;
+    }
+    this.syncBoundaryElement();
+    if (this.lastInsets !== this.resolvedInsets()) {
+      this.measure();
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.detachHost();
+    this.resizeObserver?.disconnect();
+    if (this.isBrowser) {
+      const view = this.document.defaultView;
+      this.document.removeEventListener('keydown', this.onKeydown);
+      view?.removeEventListener('resize', this.onViewportChange);
+      view?.removeEventListener('scroll', this.onViewportChange, { capture: true });
+    }
+  }
+
+  /** Reports the size of the layer, which is the boundary, to the manager. */
+  private measure(): void {
+    this.lastInsets = this.resolvedInsets();
+    // While following an element its size is known before the layer has been laid out again.
+    const followed = this.followedRect();
+    this.manager._setBounds(
+      followed
+        ? { width: followed.width, height: followed.height }
+        : { width: this.element.clientWidth, height: this.element.clientHeight },
+      this.lastInsets,
+    );
+  }
+
+  private resolveBoundaryElement(): HTMLElement | null {
+    let boundary = this.resolvedBoundary();
+    if (typeof boundary === 'function') {
+      boundary = boundary() ?? 'viewport';
+    }
+    if (boundary === 'viewport' || boundary === 'parent') {
+      return null;
+    }
+    return boundary instanceof ElementRef ? boundary.nativeElement : boundary;
+  }
+
+  /** Starts or stops following a boundary element when the setting changes. */
+  private syncBoundaryElement(): void {
+    const element = this.resolveBoundaryElement();
+    if (element === this.observedElement) {
+      return;
+    }
+    if (this.observedElement) {
+      this.resizeObserver?.unobserve(this.observedElement);
+    }
+    this.observedElement = element;
+    if (element) {
+      this.resizeObserver?.observe(element);
+    }
+    this.syncFollowedRect();
+  }
+
+  private syncFollowedRect(): void {
+    const element = this.observedElement;
+    const current = this.followedRect();
+    if (!element) {
+      if (current) {
+        this.followedRect.set(null);
+      }
+      return;
+    }
+    const box = element.getBoundingClientRect();
+    const next: MkiWindowRect = {
+      x: box.left + element.clientLeft,
+      y: box.top + element.clientTop,
+      width: element.clientWidth,
+      height: element.clientHeight,
+    };
+    if (
+      !current ||
+      current.x !== next.x ||
+      current.y !== next.y ||
+      current.width !== next.width ||
+      current.height !== next.height
+    ) {
+      this.zone.run(() => {
+        this.followedRect.set(next);
+        this.measure();
+      });
+    }
+  }
+}

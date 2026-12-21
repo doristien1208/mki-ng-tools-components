@@ -1,0 +1,27 @@
+{
+  "name": "@mki-ng/components",
+  "version": "0.0.1",
+  "description": "Utility UI components for Angular: floating windows and more.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/doristien1208/mki-ng-tools-components.git"
+  },
+  "peerDependencies": {
+    "@angular/cdk": ">=19.0.0",
+    "@angular/common": ">=19.0.0",
+    "@angular/core": ">=19.0.0"
+  },
+  "dependencies": {
+    "tslib": "^2.3.0"
+  },
+  "exports": {
+    "./styles/*": {
+      "style": "./styles/*",
+      "default": "./styles/*"
+    }
+  },
+  "sideEffects": [
+    "./styles/*.css"
+  ]
+}

@@ -1,0 +1,387 @@
+import { DOCUMENT, NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
+import {
+  AfterViewChecked,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  OnDestroy,
+  OnInit,
+  TemplateRef,
+  computed,
+  forwardRef,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+
+import { constrainPosition, resizeRect } from './core/geometry';
+import { MkiWindowPoint, MkiWindowRect, MkiWindowResizeEdge } from './core/types';
+import { MKI_WINDOW_DRAG_TARGET, MkiWindowDragHandle, MkiWindowDragTarget } from './drag-handle';
+import { trackPointer } from './pointer';
+import { MkiWindowManager } from './window-manager';
+import { MkiWindowEntry, MkiWindowRef } from './window-ref';
+
+/** Attribute on the document root while a window is being resized. Its value is the edge. */
+export const MKI_WINDOW_RESIZING_ATTRIBUTE = 'data-mki-window-resizing';
+/** Attribute on the document root while a window is being dragged. */
+export const MKI_WINDOW_DRAGGING_ATTRIBUTE = 'data-mki-window-dragging';
+
+let nextFrameId = 0;
+
+/**
+ * The frame of one window: title bar, controls, resize handles and the content.
+ *
+ * `<mki-window-host>` creates one per window. The component carries no appearance. It only
+ * writes the classes and `data-*` attributes of the style contract, plus the inline geometry
+ * (position, size, stacking) that the behaviour depends on.
+ */
+@Component({
+  selector: 'mki-window',
+  imports: [NgComponentOutlet, NgTemplateOutlet, MkiWindowDragHandle],
+  providers: [{ provide: MKI_WINDOW_DRAG_TARGET, useExisting: forwardRef(() => MkiWindowFrame) }],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div
+      class="mki-window-header"
+      mkiWindowDragHandle
+      role="group"
+      [attr.aria-labelledby]="titleId"
+      [attr.aria-describedby]="hintId"
+    >
+      @if (iconTemplate(); as template) {
+        <span class="mki-window-icon" aria-hidden="true">
+          <ng-container *ngTemplateOutlet="template" />
+        </span>
+      } @else if (iconText()) {
+        <span class="mki-window-icon" aria-hidden="true">{{ iconText() }}</span>
+      }
+      <span class="mki-window-title" [id]="titleId" [attr.title]="record().title">{{
+        record().title
+      }}</span>
+      <div class="mki-window-controls">
+        <button
+          type="button"
+          class="mki-window-control"
+          data-action="pin"
+          [attr.aria-label]="labels.pin"
+          [attr.aria-pressed]="record().pinned"
+          [attr.title]="record().pinned ? labels.unpin : labels.pin"
+          (click)="ref.togglePin()"
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+            <path
+              d="M6 2h4l-.5 4 2.5 2.5v1H4v-1L6.5 6 6 2zM8 9.5V14"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="mki-window-control"
+          data-action="minimize"
+          [attr.aria-label]="labels.minimize"
+          [attr.title]="labels.minimize"
+          (click)="ref.minimize()"
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+            <path d="M3.5 11.5h9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="mki-window-control"
+          data-action="close"
+          [attr.aria-label]="labels.close"
+          [attr.aria-disabled]="record().pinned ? 'true' : null"
+          [attr.aria-describedby]="record().pinned ? closeHintId : null"
+          [attr.title]="record().pinned ? labels.closeDisabled : labels.close"
+          (click)="ref.close()"
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+            <path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+      <span [id]="hintId" hidden>{{ labels.moveHint }}</span>
+      <span [id]="closeHintId" hidden>{{ labels.closeDisabled }}</span>
+    </div>
+    <div class="mki-window-body">
+      <ng-container
+        *ngComponentOutlet="record().content; inputs: record().data; injector: contentInjector"
+      />
+    </div>
+    @for (edge of edges(); track edge) {
+      <div
+        class="mki-window-resize-handle"
+        aria-hidden="true"
+        style="touch-action: none"
+        [attr.data-edge]="edge"
+        (pointerdown)="onResizeStart($event, edge)"
+      ></div>
+    }
+  `,
+  host: {
+    class: 'mki-window',
+    role: 'dialog',
+    'aria-modal': 'false',
+    tabindex: '-1',
+    '[attr.aria-labelledby]': 'titleId',
+    '[attr.data-state]': 'record().state',
+    '[attr.data-focused]': 'ref.focused() ? "" : null',
+    '[attr.data-pinned]': 'record().pinned ? "" : null',
+    '[attr.data-dragging]': 'dragOffset() ? "" : null',
+    '[attr.data-resizing]': 'liveRect() ? "" : null',
+    '[attr.inert]': 'minimized() ? "" : null',
+    '[attr.aria-hidden]': 'minimized() ? "true" : null',
+    '[style.position]': '"absolute"',
+    '[style.left.px]': 'rect().x',
+    '[style.top.px]': 'rect().y',
+    '[style.width.px]': 'rect().width',
+    '[style.height.px]': 'rect().height',
+    '[style.z-index]': 'zIndex()',
+    '[style.transform]': 'transform()',
+    '[style.visibility]': 'minimized() ? "hidden" : null',
+    '[style.pointer-events]': 'minimized() ? "none" : "auto"',
+    '(pointerdown)': 'manager.activate(ref.id)',
+    '(focusin)': 'manager.activate(ref.id)',
+    '(keydown)': 'onKeydown($event)',
+  },
+})
+export class MkiWindowFrame implements MkiWindowDragTarget, OnInit, AfterViewChecked, OnDestroy {
+  /** Identifier of the window this frame shows. */
+  readonly windowId = input.required<string>();
+
+  protected readonly manager = inject(MkiWindowManager);
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
+
+  protected readonly labels = this.manager.config.labels;
+  private readonly uid = ++nextFrameId;
+  protected readonly titleId = `mki-window-title-${this.uid}`;
+  protected readonly hintId = `mki-window-hint-${this.uid}`;
+  protected readonly closeHintId = `mki-window-close-hint-${this.uid}`;
+
+  private cachedRef?: MkiWindowRef;
+  private cachedInjector?: Injector;
+  private dragOrigin: MkiWindowPoint | null = null;
+  private ownsDocumentState = false;
+
+  /** Displacement of a drag in progress. Purely visual until the pointer is released. */
+  protected readonly dragOffset = signal<MkiWindowPoint | null>(null);
+  /** Geometry of a resize in progress. Purely visual until the pointer is released. */
+  protected readonly liveRect = signal<MkiWindowRect | null>(null);
+
+  protected get ref(): MkiWindowRef {
+    if (!this.cachedRef) {
+      const ref = this.manager.get(this.windowId());
+      if (!ref) {
+        throw new Error(`[mki-window] No window with the id "${this.windowId()}".`);
+      }
+      this.cachedRef = ref;
+    }
+    return this.cachedRef;
+  }
+
+  /** Injector of the content component. It adds the window reference to the frame injector. */
+  protected get contentInjector(): Injector {
+    return (this.cachedInjector ??= Injector.create({
+      providers: [
+        { provide: MkiWindowRef, useValue: this.ref },
+        { provide: MKI_WINDOW_DRAG_TARGET, useValue: this },
+      ],
+      parent: this.ref.contentInjector ?? this.injector,
+    }));
+  }
+
+  protected readonly record = computed<MkiWindowEntry>(() => this.ref.record());
+  protected readonly minimized = computed(() => this.record().state === 'minimized');
+  protected readonly rect = computed<MkiWindowRect>(
+    () => this.liveRect() ?? { ...this.record().position, ...this.record().size },
+  );
+  /** Stacking follows the list order of the manager, so the value never exceeds the count. */
+  protected readonly zIndex = computed(
+    () => this.manager.windows().findIndex((record) => record.id === this.ref.id) + 1,
+  );
+  protected readonly transform = computed(() => {
+    const offset = this.dragOffset();
+    return offset ? `translate3d(${offset.x}px, ${offset.y}px, 0)` : null;
+  });
+  protected readonly edges = computed<readonly MkiWindowResizeEdge[]>(() =>
+    this.record().resizable && !this.minimized() ? this.record().resizeEdges : [],
+  );
+  protected readonly iconText = computed(() => {
+    const icon = this.record().icon;
+    return typeof icon === 'string' ? icon : null;
+  });
+  protected readonly iconTemplate = computed(() => {
+    const icon = this.record().icon;
+    return icon instanceof TemplateRef ? icon : null;
+  });
+
+  ngOnInit(): void {
+    this.manager._attachFrame(this.ref.id, this.element);
+  }
+
+  ngAfterViewChecked(): void {
+    // Focus can only move in once the frame is on screen, so requests are picked up here.
+    this.manager._flushDomFocus(this.ref.id);
+  }
+
+  ngOnDestroy(): void {
+    this.clearDocumentState();
+    if (this.cachedRef) {
+      this.manager._detachFrame(this.cachedRef.id, this.element);
+    }
+  }
+
+  // ---------------------------------------------------------------- moving
+
+  dragStart(): boolean {
+    const record = this.record();
+    if (!record.movable || record.pinned || record.state !== 'open' || this.liveRect()) {
+      return false;
+    }
+    this.dragOrigin = record.position;
+    this.dragOffset.set({ x: 0, y: 0 });
+    this.setDocumentState(MKI_WINDOW_DRAGGING_ATTRIBUTE, '');
+    return true;
+  }
+
+  dragMove(dx: number, dy: number): void {
+    const origin = this.dragOrigin;
+    if (!origin) {
+      return;
+    }
+    const target = constrainPosition(
+      { x: origin.x + dx, y: origin.y + dy },
+      this.record().size,
+      this.manager.store.area,
+    );
+    this.dragOffset.set({ x: target.x - origin.x, y: target.y - origin.y });
+  }
+
+  dragEnd(commit: boolean): void {
+    const origin = this.dragOrigin;
+    const offset = this.dragOffset();
+    this.dragOrigin = null;
+    // The displacement is folded into the position and reset in the same step. Keeping both
+    // would shift the window twice.
+    this.dragOffset.set(null);
+    this.clearDocumentState();
+    if (commit && origin && offset && (offset.x !== 0 || offset.y !== 0)) {
+      this.manager.store.setPosition(this.ref.id, {
+        x: origin.x + offset.x,
+        y: origin.y + offset.y,
+      });
+    }
+  }
+
+  moveByKeyboard(directionX: number, directionY: number, large: boolean): void {
+    const record = this.record();
+    if (!record.movable || record.pinned || record.state !== 'open') {
+      return;
+    }
+    const step = this.keyboardStep(large);
+    this.manager.store.setPosition(record.id, {
+      x: record.position.x + directionX * step,
+      y: record.position.y + directionY * step,
+    });
+  }
+
+  // ---------------------------------------------------------------- resizing
+
+  protected onResizeStart(event: PointerEvent, edge: MkiWindowResizeEdge): void {
+    const record = this.record();
+    if (
+      !event.isPrimary ||
+      event.button !== 0 ||
+      !record.resizable ||
+      record.state !== 'open' ||
+      this.dragOffset() ||
+      this.liveRect()
+    ) {
+      return;
+    }
+    // Stops text selection. It also stops the default focus change, so focus is moved by hand.
+    event.preventDefault();
+    if (!this.element.contains(this.document.activeElement)) {
+      this.element.focus({ preventScroll: true });
+    }
+
+    const start: MkiWindowRect = { ...record.position, ...record.size };
+    const limits = {
+      minSize: record.minSize,
+      maxSize: record.maxSize,
+      area: this.manager.store.area,
+    };
+    this.liveRect.set(start);
+    // The stylesheet reads this to keep the resize cursor everywhere in the document.
+    this.setDocumentState(MKI_WINDOW_RESIZING_ATTRIBUTE, edge);
+
+    trackPointer(event, event.currentTarget as HTMLElement, {
+      move: (dx, dy) => this.liveRect.set(resizeRect(start, edge, dx, dy, limits)),
+      end: (commit) => {
+        const rect = this.liveRect();
+        this.liveRect.set(null);
+        this.clearDocumentState();
+        if (commit && rect) {
+          this.manager.store.setRect(record.id, rect);
+        }
+      },
+    });
+  }
+
+  resizeByKeyboard(directionX: number, directionY: number, large: boolean): void {
+    const record = this.record();
+    if (!record.resizable || record.state !== 'open') {
+      return;
+    }
+    // The keyboard moves the right and the bottom edge. An axis needs at least one enabled edge.
+    const horizontal = record.resizeEdges.some((edge) => edge.includes('e') || edge.includes('w'));
+    const vertical = record.resizeEdges.some((edge) => edge.includes('n') || edge.includes('s'));
+    const step = this.keyboardStep(large);
+    const rect = resizeRect(
+      { ...record.position, ...record.size },
+      'se',
+      horizontal ? directionX * step : 0,
+      vertical ? directionY * step : 0,
+      { minSize: record.minSize, maxSize: record.maxSize, area: this.manager.store.area },
+    );
+    this.manager.store.setRect(record.id, rect);
+  }
+
+  // ---------------------------------------------------------------- keyboard
+
+  protected onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.record().closeOnEscape && !event.defaultPrevented) {
+      event.preventDefault();
+      void this.ref.close();
+    }
+  }
+
+  private keyboardStep(large: boolean): number {
+    const { keyboardStep, keyboardStepLarge } = this.manager.config;
+    return large ? keyboardStepLarge : keyboardStep;
+  }
+
+  private setDocumentState(attribute: string, value: string): void {
+    this.ownsDocumentState = true;
+    this.document.documentElement.setAttribute(attribute, value);
+  }
+
+  private clearDocumentState(): void {
+    if (!this.ownsDocumentState) {
+      return;
+    }
+    this.ownsDocumentState = false;
+    const root = this.document.documentElement;
+    root.removeAttribute(MKI_WINDOW_RESIZING_ATTRIBUTE);
+    root.removeAttribute(MKI_WINDOW_DRAGGING_ATTRIBUTE);
+  }
+}

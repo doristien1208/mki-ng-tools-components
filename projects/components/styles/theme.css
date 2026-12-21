@@ -1,0 +1,65 @@
+/*
+ * mki theme tokens.
+ *
+ * Every component reads these custom properties. Override them on :root, or on any element
+ * to theme a part of the page.
+ *
+ * Light or dark follows the system setting. Set data-mki-theme="light" or
+ * data-mki-theme="dark" on an element to fix the theme for everything inside it.
+ */
+@layer mki {
+  :root,
+  [data-mki-theme='light'] {
+    --mki-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+    --mki-font-size: 0.875rem;
+    --mki-radius: 8px;
+    --mki-radius-small: 5px;
+    --mki-duration: 140ms;
+    --mki-easing: cubic-bezier(0.2, 0, 0, 1);
+
+    --mki-color-surface: #ffffff;
+    --mki-color-surface-muted: #f4f5f7;
+    --mki-color-on-surface: #1b1d21;
+    --mki-color-muted: #626873;
+    --mki-color-border: #d4d7dd;
+    --mki-color-hover: rgb(15 23 42 / 0.08);
+    --mki-color-accent: #2f6fed;
+    --mki-color-on-accent: #ffffff;
+    --mki-color-danger: #d3362d;
+    --mki-color-on-danger: #ffffff;
+    --mki-shadow: 0 1px 2px rgb(15 23 42 / 0.08), 0 6px 20px rgb(15 23 42 / 0.12);
+    --mki-shadow-raised: 0 2px 6px rgb(15 23 42 / 0.12), 0 18px 44px rgb(15 23 42 / 0.22);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-mki-theme='light']) {
+      --mki-color-surface: #23262b;
+      --mki-color-surface-muted: #2c3036;
+      --mki-color-on-surface: #eceef1;
+      --mki-color-muted: #a0a6b1;
+      --mki-color-border: #40454e;
+      --mki-color-hover: rgb(255 255 255 / 0.1);
+      --mki-color-accent: #6c9bff;
+      --mki-color-on-accent: #0c1424;
+      --mki-color-danger: #f0635a;
+      --mki-color-on-danger: #1b0b0a;
+      --mki-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 20px rgb(0 0 0 / 0.45);
+      --mki-shadow-raised: 0 2px 6px rgb(0 0 0 / 0.45), 0 18px 44px rgb(0 0 0 / 0.6);
+    }
+  }
+
+  [data-mki-theme='dark'] {
+    --mki-color-surface: #23262b;
+    --mki-color-surface-muted: #2c3036;
+    --mki-color-on-surface: #eceef1;
+    --mki-color-muted: #a0a6b1;
+    --mki-color-border: #40454e;
+    --mki-color-hover: rgb(255 255 255 / 0.1);
+    --mki-color-accent: #6c9bff;
+    --mki-color-on-accent: #0c1424;
+    --mki-color-danger: #f0635a;
+    --mki-color-on-danger: #1b0b0a;
+    --mki-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 20px rgb(0 0 0 / 0.45);
+    --mki-shadow-raised: 0 2px 6px rgb(0 0 0 / 0.45), 0 18px 44px rgb(0 0 0 / 0.6);
+  }
+}

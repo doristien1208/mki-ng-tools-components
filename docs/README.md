@@ -17,7 +17,18 @@
 
 ## 狀態
 
-| 元件 | 規格 | 實作 |
-|---|---|---|
-| Window | Draft | 未開始 |
-| Tree | Draft | 未開始 |
+| 元件 | 規格 | 實作 | 測試 |
+|---|---|---|---|
+| Window | Draft（待決事項已寫回規格第 10 節） | 已實作，`projects/components/window`；尚未發佈到 npm | 66 條 `W-xx` 皆有對應測試，共 120 個測試 |
+| Tree | Draft | 未開始 | — |
+
+## 專案結構
+
+| 路徑 | 內容 |
+|---|---|
+| `projects/components` | Library。`package.json` 的 `name` 是套件名稱（暫用 `@mki-ng/components`） |
+| `projects/components/window` | Window 的 secondary entry point。`src/core` 是不依賴 Angular 的狀態核心 |
+| `projects/components/styles` | 樣式層：`theme.css`（主題變數）、`window.css`（Window 單檔）、`mki.css`（整包） |
+| `projects/demo` | 展示 app，同時是手動驗收頁（規格第 8 節的 12 個情境） |
+
+套件名稱出現的位置（改名時一併修改）：`projects/components/package.json`、根目錄 `tsconfig.json` 的 `paths`、`projects/demo` 內的 import、根目錄 `README.md`。

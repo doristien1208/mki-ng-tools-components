@@ -1,0 +1,159 @@
+<aside class="panel">
+  <header class="panel-header">
+    <h1>Window 驗收頁</h1>
+    <div class="theme" role="group" aria-label="主題">
+      @for (option of ['system', 'light', 'dark']; track option) {
+        <button
+          type="button"
+          class="demo-button"
+          [attr.aria-pressed]="theme() === option"
+          (click)="setTheme($any(option))"
+        >
+          {{ option === 'system' ? '系統' : option === 'light' ? '明' : '暗' }}
+        </button>
+      }
+    </div>
+  </header>
+
+  <section>
+    <h2>開啟</h2>
+    <div class="row">
+      <button type="button" class="demo-button" data-test="open-a" (click)="open('甲', { id: 'a' })">
+        開啟甲
+      </button>
+      <button type="button" class="demo-button" data-test="open-b" (click)="open('乙', { id: 'b' })">
+        開啟乙
+      </button>
+      <button type="button" class="demo-button" data-test="open-numbered" (click)="openNumbered()">
+        開新視窗
+      </button>
+    </div>
+    <div class="row">
+      <button type="button" class="demo-button" data-test="open-singleton" (click)="openSingleton()">
+        開啟單一實例
+      </button>
+      <label>
+        重複開啟時
+        <select
+          data-test="reopen-behavior"
+          [value]="reopenBehavior()"
+          (change)="reopenBehavior.set($any($event.target).value)"
+        >
+          <option value="focus">只聚焦（focus）</option>
+          <option value="update">覆寫資料（update）</option>
+        </select>
+      </label>
+    </div>
+    <div class="row">
+      <button type="button" class="demo-button" (click)="openCentered()">置中</button>
+      <button type="button" class="demo-button" (click)="openDockedRight()">貼右</button>
+      <button type="button" class="demo-button" data-test="open-limited" (click)="openLimited()">
+        有尺寸上限
+      </button>
+      <button type="button" class="demo-button" (click)="openHorizontal()">只能橫向縮放</button>
+      <button type="button" class="demo-button" (click)="openFixed()">不可移動／縮放</button>
+      <button type="button" class="demo-button" (click)="openEscapable()">Esc 可關閉</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>批次操作</h2>
+    <div class="row">
+      <button type="button" class="demo-button" data-test="minimize-all" (click)="manager.minimizeAll()">
+        全部最小化
+      </button>
+      <button type="button" class="demo-button" data-test="close-all" (click)="closeAll()">
+        全部關閉
+      </button>
+      <button type="button" class="demo-button" data-test="force-close-all" (click)="forceCloseAll()">
+        強制全部關閉
+      </button>
+    </div>
+  </section>
+
+  <section>
+    <h2>目前狀態（堆疊由下到上）</h2>
+    <ol class="state" data-test="state">
+      @for (record of manager.windows(); track record.id) {
+        <li [class.is-focused]="manager.focusedWindow()?.id === record.id">
+          {{ record.title }}
+          <small>
+            {{ record.state === 'open' ? '開啟' : '最小化' }}{{ record.pinned ? '・釘選' : ''
+            }}{{ manager.focusedWindow()?.id === record.id ? '・焦點' : '' }}
+          </small>
+        </li>
+      } @empty {
+        <li class="is-empty">沒有視窗</li>
+      }
+    </ol>
+  </section>
+
+  <section>
+    <h2>事件紀錄</h2>
+    <ul class="log" data-test="log">
+      @for (entry of log(); track $index) {
+        <li>{{ entry }}</li>
+      } @empty {
+        <li class="is-empty">尚無紀錄</li>
+      }
+    </ul>
+  </section>
+
+  <section>
+    <h2>驗收情境</h2>
+    <ol class="scenarios">
+      <li>開啟甲、再開啟乙：乙在最上層。點擊甲：甲在最上層。關閉甲：焦點移到乙。</li>
+      <li>按兩次「開啟單一實例」：只有一個實例。切換下拉選單可改成覆寫資料（版次會變）。</li>
+      <li>在視窗內輸入文字並捲動，最小化後從右下角 Dock 還原：內容、捲動、位置、尺寸不變。</li>
+      <li>在下方「局部範圍」開第 4 個視窗：最舊的未釘選視窗被關閉。全部釘選後再開：共存 4 個。</li>
+      <li>釘選後：拖曳無效、關閉鈕停用並有說明、最小化有效。</li>
+      <li>「全部關閉」後只剩釘選視窗；「強制全部關閉」後清單為空。</li>
+      <li>用「有尺寸上限」的視窗縮放到極限：停在最小值或最大值，且不超出邊界。</li>
+      <li>縮小瀏覽器視窗：所有視窗的標題列仍在可視範圍內。</li>
+      <li>視窗以外的區域：右側「下層內容」的按鈕與輸入框照常可用。</li>
+      <li>取消勾選「顯示局部範圍」：範圍內的視窗全部消失，全域視窗不受影響。</li>
+      <li>在視窗內勾選「有未儲存變更」後按關閉：視窗維持開啟。</li>
+      <li>
+        僅用鍵盤：<kbd>F6</kbd>／<kbd>Shift</kbd>+<kbd>F6</kbd> 切換視窗；<kbd>Tab</kbd>
+        到標題列後方向鍵移動（<kbd>Shift</kbd> 大步距）、<kbd>Alt</kbd>+方向鍵縮放；<kbd>Tab</kbd>
+        到控制鈕後 <kbd>Enter</kbd> 最小化或關閉；Dock 內 <kbd>Enter</kbd> 還原。
+      </li>
+    </ol>
+  </section>
+</aside>
+
+<main class="page">
+  <section class="card">
+    <h2>下層內容</h2>
+    <p>宿主層蓋在整個頁面上，但不攔截指標事件。這裡的控制項應該照常可用。</p>
+    <div class="row">
+      <button
+        type="button"
+        class="demo-button"
+        data-test="below"
+        (click)="belowClicks.set(belowClicks() + 1)"
+      >
+        點我：{{ belowClicks() }}
+      </button>
+      <input type="text" data-test="below-input" placeholder="也可以在這裡輸入" />
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>局部範圍</h2>
+    <label>
+      <input
+        type="checkbox"
+        data-test="toggle-scope"
+        [checked]="showScope()"
+        (change)="showScope.set($any($event.target).checked)"
+      />
+      顯示局部範圍（取消勾選即銷毀）
+    </label>
+    @if (showScope()) {
+      <demo-scope-panel />
+    }
+  </section>
+</main>
+
+<mki-window-host [insets]="insets" />

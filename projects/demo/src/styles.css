@@ -1,0 +1,64 @@
+/* Demo page styles. The component stylesheet is added in angular.json. */
+:root {
+  color-scheme: light dark;
+}
+
+:root[data-mki-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-mki-theme='dark'] {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  font: 0.875rem / 1.5 var(--mki-font);
+  color: var(--mki-color-on-surface);
+  background: var(--mki-color-surface-muted);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+code,
+kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8125rem;
+}
+
+kbd {
+  padding: 0.05rem 0.35rem;
+  border: 1px solid var(--mki-color-border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--mki-color-surface);
+}
+
+.demo-button {
+  padding: 0.3rem 0.65rem;
+  color: var(--mki-color-on-surface);
+  background: var(--mki-color-surface);
+  border: 1px solid var(--mki-color-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.demo-button:hover {
+  background: var(--mki-color-hover);
+}
+
+.demo-button:focus-visible {
+  outline: 2px solid var(--mki-color-accent);
+  outline-offset: 1px;
+}
+
+.demo-button[aria-pressed='true'] {
+  color: var(--mki-color-on-accent);
+  background: var(--mki-color-accent);
+  border-color: var(--mki-color-accent);
+}

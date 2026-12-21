@@ -1,0 +1,474 @@
+/*
+ * mki window: floating windows, their host layer and the dock of minimized windows.
+ *
+ * The rules only read the classes and data-* attributes listed in the style contract.
+ * Every value that is a matter of taste is a custom property: --mki-window-* for this
+ * component, falling back to the --mki-* theme tokens.
+ *
+ *   --mki-window-host-z             stacking level of the whole layer (default 1000)
+ *   --mki-window-bg / -fg / -border / -radius / -shadow / -shadow-focused
+ *   --mki-window-accent             focus and pin marker
+ *   --mki-window-header-height / -header-bg / -header-fg
+ *   --mki-window-body-padding
+ *   --mki-window-resize-handle-size
+ *   --mki-window-dock-width / -dock-max-height / -dock-offset
+ */
+@import './theme.css';
+
+@layer mki {
+  /* ------------------------------------------------------------------ host layer */
+
+  .mki-window-host {
+    position: fixed;
+    inset: 0;
+    z-index: var(--mki-window-host-z, 1000);
+    /* The layer lets the pointer through. Windows and the dock take it back. */
+    pointer-events: none;
+  }
+
+  .mki-window-host[data-boundary='parent'] {
+    position: absolute;
+  }
+
+  /* ------------------------------------------------------------------ window */
+
+  .mki-window {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-width: 0;
+    pointer-events: auto;
+    font: var(--mki-font-size) / 1.45 var(--mki-font);
+    color: var(--mki-window-fg, var(--mki-color-on-surface));
+    background: var(--mki-window-bg, var(--mki-color-surface));
+    border: 1px solid var(--mki-window-border, var(--mki-color-border));
+    border-radius: var(--mki-window-radius, var(--mki-radius));
+    box-shadow: var(--mki-window-shadow, var(--mki-shadow));
+    outline: none;
+    transition:
+      box-shadow var(--mki-duration) var(--mki-easing),
+      border-color var(--mki-duration) var(--mki-easing);
+  }
+
+  .mki-window[data-state='open'] {
+    animation: mki-window-in var(--mki-duration) var(--mki-easing);
+  }
+
+  .mki-window[data-state='minimized'] {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .mki-window[data-focused] {
+    border-color: color-mix(
+      in srgb,
+      var(--mki-window-accent, var(--mki-color-accent)) 55%,
+      var(--mki-window-border, var(--mki-color-border))
+    );
+    box-shadow: var(--mki-window-shadow-focused, var(--mki-shadow-raised));
+  }
+
+  .mki-window:focus-visible {
+    outline: 2px solid var(--mki-window-accent, var(--mki-color-accent));
+    outline-offset: 2px;
+  }
+
+  /*
+   * Only the transition is switched off here. Switching the animation off as well would
+   * replay the opening animation every time a drag or a resize ends.
+   */
+  .mki-window[data-dragging],
+  .mki-window[data-resizing] {
+    transition: none;
+  }
+
+  /* ------------------------------------------------------------------ header */
+
+  .mki-window-header {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    box-sizing: border-box;
+    height: var(--mki-window-header-height, 2.25rem);
+    padding-inline: 0.75rem 0.375rem;
+    color: var(--mki-window-header-fg, var(--mki-color-muted));
+    background: var(--mki-window-header-bg, var(--mki-color-surface-muted));
+    border-bottom: 1px solid var(--mki-window-border, var(--mki-color-border));
+    border-radius: calc(var(--mki-window-radius, var(--mki-radius)) - 1px)
+      calc(var(--mki-window-radius, var(--mki-radius)) - 1px) 0 0;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    outline: none;
+  }
+
+  .mki-window[data-focused] .mki-window-header {
+    color: var(--mki-window-fg, var(--mki-color-on-surface));
+  }
+
+  .mki-window[data-pinned] .mki-window-header {
+    cursor: default;
+    box-shadow: inset 0 2px 0 var(--mki-window-accent, var(--mki-color-accent));
+  }
+
+  .mki-window[data-dragging] .mki-window-header {
+    cursor: grabbing;
+  }
+
+  .mki-window-header:focus-visible {
+    outline: 2px solid var(--mki-window-accent, var(--mki-color-accent));
+    outline-offset: -2px;
+  }
+
+  .mki-window-icon {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1rem;
+    line-height: 1;
+  }
+
+  .mki-window-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .mki-window-controls {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .mki-window-control,
+  .mki-window-dock-close {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 1.625rem;
+    height: 1.625rem;
+    margin: 0;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    border-radius: var(--mki-radius-small);
+    cursor: pointer;
+    transition:
+      background-color var(--mki-duration) var(--mki-easing),
+      color var(--mki-duration) var(--mki-easing);
+  }
+
+  .mki-window-control:hover,
+  .mki-window-dock-close:hover {
+    background: var(--mki-color-hover);
+  }
+
+  .mki-window-control:focus-visible,
+  .mki-window-dock-close:focus-visible,
+  .mki-window-dock-restore:focus-visible,
+  .mki-window-dock-header:focus-visible {
+    outline: 2px solid var(--mki-window-accent, var(--mki-color-accent));
+    outline-offset: -2px;
+  }
+
+  .mki-window-control[data-action='pin'][aria-pressed='true'] {
+    color: var(--mki-window-accent, var(--mki-color-accent));
+    background: color-mix(in srgb, var(--mki-window-accent, var(--mki-color-accent)) 16%, transparent);
+  }
+
+  .mki-window-control[data-action='close']:hover,
+  .mki-window-dock-close:hover {
+    color: var(--mki-color-on-danger);
+    background: var(--mki-color-danger);
+  }
+
+  /* Disabled is a state, not only a look: the control stays focusable and explains itself. */
+  .mki-window-control[aria-disabled='true'],
+  .mki-window-control[aria-disabled='true']:hover,
+  .mki-window-dock-close[aria-disabled='true'],
+  .mki-window-dock-close[aria-disabled='true']:hover {
+    color: inherit;
+    background: transparent;
+    opacity: 0.38;
+    cursor: not-allowed;
+  }
+
+  /* ------------------------------------------------------------------ body */
+
+  .mki-window-body {
+    flex: 1;
+    min-height: 0;
+    box-sizing: border-box;
+    padding: var(--mki-window-body-padding, 0.75rem);
+    overflow: auto;
+    border-radius: 0 0 calc(var(--mki-window-radius, var(--mki-radius)) - 1px)
+      calc(var(--mki-window-radius, var(--mki-radius)) - 1px);
+  }
+
+  /* ------------------------------------------------------------------ resize handles */
+
+  .mki-window-resize-handle {
+    --_size: var(--mki-window-resize-handle-size, 8px);
+    position: absolute;
+    z-index: 1;
+    touch-action: none;
+  }
+
+  .mki-window-resize-handle[data-edge='n'],
+  .mki-window-resize-handle[data-edge='s'] {
+    left: var(--_size);
+    right: var(--_size);
+    height: var(--_size);
+    cursor: ns-resize;
+  }
+
+  .mki-window-resize-handle[data-edge='e'],
+  .mki-window-resize-handle[data-edge='w'] {
+    top: var(--_size);
+    bottom: var(--_size);
+    width: var(--_size);
+    cursor: ew-resize;
+  }
+
+  .mki-window-resize-handle[data-edge='n'] {
+    top: calc(var(--_size) / -2);
+  }
+  .mki-window-resize-handle[data-edge='s'] {
+    bottom: calc(var(--_size) / -2);
+  }
+  .mki-window-resize-handle[data-edge='e'] {
+    right: calc(var(--_size) / -2);
+  }
+  .mki-window-resize-handle[data-edge='w'] {
+    left: calc(var(--_size) / -2);
+  }
+
+  .mki-window-resize-handle[data-edge='ne'],
+  .mki-window-resize-handle[data-edge='se'],
+  .mki-window-resize-handle[data-edge='sw'],
+  .mki-window-resize-handle[data-edge='nw'] {
+    z-index: 2;
+    width: calc(var(--_size) * 1.5);
+    height: calc(var(--_size) * 1.5);
+  }
+
+  .mki-window-resize-handle[data-edge='ne'] {
+    top: calc(var(--_size) / -2);
+    right: calc(var(--_size) / -2);
+    cursor: nesw-resize;
+  }
+  .mki-window-resize-handle[data-edge='se'] {
+    bottom: calc(var(--_size) / -2);
+    right: calc(var(--_size) / -2);
+    cursor: nwse-resize;
+  }
+  .mki-window-resize-handle[data-edge='sw'] {
+    bottom: calc(var(--_size) / -2);
+    left: calc(var(--_size) / -2);
+    cursor: nesw-resize;
+  }
+  .mki-window-resize-handle[data-edge='nw'] {
+    top: calc(var(--_size) / -2);
+    left: calc(var(--_size) / -2);
+    cursor: nwse-resize;
+  }
+
+  /*
+   * While a window is resized or dragged the behaviour layer marks the document root.
+   * The cursor then stays the same over the whole document and no text gets selected.
+   */
+  :root[data-mki-window-resizing],
+  :root[data-mki-window-resizing] *,
+  :root[data-mki-window-dragging],
+  :root[data-mki-window-dragging] * {
+    user-select: none !important;
+    -webkit-user-select: none !important;
+  }
+
+  :root[data-mki-window-dragging] * {
+    cursor: grabbing !important;
+  }
+
+  :root[data-mki-window-resizing='n'] *,
+  :root[data-mki-window-resizing='s'] * {
+    cursor: ns-resize !important;
+  }
+  :root[data-mki-window-resizing='e'] *,
+  :root[data-mki-window-resizing='w'] * {
+    cursor: ew-resize !important;
+  }
+  :root[data-mki-window-resizing='ne'] *,
+  :root[data-mki-window-resizing='sw'] * {
+    cursor: nesw-resize !important;
+  }
+  :root[data-mki-window-resizing='nw'] *,
+  :root[data-mki-window-resizing='se'] * {
+    cursor: nwse-resize !important;
+  }
+
+  /* ------------------------------------------------------------------ dock */
+
+  .mki-window-dock {
+    --_offset: var(--mki-window-dock-offset, 1rem);
+    position: absolute;
+    /* Above every window of the layer. */
+    z-index: 2147483000;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: var(--mki-window-dock-width, 15rem);
+    max-width: calc(100% - var(--_offset) * 2);
+    pointer-events: auto;
+    font: var(--mki-font-size) / 1.45 var(--mki-font);
+    color: var(--mki-window-fg, var(--mki-color-on-surface));
+    background: var(--mki-window-bg, var(--mki-color-surface));
+    border: 1px solid var(--mki-window-border, var(--mki-color-border));
+    border-radius: var(--mki-window-radius, var(--mki-radius));
+    box-shadow: var(--mki-window-shadow, var(--mki-shadow));
+    overflow: hidden;
+  }
+
+  .mki-window-dock[data-position='top-left'],
+  .mki-window-dock[data-position='top-right'] {
+    top: calc(var(--mki-window-inset-top, 0px) + var(--_offset));
+  }
+  .mki-window-dock[data-position='bottom-left'],
+  .mki-window-dock[data-position='bottom-right'] {
+    bottom: calc(var(--mki-window-inset-bottom, 0px) + var(--_offset));
+  }
+  .mki-window-dock[data-position='top-left'],
+  .mki-window-dock[data-position='bottom-left'] {
+    left: calc(var(--mki-window-inset-left, 0px) + var(--_offset));
+  }
+  .mki-window-dock[data-position='top-right'],
+  .mki-window-dock[data-position='bottom-right'] {
+    right: calc(var(--mki-window-inset-right, 0px) + var(--_offset));
+  }
+
+  .mki-window-dock-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: 0.5rem 0.625rem 0.5rem 0.75rem;
+    font: inherit;
+    font-weight: 600;
+    color: inherit;
+    text-align: start;
+    background: var(--mki-window-header-bg, var(--mki-color-surface-muted));
+    border: 0;
+    cursor: pointer;
+  }
+
+  .mki-window-dock-header > svg {
+    flex: none;
+    margin-inline-start: auto;
+    rotate: -90deg;
+    transition: rotate var(--mki-duration) var(--mki-easing);
+  }
+
+  .mki-window-dock[data-expanded] .mki-window-dock-header > svg {
+    rotate: 0deg;
+  }
+
+  .mki-window-dock-count {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    box-sizing: border-box;
+    min-width: 1.25rem;
+    height: 1.25rem;
+    padding-inline: 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--mki-color-on-accent);
+    background: var(--mki-window-accent, var(--mki-color-accent));
+    border-radius: 999px;
+  }
+
+  .mki-window-dock-list {
+    max-height: var(--mki-window-dock-max-height, 15rem);
+    margin: 0;
+    padding: 0.25rem;
+    overflow-y: auto;
+    list-style: none;
+    border-top: 1px solid var(--mki-window-border, var(--mki-color-border));
+  }
+
+  .mki-window-dock-item {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    border-radius: var(--mki-radius-small);
+  }
+
+  .mki-window-dock-item:hover {
+    background: var(--mki-color-hover);
+  }
+
+  .mki-window-dock-restore {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.375rem 0.5rem;
+    font: inherit;
+    color: inherit;
+    text-align: start;
+    background: transparent;
+    border: 0;
+    border-radius: var(--mki-radius-small);
+    cursor: pointer;
+  }
+
+  .mki-window-dock-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .mki-window-dock-pin {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    color: var(--mki-window-accent, var(--mki-color-accent));
+  }
+
+  /* ------------------------------------------------------------------ motion */
+
+  @keyframes mki-window-in {
+    from {
+      opacity: 0;
+      scale: 0.97;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mki-window,
+    .mki-window[data-state='open'],
+    .mki-window-control,
+    .mki-window-dock-close,
+    .mki-window-dock-header > svg {
+      transition: none;
+      animation: none;
+    }
+  }
+}

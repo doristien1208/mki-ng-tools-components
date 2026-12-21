@@ -1,6 +1,6 @@
 # Window（浮動視窗管理）行為規格
 
-> 狀態：Draft ｜ 需求編號前綴：`W`
+> 狀態：Draft（已有實作，見 `projects/components/window`）｜ 需求編號前綴：`W`
 
 ## 1. 目的與範圍
 
@@ -66,7 +66,7 @@
 - **W-42** 拖曳過程中只做視覺位移；放開時才把最終位置寫回狀態。
 - **W-43** 邊界尺寸變動時，所有視窗重新限制在邊界內，至少保留拖曳把手的可抓範圍。
 - **W-44** 支援滑鼠、觸控與筆。
-- **W-45** 拖曳把手取得鍵盤焦點時，方向鍵移動視窗；加修飾鍵時使用較大步距。（設定項：`keyboardStep`、`keyboardStepLarge`）
+- **W-45** 拖曳把手取得鍵盤焦點時，方向鍵移動視窗；加修飾鍵時使用較大步距。（設定項：`keyboardStep` 預設 10、`keyboardStepLarge` 預設 50；修飾鍵為 Shift）
 - **W-46** 個別視窗可設為不可移動。
 
 ### 3.6 縮放
@@ -76,7 +76,7 @@
 - **W-52** 縮放不得超出邊界。
 - **W-53** 縮放過程中即時反映外觀；放開時才把最終尺寸寫回狀態。
 - **W-54** 縮放進行中，整個文件的游標維持縮放樣式，且不觸發視窗拖曳或內容的文字選取。
-- **W-55** 支援滑鼠、觸控與筆；提供鍵盤縮放方式。
+- **W-55** 支援滑鼠、觸控與筆；提供鍵盤縮放方式。（拖曳把手取得鍵盤焦點時，Alt + 方向鍵調整右緣與下緣；步距同 W-45）
 - **W-56** 個別視窗可設為不可縮放。
 
 ### 3.7 釘選
@@ -140,7 +140,8 @@
 | `insets` | 範圍 | 全為 0 | 邊界內的保留區域 |
 | `movable`／`resizable` | 全域／範圍／實例 | 皆為是 | 是否可移動、可縮放 |
 | `resizeEdges` | 全域／範圍／實例 | 八向 | 啟用的縮放方向 |
-| `keyboardStep`／`keyboardStepLarge` | 全域／範圍 | 待定 | 鍵盤移動與縮放的步距 |
+| `keyboardStep`／`keyboardStepLarge` | 全域／範圍 | 10／50（px） | 鍵盤移動與縮放的步距；按住 Shift 使用較大值 |
+| `cycleShortcut` | 全域／範圍 | `F6` | 視窗間循環切換的快捷鍵；加 Shift 反向；設為 `null` 停用 |
 | `closeOnEscape` | 全域／範圍／實例 | 否 | 焦點在視窗內時按 Esc 是否關閉 |
 | `dockPosition` | 範圍 | 右下 | Dock 所在角落 |
 | `labels` | 全域／範圍 | 內建文字 | 所有顯示文字與說明文字 |
@@ -149,21 +150,41 @@
 
 Class（部位）：
 
-- `mki-window-host`、`mki-window`、`mki-window-header`、`mki-window-title`、`mki-window-controls`、`mki-window-control`、`mki-window-body`、`mki-window-resize-handle`
-- `mki-window-dock`、`mki-window-dock-header`、`mki-window-dock-count`、`mki-window-dock-list`、`mki-window-dock-item`
+- 宿主層與視窗：`mki-window-host`、`mki-window`、`mki-window-header`、`mki-window-icon`、`mki-window-title`、`mki-window-controls`、`mki-window-control`、`mki-window-body`、`mki-window-resize-handle`
+- Dock：`mki-window-dock`、`mki-window-dock-header`、`mki-window-dock-label`、`mki-window-dock-count`、`mki-window-dock-list`、`mki-window-dock-item`、`mki-window-dock-restore`、`mki-window-dock-title`、`mki-window-dock-pin`、`mki-window-dock-close`
 
 狀態 attribute：
 
 - 視窗：`data-state`（`open`／`minimized`）、`data-focused`、`data-pinned`、`data-dragging`、`data-resizing`
-- 縮放把手：`data-edge`（八個方向之一）
-- 控制鈕：`data-action`（`pin`／`minimize`／`close`）
-- Dock：`data-expanded`、`data-position`
+- 縮放把手：`data-edge`（八個方向之一：`n`、`ne`、`e`、`se`、`s`、`sw`、`w`、`nw`）
+- 控制鈕：`data-action`（`pin`／`minimize`／`close`）；停用以 `aria-disabled="true"` 表達，釘選鈕以 `aria-pressed` 表達
+- 宿主層：`data-boundary`（`viewport`／`parent`／`element`）
+- Dock：`data-expanded`、`data-position`（`top-left`／`top-right`／`bottom-left`／`bottom-right`）；Dock 的列：`data-pinned`
+- 文件根元素（互動進行中才存在）：`data-mki-window-resizing`（值為縮放方向）、`data-mki-window-dragging`
 
-CSS 變數（節錄，實作時補齊）：
+布林狀態一律以「attribute 是否存在」表達（`data-focused`、`data-pinned`、`data-dragging`、`data-resizing`、`data-expanded`），不寫 `true`／`false`。
 
-- `--mki-window-bg`、`--mki-window-fg`、`--mki-window-border`、`--mki-window-radius`、`--mki-window-shadow`
-- `--mki-window-header-height`、`--mki-window-accent`（焦點與釘選標示）
-- `--mki-window-host-z`（宿主層的層級）
+CSS 變數（皆可在任一祖先元素上覆寫；未設定時退回全域主題變數）：
+
+| 變數 | 預設 | 用途 |
+|---|---|---|
+| `--mki-window-host-z` | `1000` | 宿主層的層級（對外唯一的層級設定） |
+| `--mki-window-bg`／`--mki-window-fg` | `--mki-color-surface`／`--mki-color-on-surface` | 視窗與 Dock 的底色、文字色 |
+| `--mki-window-border` | `--mki-color-border` | 邊框與分隔線 |
+| `--mki-window-radius` | `--mki-radius` | 圓角 |
+| `--mki-window-shadow`／`--mki-window-shadow-focused` | `--mki-shadow`／`--mki-shadow-raised` | 一般與焦點視窗的陰影 |
+| `--mki-window-accent` | `--mki-color-accent` | 焦點與釘選標示 |
+| `--mki-window-header-height` | `2.25rem` | 標題列高度 |
+| `--mki-window-header-bg`／`--mki-window-header-fg` | `--mki-color-surface-muted`／`--mki-color-muted` | 標題列底色、非焦點時的文字色 |
+| `--mki-window-body-padding` | `0.75rem` | 內容區內距 |
+| `--mki-window-resize-handle-size` | `8px` | 縮放把手的感應寬度 |
+| `--mki-window-dock-width`／`--mki-window-dock-max-height`／`--mki-window-dock-offset` | `15rem`／`15rem`／`1rem` | Dock 寬度、清單最大高度、與邊界的距離 |
+
+由行為層寫在宿主層上的唯讀變數：`--mki-window-inset-top`、`-right`、`-bottom`、`-left`（保留區域，Dock 定位時使用）。
+
+全域主題變數（`styles/theme.css`）：`--mki-font`、`--mki-font-size`、`--mki-radius`、`--mki-radius-small`、`--mki-duration`、`--mki-easing`、`--mki-color-surface`、`--mki-color-surface-muted`、`--mki-color-on-surface`、`--mki-color-muted`、`--mki-color-border`、`--mki-color-hover`、`--mki-color-accent`、`--mki-color-on-accent`、`--mki-color-danger`、`--mki-color-on-danger`、`--mki-shadow`、`--mki-shadow-raised`。明暗主題預設跟隨系統；在任一元素設 `data-mki-theme="light"` 或 `"dark"` 可固定。
+
+行為層以 inline style 寫入、不屬於外觀的部分：宿主層的定位與 `pointer-events: none`；視窗的位置、尺寸、`z-index`、拖曳中的 `transform`、最小化時的 `visibility: hidden`；把手的 `touch-action: none`。
 
 ## 6. 無障礙
 
@@ -172,6 +193,17 @@ CSS 變數（節錄，實作時補齊）：
 - 控制鈕皆為原生按鈕，有可讀名稱；停用時以狀態表達，不只靠外觀。
 - Dock 為清單結構；每列的還原與關閉是兩個獨立按鈕。
 - 提供在視窗之間循環切換的鍵盤操作（快捷鍵可設定）。
+
+鍵盤操作一覽：
+
+| 按鍵 | 焦點位置 | 動作 |
+|---|---|---|
+| `F6`／`Shift`+`F6`（`cycleShortcut`） | 任何位置 | 依開啟順序切換到下一個／上一個開啟中的視窗；焦點在所有視窗之外時，進入最上層視窗 |
+| `Tab`／`Shift`+`Tab` | 視窗內 | 依序為拖曳把手（標題列）、釘選、最小化、關閉、內容 |
+| 方向鍵 | 拖曳把手 | 移動 `keyboardStep`；加 `Shift` 移動 `keyboardStepLarge` |
+| `Alt`+方向鍵 | 拖曳把手 | 調整右緣與下緣，步距同上；加 `Shift` 使用較大步距 |
+| `Enter`／`Space` | 控制鈕、Dock 的列 | 啟動該控制 |
+| `Esc` | 視窗內 | `closeOnEscape` 為是時關閉視窗 |
 
 ## 7. 已知陷阱
 
@@ -209,6 +241,34 @@ CSS 變數（節錄，實作時補齊）：
 
 ## 10. 待決事項
 
-- 鍵盤步距的預設值。
-- 視窗間循環切換的預設快捷鍵。
-- 階梯排列的起點與偏移是否做成 CSS 變數以外的設定項。
+### 10.1 已決定（實作時定案，可再調整）
+
+原列的三項：
+
+- **鍵盤步距的預設值**：`keyboardStep` 10 px、`keyboardStepLarge` 50 px；較大步距的修飾鍵為 `Shift`。移動與縮放共用。
+- **視窗間循環切換的預設快捷鍵**：`F6`（下一個）與 `Shift`+`F6`（上一個），沿用桌面環境切換面板的慣例，且不與瀏覽器、文字輸入的常用快捷鍵衝突。設定項 `cycleShortcut` 可改（寫法如 `ctrl+F6`、`alt+w`），設為 `null` 停用。切換順序為開啟順序，不是堆疊順序，連續按才會走完一輪。
+- **階梯排列的起點與偏移**：不做成 CSS 變數，也不另列設定項，而是階梯策略本身的參數：`cascadePlacement({ origin, offset })`，預設起點 (24, 24)、偏移 (28, 28)。理由：這是行為（影響「位置是否被佔用」的判斷），依設計原則第 5 節走設定而非 CSS 變數。
+
+實作過程中另外做的決定：
+
+- **鍵盤縮放（W-55）**：拖曳把手取得焦點時按 `Alt`+方向鍵，移動視窗的右緣與下緣。不讓八個縮放把手各自可聚焦，避免每個視窗多出八個 Tab 停靠點。
+- **關閉前檢查（W-81）可以非同步**：檢查函式回傳 `boolean` 或 `Promise<boolean>`，因此「要求關閉」回傳 `Promise<boolean>`（W-62 的「回報未關閉」即 `false`）。檢查丟出例外視為不通過。
+- **不經過關閉前檢查的情況**：淘汰（W-22）、強制全部關閉（W-83）、局部範圍銷毀（W-04）。淘汰發生在同步的開啟流程中，無法等待非同步檢查。
+- **拒絕開啟（W-22）**：`open()` 回傳 `null`。
+- **重複開啟且 `reopenBehavior` 為 `update`（W-14）**：只有這次呼叫有提供傳入資料時才覆寫；未提供則不變更。標題等其他選項一律不變更。
+- **傳入資料的型別檢查（W-11）**：編譯期以內容元件的 signal input 推導型別；執行期再檢查每個 key 都是該元件的 input，不是則丟出錯誤。必填 input 是否有提供，編譯期無法判斷。
+- **圖示（W-02）**：文字（emoji 或 icon font 的 ligature）或 template。
+- **最小化的做法（W-70、W-71）**：`visibility: hidden` 加上 `inert` 與 `aria-hidden`，不用 `display: none`，因為部分瀏覽器會在 `display: none` 時重設捲動位置。
+- **邊界尺寸變動（W-43）**：只重新限制位置，不自動縮小視窗。視窗比邊界大時貼齊邊界左上角，確保拖曳把手可抓。
+- **鍵盤焦點移入視窗也會讓它移到最上層**：W-30 只規定指標按下；為了讓「焦點視窗」與鍵盤焦點所在一致，`focusin` 也會觸發。
+- **開啟與還原時焦點落在視窗本身**（不是視窗內第一個可聚焦元素）。
+- **布林狀態 attribute** 以是否存在表達，見第 5 節。
+- **未載入 stylesheet 時**：位置、尺寸、堆疊、指標穿透、鍵盤操作照常；但縮放把手沒有幾何（寬高來自 stylesheet），以指標縮放需要使用端自行為 `.mki-window-resize-handle[data-edge]` 定位。
+
+### 10.2 尚未決定
+
+- 邊界縮小後，是否要把超出邊界的視窗自動縮小到邊界內（目前只移動、不縮小，見上）。
+- 是否提供標題列的 template slot（目前可用 `mkiWindowDragHandle` 在內容中自訂拖曳把手，但標題列本身固定）。
+- 是否提供「開啟時焦點落在第一個可聚焦元素」的選項。
+- 伺服器端渲染尚未實際驗證（程式碼未直接存取全域物件，但沒有跑過 SSR）。
+- npm 套件名稱（暫用 `@mki-ng/components`）。

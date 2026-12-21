@@ -1,0 +1,109 @@
+:host {
+  display: block;
+  min-height: 100vh;
+}
+
+h1,
+h2 {
+  margin: 0;
+  line-height: 1.3;
+}
+
+h1 {
+  font-size: 1.05rem;
+}
+
+h2 {
+  margin-bottom: 0.45rem;
+  font-size: 0.8125rem;
+  color: var(--mki-color-muted);
+  letter-spacing: 0.02em;
+}
+
+.panel {
+  position: fixed;
+  inset: 0 auto 0 0;
+  box-sizing: border-box;
+  width: 340px;
+  padding: 1rem;
+  overflow-y: auto;
+  background: var(--mki-color-surface);
+  border-right: 1px solid var(--mki-color-border);
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.theme {
+  display: flex;
+  gap: 2px;
+}
+
+.panel section {
+  margin-bottom: 1.1rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.4rem;
+}
+
+.state,
+.log,
+.scenarios {
+  margin: 0;
+  padding-inline-start: 1.4rem;
+}
+
+.state li.is-focused {
+  font-weight: 600;
+  color: var(--mki-color-accent);
+}
+
+.state small {
+  margin-inline-start: 0.35rem;
+  font-weight: 400;
+  color: var(--mki-color-muted);
+}
+
+.is-empty {
+  list-style: none;
+  margin-inline-start: -1.4rem;
+  color: var(--mki-color-muted);
+}
+
+.scenarios li {
+  margin-bottom: 0.35rem;
+}
+
+.page {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  margin-left: 340px;
+  padding: 1rem;
+}
+
+.card {
+  padding: 1rem;
+  background: var(--mki-color-surface);
+  border: 1px solid var(--mki-color-border);
+  border-radius: 8px;
+}
+
+.card p {
+  margin: 0 0 0.6rem;
+}
+
+.card > label {
+  display: inline-block;
+  margin-bottom: 0.6rem;
+}
