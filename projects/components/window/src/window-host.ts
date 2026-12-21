@@ -68,7 +68,11 @@ function parseShortcut(text: string | null): Shortcut | null {
     }
     @if (minimized().length) {
       @if (dockTemplate(); as custom) {
-        <ng-container *ngTemplateOutlet="custom.template; context: dockContext()" />
+        <!-- The layer lets the pointer through and children inherit that. This wrapper takes
+             the pointer back for a custom dock. It has no box, so it covers nothing itself. -->
+        <div style="display: contents; pointer-events: auto">
+          <ng-container *ngTemplateOutlet="custom.template; context: dockContext()" />
+        </div>
       } @else {
         <mki-window-dock
           [windows]="minimized()"
@@ -82,9 +86,12 @@ function parseShortcut(text: string | null): Shortcut | null {
     class: 'mki-window-host',
     '[attr.data-boundary]': 'mode()',
     '[style.position]': 'mode() === "parent" ? "absolute" : "fixed"',
-    '[style.inset]': 'followedRect() ? null : "0"',
-    '[style.left.px]': 'followedRect()?.x',
-    '[style.top.px]': 'followedRect()?.y',
+    // Longhands only. Removing a longhand that a shorthand (`inset`) had set would clear that
+    // side again, so every side is written on its own.
+    '[style.left.px]': 'followedRect()?.x ?? 0',
+    '[style.top.px]': 'followedRect()?.y ?? 0',
+    '[style.right.px]': 'followedRect() ? null : 0',
+    '[style.bottom.px]': 'followedRect() ? null : 0',
     '[style.width.px]': 'followedRect()?.width',
     '[style.height.px]': 'followedRect()?.height',
     // The layer never takes the pointer. Windows and the dock switch it back on.

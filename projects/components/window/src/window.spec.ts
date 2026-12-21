@@ -11,6 +11,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 
 import {
   MKI_WINDOW_CONFIG,
@@ -171,6 +173,45 @@ class ElementBoundaryComponent {}
 })
 class ViewportComponent {}
 
+@Component({
+  selector: 'test-routed-page',
+  imports: [MkiWindowHost],
+  template: `<mki-window-host />`,
+})
+class RoutedPageComponent {
+  readonly manager = inject(MkiWindowManager);
+}
+
+@Component({
+  selector: 'test-scoped-page',
+  imports: [MkiWindowHost],
+  providers: [provideMkiWindowScope()],
+  template: `<mki-window-host />`,
+})
+class ScopedPageComponent {
+  readonly manager = inject(MkiWindowManager);
+}
+
+@Component({ selector: 'test-other-page', template: 'other' })
+class OtherPageComponent {}
+
+function setupRoutes(): Promise<RouterTestingHarness> {
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([
+        { path: 'component-scope', component: ScopedPageComponent },
+        {
+          path: 'route-scope',
+          component: RoutedPageComponent,
+          providers: provideMkiWindowScope(),
+        },
+        { path: 'other', component: OtherPageComponent },
+      ]),
+    ],
+  });
+  return RouterTestingHarness.create();
+}
+
 // ------------------------------------------------------------------ helpers
 
 function setup<T>(
@@ -298,6 +339,41 @@ describe('Window (rendered)', () => {
       expect(await minimized.closed).toBeUndefined();
       expect(root.querySelectorAll('.mki-window').length).toBe(1);
       expect(global.windows().map((record) => record.title)).toEqual(['Global']);
+    });
+
+    it('W-04: a scope in the providers of a routed component closes its windows when the page is left', async () => {
+      const harness = await setupRoutes();
+      const page = await harness.navigateByUrl('/component-scope', ScopedPageComponent);
+      const scoped = page.manager;
+      expect(scoped).not.toBe(TestBed.inject(MkiWindowManager));
+      const ref = scoped.open(NoteComponent, { title: 'Page' })!;
+      harness.detectChanges();
+      expect(harness.fixture.nativeElement.querySelectorAll('.mki-window').length).toBe(1);
+
+      await harness.navigateByUrl('/other');
+      expect(ref.isClosed()).toBeTrue();
+      expect(scoped.windows().length).toBe(0);
+      expect(await ref.closed).toBeUndefined();
+    });
+
+    it('W-04: a scope in the providers of a route outlives leaving the route', async () => {
+      // Angular creates the injector of a route once and keeps it after navigating away, so
+      // the scope (and its windows) lives until the application ends.
+      const harness = await setupRoutes();
+      const page = await harness.navigateByUrl('/route-scope', RoutedPageComponent);
+      const scoped = page.manager;
+      expect(scoped).not.toBe(TestBed.inject(MkiWindowManager));
+      const ref = scoped.open(NoteComponent, { title: 'Route' })!;
+      harness.detectChanges();
+
+      await harness.navigateByUrl('/other');
+      expect(ref.isClosed()).toBeFalse();
+      expect(harness.fixture.nativeElement.querySelectorAll('.mki-window').length).toBe(0);
+
+      const again = await harness.navigateByUrl('/route-scope', RoutedPageComponent);
+      harness.detectChanges();
+      expect(again.manager).toBe(scoped);
+      expect(harness.fixture.nativeElement.querySelectorAll('.mki-window').length).toBe(1);
     });
 
     it('config: per-window options win over the scope, which wins over the global config (W-15, W-45)', () => {
@@ -1170,6 +1246,8 @@ describe('Window (rendered)', () => {
       expect(root.querySelector('.mki-window-dock')).toBeNull();
       const custom = root.querySelector<HTMLElement>('.custom-dock')!;
       expect(custom.getAttribute('data-at')).toBe('bottom-right');
+      // The layer lets the pointer through; the custom dock takes it back without extra styles.
+      expect(getComputedStyle(custom).pointerEvents).toBe('auto');
       custom.querySelector<HTMLButtonElement>('.custom-dock-entry')!.click();
       expect(ref.state()).toBe('open');
     });
@@ -1308,6 +1386,8 @@ describe('Window (rendered)', () => {
         500,
         400,
       ]);
+      // Following an element: left, top, width and height, but no right or bottom.
+      expect([host.style.right, host.style.bottom]).toEqual(['', '']);
       expect(manager.store.area).toEqual({ x: 0, y: 0, width: 500, height: 400 });
 
       const ref = manager.open(NoteComponent, { title: 'A', position: { x: 900, y: 900 } })!;
@@ -1354,6 +1434,85 @@ describe('Window (rendered)', () => {
       fixture.detectChanges();
       drag(fixture, handleOf(frameOf(fixture.nativeElement, 'A'), 'e'), 5000, 0);
       expect(ref.position().x + ref.size().width).toBe(500);
+    });
+
+    describe('without the stylesheet', () => {
+      let disabled: CSSStyleSheet[] = [];
+
+      beforeEach(() => {
+        disabled = [...document.styleSheets].filter((sheet) => {
+          try {
+            return [...sheet.cssRules].some((rule) => rule.cssText.includes('.mki-window'));
+          } catch {
+            return false;
+          }
+        });
+        disabled.forEach((sheet) => (sheet.disabled = true));
+      });
+
+      afterEach(() => disabled.forEach((sheet) => (sheet.disabled = false)));
+
+      it('W-92: the viewport layer still covers the viewport', () => {
+        expect(disabled.length).withContext('the stylesheet was found and turned off').toBeGreaterThan(0);
+        const fixture = setup(ViewportComponent);
+        const manager = TestBed.inject(MkiWindowManager);
+        const host = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.mki-window-host')!;
+        const width = document.documentElement.clientWidth;
+        const height = document.documentElement.clientHeight;
+        const box = host.getBoundingClientRect();
+
+        // The inline style alone places the layer. Before the fix removing `left` and `top`
+        // also cleared those sides of `inset`, which left only `right: 0; bottom: 0`.
+        expect([host.style.top, host.style.right, host.style.bottom, host.style.left]).toEqual([
+          '0px',
+          '0px',
+          '0px',
+          '0px',
+        ]);
+        expect([box.left, box.top, box.width, box.height]).toEqual([0, 0, width, height]);
+        expect(manager.store.area).toEqual({ x: 0, y: 0, width, height });
+        const ref = manager.open(NoteComponent, { title: 'A', position: { x: 40, y: 30 } })!;
+        expect(ref.position()).toEqual({ x: 40, y: 30 });
+        expect(ref.size()).toEqual({ width: 400, height: 300 });
+      });
+
+      it('W-92: the parent layer still fills its parent', () => {
+        const { manager, root } = setupStage();
+        const host = root.querySelector<HTMLElement>('.mki-window-host')!;
+        const stage = root.querySelector<HTMLElement>('.stage')!.getBoundingClientRect();
+        const box = host.getBoundingClientRect();
+
+        expect(host.style.position).toBe('absolute');
+        expect([host.style.top, host.style.right, host.style.bottom, host.style.left]).toEqual([
+          '0px',
+          '0px',
+          '0px',
+          '0px',
+        ]);
+        expect([box.left, box.top, box.width, box.height]).toEqual([stage.left, stage.top, 1000, 800]);
+        expect(manager.store.area).toEqual({ x: 0, y: 0, width: 1000, height: 800 });
+      });
+
+      it('W-78: a custom dock receives the pointer without styles of its own', () => {
+        const fixture = setup(TemplatesComponent);
+        const root = fixture.nativeElement as HTMLElement;
+        const manager = TestBed.inject(MkiWindowManager);
+        fixture.componentInstance.replaceDock.set(true);
+        manager.open(NoteComponent, { title: 'A' })!.minimize();
+        fixture.detectChanges();
+        const entry = root.querySelector<HTMLButtonElement>('.custom-dock-entry')!;
+        entry.scrollIntoView();
+        const box = entry.getBoundingClientRect();
+
+        // Before the fix the entry inherited `pointer-events: none` from the layer, so the
+        // pointer went straight through it.
+        expect(getComputedStyle(entry).pointerEvents).toBe('auto');
+        expect(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)).toBe(
+          entry,
+        );
+        // The wrapper that takes the pointer back has no box, so it covers nothing else.
+        expect(getComputedStyle(entry.closest('nav')!.parentElement!).display).toBe('contents');
+      });
     });
 
     it('W-101: a built-in placement strategy can be chosen per window', () => {
