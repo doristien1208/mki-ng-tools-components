@@ -1,0 +1,114 @@
+/* The page layout comes from window-page.component.css; these rules are for the tree page. */
+.panel label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.panel select {
+  max-width: 9.5rem;
+}
+
+.scroll-box {
+  overflow: auto;
+  background: var(--mki-color-surface);
+  border: 1px solid var(--mki-color-border);
+  border-radius: 6px;
+}
+
+.browser-box {
+  height: 30rem;
+}
+
+.navigator-box {
+  width: 20rem;
+  max-width: 100%;
+  height: 22rem;
+}
+
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.pair > div {
+  min-width: 0;
+}
+
+.bulk {
+  width: 24rem;
+  max-width: 100%;
+  height: 22rem;
+  border: 1px solid var(--mki-color-border);
+  border-radius: 6px;
+}
+
+.readout {
+  margin: 0.5rem 0 0;
+  color: var(--mki-color-muted);
+}
+
+.selection {
+  margin: 0;
+  word-break: break-word;
+  color: var(--mki-color-muted);
+}
+
+/* The item template of the page. The tree only decides where items go. */
+.file {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.1rem 0.5rem;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  color: inherit;
+  text-align: start;
+  background: var(--mki-color-surface);
+  border: 1px solid var(--mki-color-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.file:hover {
+  background: var(--mki-color-surface-muted);
+}
+
+.file:focus-visible {
+  outline: 2px solid var(--mki-color-accent);
+  outline-offset: 1px;
+}
+
+.file-kind {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  font-size: 0.625rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--mki-color-on-accent);
+  background: var(--mki-color-accent);
+  border-radius: 4px;
+}
+
+.file[data-kind='image'] .file-kind {
+  background: #b4530a;
+}
+
+.file[data-kind='sheet'] .file-kind {
+  background: #18794e;
+}
+
+.file-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.file small {
+  color: var(--mki-color-muted);
+}

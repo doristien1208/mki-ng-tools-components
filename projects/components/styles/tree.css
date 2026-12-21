@@ -1,0 +1,577 @@
+/*
+ * mki tree: the folder tree in its two presentations, its action menu and the default dialogs.
+ *
+ * The rules only read the classes and data-* attributes listed in the style contract.
+ * Every value that is a matter of taste is a custom property: --mki-tree-* for this
+ * component, falling back to the --mki-* theme tokens.
+ *
+ *   --mki-tree-indent               indentation per level (default 1.25rem)
+ *   --mki-tree-row-height           height of a row (default 2rem, compact 1.625rem);
+ *                                   written by the component while virtual scrolling is on
+ *   --mki-tree-gap                  space between the parts of a row and between items
+ *   --mki-tree-padding              space before the first level and after the last part
+ *   --mki-tree-fg / -muted / -accent / -hover-bg / -selected-bg
+ *   --mki-tree-header-bg            background of browser headers (they cover content while sticky)
+ *   --mki-tree-line-color           indentation guide lines
+ *   --mki-tree-items-max-height     the item area scrolls beyond this height (default none)
+ *   --mki-tree-item-min-width       smallest column of the grid arrangement (default 10rem)
+ *   --mki-tree-sticky-z             stacking level of sticky headers (default 20)
+ *   --mki-tree-menu-bg / -menu-min-width
+ *   --mki-tree-dialog-width
+ *   --mki-tree-level                written by the component: the level of a row
+ */
+@import './theme.css';
+
+@layer mki {
+  /* ------------------------------------------------------------------ tree */
+
+  .mki-tree {
+    --_indent: var(--mki-tree-indent, 1.25rem);
+    --_row: var(--mki-tree-row-height, 2rem);
+    --_gap: var(--mki-tree-gap, 0.375rem);
+    --_pad: var(--mki-tree-padding, 0.5rem);
+    --_accent: var(--mki-tree-accent, var(--mki-color-accent));
+    --_muted: var(--mki-tree-muted, var(--mki-color-muted));
+    display: block;
+    box-sizing: border-box;
+    min-width: 0;
+    font: var(--mki-font-size) / 1.45 var(--mki-font);
+    color: var(--mki-tree-fg, var(--mki-color-on-surface));
+  }
+
+  .mki-tree-compact {
+    --_row: var(--mki-tree-row-height, 1.625rem);
+    --_gap: var(--mki-tree-gap, 0.25rem);
+  }
+
+  .mki-tree-list {
+    display: block;
+    outline: none;
+  }
+
+  /* ------------------------------------------------------------------ rows */
+
+  .mki-tree-node {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--_gap);
+    box-sizing: border-box;
+    min-height: var(--_row);
+    padding-inline: calc(var(--_pad) + var(--mki-tree-level, 0) * var(--_indent)) var(--_pad);
+    border-radius: var(--mki-radius-small);
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    outline: none;
+    transition: background-color var(--mki-duration) var(--mki-easing);
+  }
+
+  .mki-tree-node:hover {
+    background: var(--mki-tree-hover-bg, var(--mki-color-hover));
+  }
+
+  .mki-tree-node[data-selected],
+  .mki-tree-item[data-selected] {
+    background: var(--mki-tree-selected-bg, color-mix(in srgb, var(--_accent) 16%, transparent));
+  }
+
+  .mki-tree-node:focus-visible {
+    outline: 2px solid var(--_accent);
+    outline-offset: -2px;
+  }
+
+  .mki-tree-node[data-kind='status'] {
+    color: var(--_muted);
+    cursor: default;
+  }
+
+  .mki-tree-node[data-kind='status']:hover {
+    background: transparent;
+  }
+
+  .mki-tree[data-virtual] .mki-tree-node {
+    height: var(--_row);
+  }
+
+  /* ------------------------------------------------------------------ parts of a row */
+
+  .mki-tree-toggle {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 1rem;
+    height: 1rem;
+    color: var(--_muted);
+    border-radius: var(--mki-radius-small);
+  }
+
+  .mki-tree-toggle > svg {
+    transition: rotate var(--mki-duration) var(--mki-easing);
+  }
+
+  .mki-tree-node[data-expanded] > .mki-tree-toggle > svg {
+    rotate: 90deg;
+  }
+
+  .mki-tree-icon {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    min-width: 1rem;
+    line-height: 1;
+    color: var(--_muted);
+  }
+
+  .mki-tree-label {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .mki-tree-node[data-loading] > .mki-tree-icon {
+    animation: mki-tree-pulse 1s ease-in-out infinite alternate;
+  }
+
+  .mki-tree-node[data-error] > .mki-tree-label,
+  .mki-tree-error {
+    color: var(--mki-color-danger);
+  }
+
+  .mki-tree-actions {
+    flex: none;
+    display: flex;
+    align-items: center;
+    margin-inline-start: auto;
+  }
+
+  .mki-tree-actions-button {
+    display: inline-grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    border-radius: var(--mki-radius-small);
+    cursor: pointer;
+    opacity: 0.55;
+    transition:
+      background-color var(--mki-duration) var(--mki-easing),
+      opacity var(--mki-duration) var(--mki-easing);
+  }
+
+  .mki-tree-node:hover .mki-tree-actions-button,
+  .mki-tree-node:focus-visible .mki-tree-actions-button,
+  .mki-tree-actions-button:focus-visible,
+  .mki-tree-actions-button[aria-expanded='true'] {
+    opacity: 1;
+  }
+
+  .mki-tree-actions-button:hover,
+  .mki-tree-actions-button[aria-expanded='true'] {
+    background: var(--mki-color-hover);
+  }
+
+  .mki-tree-sort {
+    flex: none;
+    max-width: 45%;
+    margin: 0;
+    padding: 0.125rem 0.25rem;
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: inherit;
+    background: var(--mki-color-surface);
+    border: 1px solid var(--mki-color-border);
+    border-radius: var(--mki-radius-small);
+    cursor: pointer;
+  }
+
+  .mki-tree-rename {
+    flex: 1;
+    min-width: 0;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0.0625rem 0.25rem;
+    font: inherit;
+    color: var(--mki-color-on-surface);
+    background: var(--mki-color-surface);
+    border: 1px solid var(--_accent);
+    border-radius: var(--mki-radius-small);
+    cursor: text;
+  }
+
+  .mki-tree-rename[aria-invalid='true'] {
+    border-color: var(--mki-color-danger);
+  }
+
+  .mki-tree-rename-error {
+    flex: none;
+    max-width: 50%;
+    font-size: 0.75rem;
+    color: var(--mki-color-danger);
+  }
+
+  .mki-tree-retry,
+  .mki-tree-more-button {
+    flex: none;
+    margin: 0;
+    padding: 0.125rem 0.5rem;
+    font: inherit;
+    color: var(--_accent);
+    background: transparent;
+    border: 1px solid currentColor;
+    border-radius: var(--mki-radius-small);
+    cursor: pointer;
+  }
+
+  .mki-tree-retry:hover,
+  .mki-tree-more-button:hover {
+    background: var(--mki-color-hover);
+  }
+
+  .mki-tree-actions-button:focus-visible,
+  .mki-tree-sort:focus-visible,
+  .mki-tree-rename:focus-visible,
+  .mki-tree-retry:focus-visible,
+  .mki-tree-more-button:focus-visible,
+  .mki-tree-item-button:focus-visible,
+  .mki-tree-menu-item:focus-visible,
+  .mki-tree-dialog-input:focus-visible,
+  .mki-tree-dialog-button:focus-visible {
+    outline: 2px solid var(--_accent, var(--mki-color-accent));
+    outline-offset: 1px;
+  }
+
+  /* ------------------------------------------------------------------ navigator */
+
+  /* Names never wrap in the navigator. A name wider than its row is cut off, or scrolls. */
+  .mki-tree-nav .mki-tree-label {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .mki-tree-nav[data-overflow='scroll'] .mki-tree-list {
+    overflow-x: auto;
+  }
+
+  .mki-tree-nav[data-overflow='scroll'] .mki-tree-node {
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .mki-tree-nav[data-overflow='scroll'] .mki-tree-label {
+    flex: none;
+    overflow: visible;
+  }
+
+  /* ------------------------------------------------------------------ browser */
+
+  .mki-tree-browser .mki-tree-header {
+    min-height: calc(var(--_row) + 0.25rem);
+    font-weight: 600;
+    border-radius: 0;
+    border-bottom: 1px solid var(--mki-color-border);
+  }
+
+  /* A sticky header covers what scrolls below it, so it needs a background of its own. */
+  .mki-tree-header[data-sticky] {
+    background: var(--mki-tree-header-bg, var(--mki-color-surface));
+  }
+
+  .mki-tree-header[data-sticky]:hover {
+    background:
+      linear-gradient(var(--mki-color-hover), var(--mki-color-hover)),
+      var(--mki-tree-header-bg, var(--mki-color-surface));
+  }
+
+  .mki-tree-header[data-stuck] {
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+  }
+
+  .mki-tree-area {
+    position: relative;
+    box-sizing: border-box;
+    padding-block: var(--_gap);
+    padding-inline: calc(var(--_pad) + var(--mki-tree-level, 0) * var(--_indent)) var(--_pad);
+    outline: none;
+  }
+
+  /* The item area: wrapping by default, a grid or a list through modifier classes. */
+  .mki-tree-items,
+  .mki-tree-items-wrap .mki-tree-items {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--mki-tree-gap, 0.5rem);
+    max-height: var(--mki-tree-items-max-height, none);
+    overflow-y: auto;
+  }
+
+  .mki-tree-items-grid .mki-tree-items {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--mki-tree-item-min-width, 10rem), 1fr));
+    align-items: stretch;
+  }
+
+  .mki-tree-items-list .mki-tree-items {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+
+  .mki-tree-item {
+    min-width: 0;
+    border-radius: var(--mki-radius-small);
+  }
+
+  .mki-tree-item[data-selected] {
+    outline: 2px solid var(--_accent);
+    outline-offset: -2px;
+  }
+
+  .mki-tree-item-button {
+    display: flex;
+    align-items: center;
+    gap: var(--_gap);
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: 0.375rem 0.625rem;
+    font: inherit;
+    color: inherit;
+    text-align: start;
+    background: var(--mki-color-surface);
+    border: 1px solid var(--mki-color-border);
+    border-radius: var(--mki-radius-small);
+    cursor: pointer;
+  }
+
+  .mki-tree-item-button:hover {
+    background: var(--mki-color-surface-muted);
+  }
+
+  .mki-tree-empty,
+  .mki-tree-area > .mki-tree-loading,
+  .mki-tree-area > .mki-tree-end,
+  .mki-tree-area > .mki-tree-more {
+    padding-block: 0.25rem;
+    font-size: 0.8125rem;
+    color: var(--_muted);
+  }
+
+  .mki-tree-area > .mki-tree-items + .mki-tree-loading,
+  .mki-tree-area > .mki-tree-items + .mki-tree-end,
+  .mki-tree-area > .mki-tree-items + .mki-tree-more {
+    padding-top: 0.5rem;
+  }
+
+  /* ------------------------------------------------------------------ indentation guide lines */
+
+  .mki-tree-lines .mki-tree-node::before,
+  .mki-tree-lines .mki-tree-area::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: calc(var(--_pad) + 0.5rem);
+    width: calc(var(--mki-tree-level, 0) * var(--_indent));
+    background: repeating-linear-gradient(
+      to right,
+      var(--mki-tree-line-color, var(--mki-color-border)) 0 1px,
+      transparent 1px var(--_indent)
+    );
+    pointer-events: none;
+  }
+
+  /* ------------------------------------------------------------------ action menu */
+
+  .mki-tree-menu {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-width: var(--mki-tree-menu-min-width, 10rem);
+    padding: 0.25rem;
+    font: var(--mki-font-size) / 1.45 var(--mki-font);
+    color: var(--mki-color-on-surface);
+    background: var(--mki-tree-menu-bg, var(--mki-color-surface));
+    border: 1px solid var(--mki-color-border);
+    border-radius: var(--mki-radius);
+    box-shadow: var(--mki-shadow);
+    animation: mki-tree-in var(--mki-duration) var(--mki-easing);
+  }
+
+  .mki-tree-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.375rem 0.625rem;
+    font: inherit;
+    color: inherit;
+    text-align: start;
+    background: transparent;
+    border: 0;
+    border-radius: var(--mki-radius-small);
+    cursor: pointer;
+  }
+
+  .mki-tree-menu-item:hover,
+  .mki-tree-menu-item:focus {
+    background: var(--mki-color-hover);
+  }
+
+  .mki-tree-menu-item[data-variant='danger'] {
+    color: var(--mki-color-danger);
+  }
+
+  .mki-tree-menu-item[data-variant='danger'] .mki-tree-icon {
+    color: inherit;
+  }
+
+  /* Disabled is a state, not only a look: the entry stays in the menu and explains the limit. */
+  .mki-tree-menu-item[aria-disabled='true'],
+  .mki-tree-menu-item[aria-disabled='true']:hover {
+    color: var(--mki-color-muted);
+    background: transparent;
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  /* ------------------------------------------------------------------ default dialogs */
+
+  .mki-tree-dialog {
+    display: block;
+    box-sizing: border-box;
+    width: var(--mki-tree-dialog-width, min(24rem, calc(100vw - 2rem)));
+    padding: 1.25rem;
+    font: var(--mki-font-size) / 1.45 var(--mki-font);
+    color: var(--mki-color-on-surface);
+    background: var(--mki-color-surface);
+    border: 1px solid var(--mki-color-border);
+    border-radius: var(--mki-radius);
+    box-shadow: var(--mki-shadow-raised);
+    animation: mki-tree-in var(--mki-duration) var(--mki-easing);
+  }
+
+  .mki-tree-dialog-form {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+  }
+
+  .mki-tree-dialog-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .mki-tree-dialog-field {
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  .mki-tree-dialog-label {
+    font-size: 0.8125rem;
+    color: var(--mki-color-muted);
+  }
+
+  .mki-tree-dialog-input {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: 0.4375rem 0.625rem;
+    font: inherit;
+    color: inherit;
+    background: var(--mki-color-surface);
+    border: 1px solid var(--mki-color-border);
+    border-radius: var(--mki-radius-small);
+  }
+
+  .mki-tree-dialog-input[aria-invalid='true'] {
+    border-color: var(--mki-color-danger);
+  }
+
+  .mki-tree-dialog-message {
+    min-height: 1.2rem;
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--mki-color-muted);
+  }
+
+  .mki-tree-dialog-message[data-kind='error'] {
+    color: var(--mki-color-danger);
+  }
+
+  .mki-tree-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
+  .mki-tree-dialog-button {
+    margin: 0;
+    padding: 0.4375rem 0.875rem;
+    font: inherit;
+    color: inherit;
+    background: var(--mki-color-surface);
+    border: 1px solid var(--mki-color-border);
+    border-radius: var(--mki-radius-small);
+    cursor: pointer;
+  }
+
+  .mki-tree-dialog-button:hover {
+    background: var(--mki-color-surface-muted);
+  }
+
+  .mki-tree-dialog-button[data-action='confirm'] {
+    color: var(--mki-color-on-accent);
+    background: var(--mki-color-accent);
+    border-color: var(--mki-color-accent);
+  }
+
+  .mki-tree-dialog-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  /* ------------------------------------------------------------------ motion */
+
+  /* Rows a folder reveals when it expands. */
+  .mki-tree-node[data-entering],
+  .mki-tree-area[data-entering] {
+    animation: mki-tree-in var(--mki-duration) var(--mki-easing);
+  }
+
+  @keyframes mki-tree-in {
+    from {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+
+  @keyframes mki-tree-pulse {
+    to {
+      opacity: 0.35;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mki-tree-node,
+    .mki-tree-node[data-entering],
+    .mki-tree-area[data-entering],
+    .mki-tree-node[data-loading] > .mki-tree-icon,
+    .mki-tree-toggle > svg,
+    .mki-tree-actions-button,
+    .mki-tree-menu,
+    .mki-tree-dialog {
+      transition: none;
+      animation: none;
+    }
+  }
+}

@@ -1,0 +1,281 @@
+<aside class="panel">
+  <demo-page-switch />
+  <header class="panel-header">
+    <h1>Tree acceptance page</h1>
+    <div class="theme" role="group" aria-label="Theme">
+      @for (option of ['system', 'light', 'dark']; track option) {
+        <button
+          type="button"
+          class="demo-button"
+          [attr.aria-pressed]="theme() === option"
+          (click)="setTheme($any(option))"
+        >
+          {{ option === 'system' ? 'System' : option === 'light' ? 'Light' : 'Dark' }}
+        </button>
+      }
+    </div>
+  </header>
+
+  <section>
+    <h2>Data (owned by the page)</h2>
+    <div class="row">
+      <button type="button" class="demo-button" data-test="create-root" (click)="browserTree.requestCreate()">
+        New top-level folder
+      </button>
+      <button type="button" class="demo-button" data-test="add-item" (click)="addItem('reports')">
+        Add an item to Reports
+      </button>
+      <button type="button" class="demo-button" data-test="reset" (click)="reset()">Reset data</button>
+    </div>
+    <div class="row">
+      <label>
+        <input
+          type="checkbox"
+          data-test="fail-next"
+          [checked]="failNextLoad()"
+          (change)="failNextLoad.set(checked($event))"
+        />
+        The next load of "Archive" fails
+      </label>
+    </div>
+  </section>
+
+  <section>
+    <h2>Operations</h2>
+    <div class="row">
+      <button type="button" class="demo-button" data-test="expand-all" (click)="browserTree.expandAll(); navigatorTree.expandAll()">
+        Expand all
+      </button>
+      <button type="button" class="demo-button" data-test="collapse-all" (click)="browserTree.collapseAll(); navigatorTree.collapseAll()">
+        Collapse all
+      </button>
+      <button type="button" class="demo-button" data-test="expand-to" (click)="browserTree.expandTo('Icon-5'); navigatorTree.expandTo('Icon-5')">
+        Expand to "Icon 5"
+      </button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Settings of both trees</h2>
+    <div class="row">
+      <label>
+        Selection
+        <select data-test="selection-mode" (change)="selectionMode.set($any(value($event)))">
+          <option value="none" [selected]="selectionMode() === 'none'">None</option>
+          <option value="single" [selected]="selectionMode() === 'single'">Single</option>
+          <option value="multiple" [selected]="selectionMode() === 'multiple'">Multiple</option>
+        </select>
+      </label>
+      <label>
+        Sort control on
+        <select data-test="sort-scope" (change)="sortScope.set($any(value($event)))">
+          <option value="root" [selected]="sortScope() === 'root'">Root folders</option>
+          <option value="all" [selected]="sortScope() === 'all'">Every folder</option>
+        </select>
+      </label>
+    </div>
+    <div class="row">
+      <label>
+        <input type="checkbox" data-test="readonly" [checked]="readonly()" (change)="readonly.set(checked($event))" />
+        Read-only
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          data-test="inline-rename"
+          [checked]="inlineRename()"
+          (change)="inlineRename.set(checked($event))"
+        />
+        Rename in place (instead of the dialog)
+      </label>
+    </div>
+    <div class="row">
+      <label>
+        Load more
+        <select data-test="load-more-mode" (change)="loadMoreMode.set($any(value($event)))">
+          <option value="auto" [selected]="loadMoreMode() === 'auto'">Automatically</option>
+          <option value="manual" [selected]="loadMoreMode() === 'manual'">With a button</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <section>
+    <h2>Browser</h2>
+    <div class="row">
+      <label>
+        Sticky levels
+        <select data-test="sticky-depth" (change)="stickyDepth.set(+value($event))">
+          @for (depth of [0, 1, 2, 3, 4]; track depth) {
+            <option [value]="depth" [selected]="stickyDepth() === depth">{{ depth === 0 ? 'Off' : depth }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Items
+        <select data-test="items-placement" (change)="itemsPlacement.set($any(value($event)))">
+          <option value="first" [selected]="itemsPlacement() === 'first'">Before subfolders</option>
+          <option value="last" [selected]="itemsPlacement() === 'last'">After subfolders</option>
+        </select>
+      </label>
+      <label>
+        Arrangement
+        <select data-test="arrangement" (change)="arrangement.set($any(value($event)))">
+          <option value="wrap" [selected]="arrangement() === 'wrap'">Wrapping</option>
+          <option value="grid" [selected]="arrangement() === 'grid'">Grid</option>
+          <option value="list" [selected]="arrangement() === 'list'">List</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <section>
+    <h2>Navigator</h2>
+    <div class="row">
+      <label>
+        <input type="checkbox" data-test="lines" [checked]="lines()" (change)="lines.set(checked($event))" />
+        Guide lines
+      </label>
+      <label>
+        <input type="checkbox" data-test="compact" [checked]="compact()" (change)="compact.set(checked($event))" />
+        Compact
+      </label>
+      <label>
+        Long names
+        <select data-test="overflow" (change)="overflow.set($any(value($event)))">
+          <option value="truncate" [selected]="overflow() === 'truncate'">Cut off</option>
+          <option value="scroll" [selected]="overflow() === 'scroll'">Scroll sideways</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <section>
+    <h2>Selection (controlled by the page)</h2>
+    <p class="selection" data-test="selection">{{ selected().length ? selected().join(', ') : 'Nothing selected' }}</p>
+  </section>
+
+  <section>
+    <h2>Event log</h2>
+    <ul class="log" data-test="log">
+      @for (entry of log(); track $index) {
+        <li>{{ entry }}</li>
+      } @empty {
+        <li class="is-empty">No events yet</li>
+      }
+    </ul>
+  </section>
+
+  <section>
+    <h2>Acceptance scenarios</h2>
+    <ol class="scenarios">
+      <li>Browser, "Sticky levels" 3: scroll through Projects / Website / Design. Three headers stay stacked at the top without overlapping; "Icons (level 4)" scrolls away.</li>
+      <li>Collapse "Design" inside "Website", collapse "Website", expand it again: "Design" is still collapsed.</li>
+      <li>Select something, collapse a folder, then press "Add an item to Reports": the new item appears, expansion and selection stay.</li>
+      <li>"Projects" → actions → "New subfolder", confirm without typing: it becomes "New folder (2)", because "New folder" exists.</li>
+      <li>In the same dialog type <code>a/b</code>: the reason is shown and "Create" is disabled.</li>
+      <li>Rename "Reports" to "Reports": no <code>folderRename</code> in the log. Rename it to "website": refused as a duplicate.</li>
+      <li>Expand "Feed" and scroll to its end: one <code>loadMore</code> per page in the log, until "No more items." after 32 items.</li>
+      <li>"Short first page" loads on without scrolling, although two items never fill the view.</li>
+      <li>"Single page" shows no "No more items." notice.</li>
+      <li>"Share" is missing from the menu of the root folders and present everywhere else. "Delete" is disabled for locked folders.</li>
+      <li>"10,000 nodes": scroll fast. The counter stays at a few dozen rows.</li>
+      <li>Keyboard only: <kbd>Tab</kbd> into a tree, arrows to move, <kbd>→</kbd> / <kbd>←</kbd> to expand and collapse, <kbd>Space</kbd> to select, <kbd>Shift</kbd>+<kbd>F10</kbd> for the menu, <kbd>Enter</kbd> to run an action, <kbd>F2</kbd> to rename.</li>
+      <li>Expand "Archive": it fails. "Retry" succeeds and the folder shows its content.</li>
+    </ol>
+  </section>
+</aside>
+
+<main class="page">
+  <section class="card">
+    <h2>Browser: folders with an item area</h2>
+    <p>
+      Items are drawn by a template of the page. The box below scrolls, so sticky headers and paged
+      loading are relative to it.
+    </p>
+    <div class="scroll-box browser-box" data-test="browser-box">
+      <mki-tree
+        #browserTree="mkiTree"
+        mkiTreeDialogs
+        presentation="browser"
+        label="Files, browser"
+        data-test="browser"
+        [class]="browserClass()"
+        [nodes]="nodes()"
+        [actions]="actions"
+        [readonly]="readonly()"
+        [inlineRename]="inlineRename()"
+        [selectionMode]="selectionMode()"
+        [selectedIds]="selected()"
+        [stickyDepth]="stickyDepth()"
+        [itemsPlacement]="itemsPlacement()"
+        [loadMoreMode]="loadMoreMode()"
+        [sortOptions]="sortOptions"
+        [sortValue]="sortOf"
+        [sortScope]="sortScope()"
+        (selectedIdsChange)="selected.set($event)"
+        (activate)="onActivate($event)"
+        (action)="onAction($event)"
+        (folderCreate)="onCreate($event)"
+        (folderRename)="onRename($event)"
+        (sortChange)="onSort($event)"
+        (loadChildren)="onLoadChildren($event)"
+        (loadMore)="onLoadMore($event)"
+      >
+        <ng-template mkiTreeItem let-file>
+          <button type="button" class="file" [attr.data-kind]="file.kind">
+            <span class="file-kind" aria-hidden="true">{{ file.kind }}</span>
+            <span class="file-name">{{ file.name }}</span>
+            <small>{{ file.size }} KB</small>
+          </button>
+        </ng-template>
+      </mki-tree>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Navigator and 10,000 nodes</h2>
+    <div class="pair">
+      <div>
+        <p>The same data, one row per node.</p>
+        <div class="scroll-box navigator-box" data-test="navigator-box">
+          <mki-tree
+            #navigatorTree="mkiTree"
+            mkiTreeDialogs
+            label="Files, navigator"
+            data-test="navigator"
+            [class]="navigatorClass()"
+            [nodes]="nodes()"
+            [actions]="actions"
+            [readonly]="readonly()"
+            [inlineRename]="inlineRename()"
+            [selectionMode]="selectionMode()"
+            [selectedIds]="selected()"
+            [loadMoreMode]="loadMoreMode()"
+            [overflow]="overflow()"
+            [sortOptions]="sortOptions"
+            [sortValue]="sortOf"
+            [sortScope]="sortScope()"
+            (selectedIdsChange)="selected.set($event)"
+            (activate)="onActivate($event)"
+            (action)="onAction($event)"
+            (folderCreate)="onCreate($event)"
+            (folderRename)="onRename($event)"
+            (sortChange)="onSort($event)"
+            (loadChildren)="onLoadChildren($event)"
+            (loadMore)="onLoadMore($event)"
+          />
+        </div>
+      </div>
+      <div>
+        <p>100 folders with 99 files each, virtual scrolling on.</p>
+        <mki-tree class="bulk" label="10,000 nodes" data-test="bulk" virtualScroll [nodes]="bulk" />
+        <p class="readout" data-test="rendered-rows">
+          Rows in the page right now:
+          <strong>{{ renderedRows() || 'scroll to count' }}</strong>
+          of 10,000
+        </p>
+      </div>
+    </div>
+  </section>
+</main>

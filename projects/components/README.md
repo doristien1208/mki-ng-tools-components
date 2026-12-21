@@ -5,6 +5,7 @@ Utility UI components for Angular. The components handle behavior and accessibil
 | Component | Entry point |
 |---|---|
 | Window (floating window manager) | `@mki-ng/components/window` |
+| Tree (folder tree) | `@mki-ng/components/tree`, optional dialogs in `@mki-ng/components/tree/dialogs` |
 
 > The package name is provisional. The package is not published to npm yet.
 
@@ -51,10 +52,38 @@ export class AppComponent {
 
 `NotesComponent` is any component. `data` is type-checked against its inputs, and it can inject `MkiWindowRef` to close itself or read the state of its window.
 
+Show a folder tree. Import `MkiTree` and give it folders; no provider or setting is needed:
+
+```ts
+import { Component } from '@angular/core';
+import { MkiTree, MkiTreeFolder } from '@mki-ng/components/tree';
+
+@Component({
+  selector: 'app-files',
+  imports: [MkiTree],
+  template: `<mki-tree label="Files" [nodes]="folders" />`,
+})
+export class FilesComponent {
+  readonly folders: MkiTreeFolder[] = [
+    {
+      id: 'docs',
+      name: 'Documents',
+      folders: [{ id: 'reports', name: 'Reports', items: [{ id: 'q1', name: 'Q1.pdf' }] }],
+      items: [{ id: 'readme', name: 'Readme.md' }],
+    },
+    { id: 'media', name: 'Media' },
+  ];
+}
+```
+
+The tree never changes your data: it reports what the user does as events. `presentation="browser"` shows folders with an item area instead of the compact navigator.
+
 ## Documentation
 
 - [Window usage guide](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/guides/window.md)
 - [Window behavior specification](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/specs/window.md)
+- [Tree usage guide](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/guides/tree.md)
+- [Tree behavior specification](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/specs/tree.md)
 - [Source code and all documentation](https://github.com/doristien1208/mki-ng-tools-components)
 
 ## License

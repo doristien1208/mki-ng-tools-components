@@ -5,7 +5,7 @@ Utility UI components for Angular. Every component is designed and implemented a
 | Component | Entry point | Status | Documentation |
 |---|---|---|---|
 | Window (floating window manager) | `@mki-ng/components/window` | Implemented, not published yet | [Usage guide](docs/guides/window.md), [specification](docs/specs/window.md) |
-| Tree (folder tree) | — | Specification stage | [Specification](docs/specs/tree.md) |
+| Tree (folder tree) | `@mki-ng/components/tree`, optional dialogs in `@mki-ng/components/tree/dialogs` | Implemented, not published yet | [Usage guide](docs/guides/tree.md), [specification](docs/specs/tree.md) |
 
 > The package name `@mki-ng/components` is provisional and not published to npm yet. The prefix of classes, CSS variables and selectors is always `mki`, whatever the package name.
 
@@ -40,7 +40,7 @@ Add one line to your global CSS (everything: theme variables and every component
 @import '@mki-ng/components/styles/mki.css';
 ```
 
-For Window only, add `node_modules/@mki-ng/components/styles/window.css` to `styles` in `angular.json` instead (it includes the theme variables).
+For one component only, add `node_modules/@mki-ng/components/styles/window.css` or `node_modules/@mki-ng/components/styles/tree.css` to `styles` in `angular.json` instead (each includes the theme variables).
 
 Every rule sits in `@layer mki`, so your own unlayered CSS always wins and overrides need no specificity tricks:
 
@@ -103,9 +103,37 @@ export class NotesComponent {
 }
 ```
 
+### 4. Show your first tree
+
+Import `MkiTree` and give it folders. No provider or setting is needed.
+
+```ts
+import { Component } from '@angular/core';
+import { MkiTree, MkiTreeFolder } from '@mki-ng/components/tree';
+
+@Component({
+  selector: 'app-files',
+  imports: [MkiTree],
+  template: `<mki-tree label="Files" [nodes]="folders" />`,
+})
+export class FilesComponent {
+  readonly folders: MkiTreeFolder[] = [
+    {
+      id: 'docs',
+      name: 'Documents',
+      folders: [{ id: 'reports', name: 'Reports', items: [{ id: 'q1', name: 'Q1.pdf' }] }],
+      items: [{ id: 'readme', name: 'Readme.md' }],
+    },
+    { id: 'media', name: 'Media' },
+  ];
+}
+```
+
+This shows a navigator: one indented row per folder and item, every folder expanded, with keyboard navigation. Add `presentation="browser"` for folders with an item area. The tree never changes your data: it reports what the user does as events.
+
 ### Next steps
 
-The [Window usage guide](docs/guides/window.md) covers everything:
+The [Window usage guide](docs/guides/window.md) covers everything about windows:
 
 - The API of the open options and the window reference (close result, close guards, title, pinning)
 - Placing the host layer yourself: boundary, reserved insets, dock position, scopes
@@ -115,6 +143,18 @@ The [Window usage guide](docs/guides/window.md) covers everything:
 - Styling: classes, `data-*` attributes, CSS variables, light and dark themes, and the rules to add when the stylesheet is not loaded
 - Keyboard interaction (`F6` switches windows, arrow keys move, `Alt` + arrow keys resize) and accessibility
 - Recipes, supported scope (which API stays compatible) and known limitations
+
+The [Tree usage guide](docs/guides/tree.md) covers everything about trees:
+
+- Nested and flat data, your own fields, and what the tree keeps across data updates
+- The two presentations: navigator and browser
+- Every input, event and method; controlling expansion and selection yourself; lazy children
+- Actions with their own conditions, and creating and renaming folders: the optional default dialogs, renaming in place, or your own user interface, with replaceable name rules
+- Paged loading, sticky headers, sorting, virtual scrolling for large trees
+- Template slots for items, headers, the empty state and icons
+- Settings for the application or a part of it with `provideMkiTreeConfig()`, including every displayed text
+- Styling: classes, `data-*` attributes, CSS variables, and the rules to add when the stylesheet is not loaded
+- Keyboard interaction and accessibility, supported scope and known limitations
 
 ## Development
 
@@ -128,7 +168,7 @@ npm install
 npm start
 ```
 
-`npm start` starts the demo app (`projects/demo`). It is also the manual acceptance page and walks through the 13 scenarios of section 8 of the specification.
+`npm start` starts the demo app (`projects/demo`). It is also the manual acceptance page: it has one page per component, and each page walks through the scenarios of section 8 of that component's specification.
 
 ```bash
 npm test

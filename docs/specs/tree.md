@@ -1,6 +1,6 @@
 # Tree (folder tree) behavior specification
 
-> Status: Draft | Requirement ID prefix: `T`
+> Status: Draft (implemented, see `projects/components/tree`) | Requirement ID prefix: `T`
 
 ## 1. Purpose and scope
 
@@ -129,49 +129,74 @@ The component neither owns nor changes the data. Every change is handed to the a
 
 ## 4. Settings
 
+"Global" means `provideMkiTreeConfig()`, which works at every injector level (application, route, component). "Instance" means an input of `<mki-tree>`. An instance value wins over the config.
+
 | Setting | Level | Default | Description |
 |---|---|---|---|
+| `presentation` | Instance | `nav` | Navigator or browser |
 | `initialExpansion` | Global / instance | All expanded | Initial expansion state |
+| `expandedIds` | Instance | Not set (uncontrolled) | The expanded folders, when the application controls them |
 | `selectionMode` | Instance | None | Selection mode |
+| `selectedIds` | Instance | Not set (uncontrolled) | The selected nodes, when the application controls them |
+| `selectable` | Instance | All nodes | Which nodes can be selected |
 | `actions` | Instance | None | Action list with the conditions of each action |
 | `readonly` | Instance | No | Turns off every action |
+| `inlineRename` | Instance | No | Renames in place instead of asking for a dialog |
 | `itemsPlacement` | Global / instance | Items first | Order of the item area and the subfolders |
 | `stickyDepth` | Global / instance | 0 | Number of sticky header levels |
-| `loadMoreMargin` | Global / instance | To be decided | Distance at which loading is triggered in advance |
+| `loadMoreMargin` | Global / instance | 200 px | Distance at which loading is triggered in advance |
 | `loadMoreMode` | Global / instance | Automatic | Automatic or manual loading |
-| `sortOptions` / `sortScope` | Instance | None / root only | Sort options and the levels where they appear |
+| `sortOptions` / `sortValue` / `sortScope` | Instance | None / none / root only | Sort options, the current value, and the levels where the control appears |
 | `nameValidators` | Global / instance | The three built-in ones | Name validators |
 | `nameComparison` | Global / instance | Case-insensitive | How duplicate names are compared |
 | `duplicateStrategy` | Global / instance | See T-67 | How duplicates are handled |
-| `defaultFolderName` | Global | Built-in text | Name used when none is entered |
+| `defaultFolderName` | Global | `New folder` | Name used when none is entered |
 | `overflow` | Instance | Truncate | What happens to long names in the navigator |
-| `virtualScroll` | Instance | No | Whether virtual scrolling is on |
-| `labels` | Global | Built-in texts | Every displayed text |
+| `virtualScroll` / `virtualRowHeight` | Instance | No / 32 px | Whether virtual scrolling is on (navigator only), and the height of a row while it is |
+| `label` | Instance | None | Accessible name of the tree |
+| `labels` | Global | Built-in English texts | Every displayed text |
 
 ## 5. Style contract
 
+Every row is a direct child of the list; nothing is nested. The level of a row is the CSS variable `--mki-tree-level`, which the stylesheet turns into indentation.
+
 Classes (parts):
 
-- `mki-tree`, `mki-tree-node`, `mki-tree-header`, `mki-tree-toggle`, `mki-tree-icon`, `mki-tree-label`, `mki-tree-actions`
-- `mki-tree-items`, `mki-tree-children`, `mki-tree-empty`, `mki-tree-loading`, `mki-tree-end`, `mki-tree-sort`
+- `mki-tree` (the component), `mki-tree-list` (the element with the `tree` role that holds the rows)
+- Rows: `mki-tree-node` (a folder, an item or a status row), `mki-tree-header` (also on a folder row), `mki-tree-area` (the item area of a folder in the browser)
+- Inside a row: `mki-tree-toggle`, `mki-tree-icon`, `mki-tree-label`, `mki-tree-sort`, `mki-tree-actions`, `mki-tree-actions-button`, `mki-tree-rename`, `mki-tree-rename-error`
+- Inside an item area: `mki-tree-items`, `mki-tree-item`, `mki-tree-item-button` (the default look of an item), `mki-tree-empty`
+- Loading and paging: `mki-tree-loading`, `mki-tree-error`, `mki-tree-retry`, `mki-tree-more`, `mki-tree-more-button`, `mki-tree-end`, `mki-tree-sentinel` (the invisible marker whose visibility triggers loading)
+- Action menu (drawn in an overlay outside the tree): `mki-tree-menu-pane`, `mki-tree-menu`, `mki-tree-menu-item`
+- Default dialogs (drawn in an overlay outside the tree): `mki-tree-dialog-pane`, `mki-tree-dialog-backdrop`, `mki-tree-dialog`, `mki-tree-dialog-form`, `mki-tree-dialog-title`, `mki-tree-dialog-field`, `mki-tree-dialog-label`, `mki-tree-dialog-input`, `mki-tree-dialog-message`, `mki-tree-dialog-actions`, `mki-tree-dialog-button`
+- `mki-tree-live` (the visually hidden region that announces state changes)
 
-Classes (modifiers):
+`mki-tree-children`, listed in the draft, does not exist: a wrapper around the children of a folder would mean nested rendering (T-12).
 
-- `mki-tree-browser`, `mki-tree-nav` (presentation)
+Classes (modifiers), set by the application on `<mki-tree>` except for the first group:
+
+- `mki-tree-browser`, `mki-tree-nav` (presentation; written by the component)
 - `mki-tree-compact` (density), `mki-tree-lines` (indentation guide lines)
-- `mki-tree-items-wrap`, `mki-tree-items-grid`, `mki-tree-items-list` (arrangement of the item area)
+- `mki-tree-items-wrap`, `mki-tree-items-grid`, `mki-tree-items-list` (arrangement of the item area; wrapping is the default, so its class is optional)
 
-State attributes:
+State attributes (boolean states are expressed by presence):
 
-- Node: `data-kind` (`folder` / `item`), `data-level`, `data-expanded`, `data-selected`, `data-loading`, `data-error`
-- Header: `data-sticky`
+- The component: `data-overflow` (`truncate` / `scroll`, navigator), `data-readonly`, `data-virtual`
+- Row: `data-kind` (`folder` / `item` / `status`), `data-level`, `data-expanded`, `data-selected`, `data-loading`, `data-error`, `data-entering` (revealed by the last expansion, until its animation ends), `data-editing` (being renamed in place)
+- Header: `data-sticky` (within the sticky depth), `data-stuck` (currently held at the top)
+- Item in an item area: `data-selected`
+- Menu entry: `data-key`, `data-variant`, `aria-disabled`
+- Dialog: `data-mode` (`create` / `rename`); its message: `data-kind` (`hint` / `error`); its buttons: `data-action` (`confirm` / `cancel`)
 
-CSS variables (excerpt, completed during implementation):
+CSS variables:
 
-- `--mki-tree-indent`, `--mki-tree-row-height`, `--mki-tree-gap`
-- `--mki-tree-header-bg`, `--mki-tree-line-color`, `--mki-tree-accent`
+- `--mki-tree-indent`, `--mki-tree-row-height`, `--mki-tree-gap`, `--mki-tree-padding`
+- `--mki-tree-fg`, `--mki-tree-muted`, `--mki-tree-accent`, `--mki-tree-hover-bg`, `--mki-tree-selected-bg`
+- `--mki-tree-header-bg`, `--mki-tree-line-color`, `--mki-tree-sticky-z`
 - `--mki-tree-items-max-height`, `--mki-tree-item-min-width`
+- `--mki-tree-menu-bg`, `--mki-tree-menu-min-width`, `--mki-tree-dialog-width`
 - `--mki-tree-level` (written by the behavior layer, used to compute the indentation)
+- `--mki-tree-row-height` is also written by the behavior layer while virtual scrolling is on, from `virtualRowHeight`
 
 ## 6. Accessibility
 
@@ -220,7 +245,46 @@ Possible later options: moving and reordering by drag and drop, search filtering
 
 ## 10. Open questions
 
-- The default value of `loadMoreMargin`.
-- The character set of the built-in "characters forbidden by file systems" validator.
-- The format of the automatic sequence number.
-- How the browser handles item areas of varying height when virtual scrolling is on.
+### 10.1 Decided (settled during implementation, may still change)
+
+The four items listed originally:
+
+- **Default value of `loadMoreMargin`**: 200 px. It is applied as the bottom margin of the visibility detection, relative to the nearest ancestor that scrolls (the viewport when there is none).
+- **Characters forbidden by file systems**: `\ / : * ? " < > |` and the control characters (U+0000 to U+001F, U+007F), the set Windows refuses, which contains what macOS and Linux refuse. `nameForbiddenCharacters(characters)` takes another set. The maximum length of `nameMaxLength()` is 255, counted in characters (code points), the limit of one path segment on common file systems.
+- **Format of the automatic sequence number**: `Name (2)`, starting at 2 and taking the lowest free number, the convention of desktop file managers. `appendSequence({ format, start })` changes both.
+- **Item areas of varying height with virtual scrolling**: virtual scrolling applies to the navigator only, where every row has the same height (`virtualRowHeight`, default 32 px). The browser ignores `virtualScroll`: its item areas vary in height, and the CDK strategy for rows of unknown height is experimental, which the library does not build on. The browser has paged loading (T-80) and `--mki-tree-items-max-height` for large folders instead.
+
+Decisions made during implementation:
+
+- **One component, two presentations**: `<mki-tree>` with `presentation` (`nav` by default, or `browser`), not two components. Both share the same core, inputs, events and keyboard handling.
+- **What a row is (T-11, T-12)**: the visible list has four kinds of entries, all rendered as siblings: a folder, an item (navigator), the item area of a folder (browser) and a status row (loading, error, "load more", end). An item area is one entry whatever the number of items in it.
+- **Controlled and uncontrolled (T-21, T-41)**: binding `expandedIds` or `selectedIds` makes that state controlled: the tree reports the requested list and shows only what is passed back in. Without the binding the tree manages the state and still reports changes.
+- **How the expansion is stored (T-22, T-24, T-25)**: the initial rule plus the folders that deviate from it. Folders that appear later follow the rule; folders that disappear and come back remember their state. A rule never expands a folder whose children are not loaded yet, and neither does "expand all": expanding 500 unloaded folders at once would send 500 requests.
+- **Lazy children (T-30 to T-32)**: a folder with `lazy: true`. The first expansion emits `loadChildren` with the node and a `fail()` callback. Success is expressed by the data: the application provides the children and drops the flag. Retrying emits the event again. A folder that is expanded from the start (controlled state) requests its children right after the first rendering, not during it.
+- **Clicking a node (T-20, T-40, T-43)**: a click selects where selection applies to the node, and otherwise expands or collapses a folder. The expand control and a double click always expand or collapse. `Ctrl` or `Command` adds or removes, `Shift` selects a range in on-screen order from the node selected last. Every click and every confirmation with the keyboard emits `activate`.
+- **Actions (T-50 to T-55)**: on folders only. A folder with at least one available action shows one button that opens a menu; the menu is drawn in a CDK overlay, has an explicit open state and closes on a choice, `Escape`, `Tab` or a press outside. `when` returns `true`, `false` / `'hidden'` or `'disabled'`; a disabled action stays in the menu. Conditions are evaluated when the actions, the node or `readonly` change and again when the menu opens, so a condition that reads other application state needs a new `actions` array to refresh the button.
+- **From an action to creating or renaming (T-60)**: an action may declare `intent: 'create'` or `intent: 'rename'`. Choosing it emits `action` and then starts that flow (`createRequest`, `renameRequest` or renaming in place). The tree still has no rule for any action key. `F2` starts the first available action with the `rename` intent.
+- **Submitting names (T-63 to T-68)**: whoever asks for the name (the default dialogs, renaming in place, a dialog of the application) submits it with `submitCreate()` / `submitRename()`, and can check it while the user types with `checkName()`. The order is: trim, default name (creating only), unchanged (renaming only), validators, duplicate strategy, validators again when the strategy changed the name. Duplicates are compared with the sibling folders only, not with items.
+- **Default dialogs (T-61, T-62)**: the directive `mkiTreeDialogs` from `@mki-ng/components/tree/dialogs`, placed on `<mki-tree>`. It uses `@angular/cdk/dialog` and only the public API of the tree. The bundle of the tree has no reference to it (checked on the build output).
+- **Renaming in place (T-69)**: `Enter` submits, `Escape` cancels, leaving the field submits a valid name and drops a refused one. A refused name keeps the field open and shows the reason.
+- **Empty state (T-73)**: without a template, the default text is shown for a folder that contains nothing at all. With a template, it is shown for every folder without items, including folders that only contain subfolders.
+- **Paged loading (T-80 to T-85)**: the tree marks a request as running from the moment it emits `loadMore` until the application reports the end (the `loading` flag going back to `false`, new items, or `hasMore` becoming `false`). A request that ends without new items switches that folder to the manual "load more" control, so a failing request is not repeated forever. The end notice counts the pages the tree itself saw arriving. In the navigator a paged folder ends with a status row.
+- **Sticky headers (T-90 to T-93)**: rows are siblings, so CSS alone cannot release a header at the end of its folder. The behavior layer writes `position: sticky`, the offset (the measured heights of the sticky headers above) and the stacking order as inline styles, moves a header out when the end of its folder passes, and measures again when a header or the list changes size. Browser presentation only. Sticky positioning is relative to the nearest ancestor that scrolls or clips; an ancestor with `overflow: hidden` between the tree and the box that actually scrolls stops it.
+- **Sorting (T-100 to T-104)**: a native `select` per folder. `sortValue` is one key for every folder or a function of the folder; `sortScope` is `'root'`, `'all'`, a number of levels or a function.
+- **Animation (T-26)**: the rows revealed by an expansion get `data-entering` and the stylesheet fades them in. Collapsing is not animated: the rows leave the list at once.
+- **Input (T-03 to T-05)**: identifiers are `string | number`, and `1` differs from `'1'`. The input counts as flat when no entry has a `folders` or `items` array and at least one has a `parentId` property. Of two nodes with the same identifier the first one wins and a warning is logged in development mode. Flat items without a parent folder are left out. `folders` and `items` are typed without empty values, so application code can work with them; at run time empty entries are skipped.
+- **Accessibility (section 6)**: status rows are tree items, so they are reachable and announced in place. An item area is a `group` named after its folder; `Tab` on a header moves into it and `Escape` back to the header. `Shift`+`F10` and the menu key open the action menu. With virtual scrolling the list itself is the tab stop while focus is outside the tree, because the row that would be may not be rendered. A key acts on the current state of its row, not on the rendered one: with coalesced or zoneless change detection a second key can arrive before the first one is on screen.
+- **Without the stylesheet**: rendering, expanding, selection, the keyboard, paged loading, virtual scrolling and sticky headers keep working, because none of them reads a style rule; tests check rendering, expanding, paged loading, virtual scrolling and sticky headers with the stylesheet disabled. Missing are indentation, the single-line names of the navigator, the arrangement of item areas and the appearance of the action menu and the dialogs.
+- **Public scope**: 52 exported symbols for the tree and 1 for the dialogs, snapshots in `projects/components/tree/public-api.golden.ts` and `projects/components/tree/dialogs/public-api.golden.ts`. The core, the row component and the config token are internal. Aliases that only name a piece of another type (the kind of a node, the icon of an action, a parent identifier) are written inline instead of being exported. `labels` is a public read-only member of the tree, so add-ons show the same texts.
+- **No experimental Angular API**: `effect()` and `afterNextRender()` are developer preview in Angular 19, so inputs are synchronized in lifecycle hooks.
+
+### 10.2 Not decided yet
+
+- Virtual scrolling for the browser presentation (see above).
+- Whether collapsing should be animated, which needs the rows to stay until the animation ends.
+- Actions on items. Currently only folders have actions; an item template can offer its own controls.
+- Whether an action menu should also open on a secondary click or a long press.
+- Right-to-left layouts are not verified: the stylesheet uses logical properties, but the expand control and the left and right arrow keys are not mirrored.
+- Server-side rendering is not verified (the code does not access global objects directly, and measuring, visibility detection and the action menu are skipped outside a browser, but SSR has never been run).
+- Sticky headers are tested inside a scrolling box, not with the page itself scrolling.
+- The npm package name (provisionally `@mki-ng/components`).

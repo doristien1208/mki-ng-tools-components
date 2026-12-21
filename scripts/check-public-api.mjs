@@ -21,6 +21,18 @@ const ENTRY_POINTS = [
     snapshot: 'projects/components/window/public-api.golden.ts',
     constant: 'WINDOW_PUBLIC_API',
   },
+  {
+    name: '@mki-ng/components/tree',
+    entry: 'projects/components/tree/public-api.ts',
+    snapshot: 'projects/components/tree/public-api.golden.ts',
+    constant: 'TREE_PUBLIC_API',
+  },
+  {
+    name: '@mki-ng/components/tree/dialogs',
+    entry: 'projects/components/tree/dialogs/public-api.ts',
+    snapshot: 'projects/components/tree/dialogs/public-api.golden.ts',
+    constant: 'TREE_DIALOGS_PUBLIC_API',
+  },
 ];
 
 function kindOf(symbol) {
