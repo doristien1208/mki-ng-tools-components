@@ -112,3 +112,30 @@
 .file small {
   color: var(--mki-color-muted);
 }
+
+.file-star {
+  padding: 0.15rem 0.5rem;
+  font: inherit;
+  font-size: 0.75rem;
+  color: inherit;
+  background: var(--mki-color-surface);
+  border: 1px solid var(--mki-color-border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.file-star:focus-visible {
+  outline: 2px solid var(--mki-color-accent);
+  outline-offset: 1px;
+}
+
+.page-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--mki-color-accent);
+}

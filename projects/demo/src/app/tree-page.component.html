@@ -97,6 +97,15 @@
           <option value="manual" [selected]="loadMoreMode() === 'manual'">With a button</option>
         </select>
       </label>
+      <label>
+        <input
+          type="checkbox"
+          data-test="icon-template"
+          [checked]="iconTemplate()"
+          (change)="iconTemplate.set(checked($event))"
+        />
+        Icons from a template of the page
+      </label>
     </div>
   </section>
 
@@ -124,6 +133,14 @@
           <option value="wrap" [selected]="arrangement() === 'wrap'">Wrapping</option>
           <option value="grid" [selected]="arrangement() === 'grid'">Grid</option>
           <option value="list" [selected]="arrangement() === 'list'">List</option>
+        </select>
+      </label>
+      <label>
+        Item
+        <select data-test="item-template" (change)="itemTemplate.set($any(value($event)))">
+          <option value="card" [selected]="itemTemplate() === 'card'">Template: one button</option>
+          <option value="star" [selected]="itemTemplate() === 'star'">Template: name and a star button</option>
+          <option value="default" [selected]="itemTemplate() === 'default'">No template</option>
         </select>
       </label>
     </div>
@@ -182,6 +199,8 @@
       <li>"10,000 nodes": scroll fast. The counter stays at a few dozen rows.</li>
       <li>Keyboard only: <kbd>Tab</kbd> into a tree, arrows to move, <kbd>→</kbd> / <kbd>←</kbd> to expand and collapse, <kbd>Space</kbd> to select, <kbd>Shift</kbd>+<kbd>F10</kbd> for the menu, <kbd>Enter</kbd> to run an action, <kbd>F2</kbd> to rename.</li>
       <li>Expand "Archive": it fails. "Retry" succeeds and the folder shows its content.</li>
+      <li>Item "Template: name and a star button": the star logs <code>star</code> only, without <code>activate</code> and without selecting. The name activates and selects. With "Template: one button" and "No template" the whole item activates.</li>
+      <li>"Icons from a template of the page" with item "No template": folders and items of both trees show the icons of the page.</li>
     </ol>
   </section>
 </aside>
@@ -222,13 +241,31 @@
         (loadChildren)="onLoadChildren($event)"
         (loadMore)="onLoadMore($event)"
       >
-        <ng-template mkiTreeItem let-file>
-          <button type="button" class="file" [attr.data-kind]="file.kind">
-            <span class="file-kind" aria-hidden="true">{{ file.kind }}</span>
-            <span class="file-name">{{ file.name }}</span>
-            <small>{{ file.size }} KB</small>
-          </button>
-        </ng-template>
+        @switch (itemTemplate()) {
+          @case ('card') {
+            <ng-template mkiTreeItem let-file>
+              <button type="button" class="file" [attr.data-kind]="file.kind">
+                <span class="file-kind" aria-hidden="true">{{ file.kind }}</span>
+                <span class="file-name">{{ file.name }}</span>
+                <small>{{ file.size }} KB</small>
+              </button>
+            </ng-template>
+          }
+          @case ('star') {
+            <!-- No wrapper: the name and the button are both direct children of the item. -->
+            <ng-template mkiTreeItem let-file>
+              <span class="file-name">{{ file.name }}</span>
+              <button type="button" class="file-star" [attr.aria-label]="'Star ' + file.name" (click)="onStar(file.name)">
+                Star
+              </button>
+            </ng-template>
+          }
+        }
+        @if (iconTemplate()) {
+          <ng-template mkiTreeIcon let-kind="kind" let-expanded="expanded">
+            <span class="page-icon" [attr.data-kind]="kind">{{ kind === 'item' ? 'i' : expanded ? '-' : '+' }}</span>
+          </ng-template>
+        }
       </mki-tree>
     </div>
   </section>
@@ -264,7 +301,13 @@
             (sortChange)="onSort($event)"
             (loadChildren)="onLoadChildren($event)"
             (loadMore)="onLoadMore($event)"
-          />
+          >
+            @if (iconTemplate()) {
+              <ng-template mkiTreeIcon let-kind="kind" let-expanded="expanded">
+                <span class="page-icon" [attr.data-kind]="kind">{{ kind === 'item' ? 'i' : expanded ? '-' : '+' }}</span>
+              </ng-template>
+            }
+          </mki-tree>
         </div>
       </div>
       <div>

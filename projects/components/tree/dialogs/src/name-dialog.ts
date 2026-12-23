@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { MkiTree, MkiTreeId, MkiTreeNameResult } from '@mki-ng/components/tree';
 
-/** What the dialog needs to know. */
+/** @internal What the dialog needs to know. */
 export interface TreeNameDialogData {
   readonly tree: MkiTree;
   readonly mode: 'create' | 'rename';
@@ -25,6 +25,7 @@ export interface TreeNameDialogData {
 let nextDialogId = 0;
 
 /**
+ * @internal
  * The default dialog that asks for a folder name. It owns no rule: every check goes through
  * the tree, so the dialog, renaming in place and an application's own dialog all agree.
  */

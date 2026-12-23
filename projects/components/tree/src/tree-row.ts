@@ -31,6 +31,9 @@ export const MKI_TREE = new InjectionToken<MkiTree>('MKI_TREE');
 /** Controls inside a row that keep their own pointer behaviour. */
 const INTERACTIVE = 'button, a[href], input, select, textarea, [contenteditable]';
 
+/** Controls that can be an item of an item area themselves. */
+const ITEM_CONTROL = 'button, a[href]';
+
 /**
  * @internal
  * Marks the end of a paged list. The tree requests the next page when it comes into view.
@@ -196,16 +199,20 @@ export class MkiTreeSentinel implements AfterViewInit, OnDestroy {
               <div
                 class="mki-tree-item"
                 [attr.data-selected]="context.selected ? '' : null"
-                (click)="tree._activateNode(context.node, $event)"
+                (click)="onItemClick(context.node, $event)"
               >
                 @if (tree._itemTemplate(); as item) {
                   <ng-container *ngTemplateOutlet="item.template; context: context" />
                 } @else {
                   <button type="button" class="mki-tree-item-button">
                     <span class="mki-tree-icon" aria-hidden="true">
-                      <svg viewBox="0 0 16 16" width="16" height="16" focusable="false">
-                        <path d="M3.5 1.5h6l3 3v10h-9zM9.5 1.5v3h3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
-                      </svg>
+                      @if (tree._iconTemplate(); as icon) {
+                        <ng-container *ngTemplateOutlet="icon.template; context: itemIconContexts()[$index]" />
+                      } @else {
+                        <svg viewBox="0 0 16 16" width="16" height="16" focusable="false">
+                          <path d="M3.5 1.5h6l3 3v10h-9zM9.5 1.5v3h3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
+                        </svg>
+                      }
                     </span>
                     <span class="mki-tree-label">{{ context.node.name }}</span>
                   </button>
@@ -355,6 +362,13 @@ export class MkiTreeRow implements DoCheck, AfterViewChecked, OnDestroy {
     return row.items.map((node) => this.#itemContextOf(node, row.selectedItems.includes(node.id)));
   });
 
+  /** Icon contexts of the items of an item area, in the order of `itemContexts`. */
+  protected readonly itemIconContexts = computed<readonly MkiTreeIconContext[]>(() =>
+    this.row().items.map((node) =>
+      Object.freeze({ $implicit: node, kind: node.kind, expanded: false }),
+    ),
+  );
+
   protected readonly emptyContext = computed<MkiTreeEmptyContext>(() => {
     const node = this.row().node;
     return Object.freeze({ $implicit: node.data, node });
@@ -415,6 +429,25 @@ export class MkiTreeRow implements DoCheck, AfterViewChecked, OnDestroy {
     } else {
       this.tree._activateNode(row.node, event);
     }
+  }
+
+  /**
+   * A click inside an item of an item area. A control inside the item handles the click
+   * itself, unless that control is the item: a button or a link that is its only element.
+   */
+  protected onItemClick(node: MkiTreeNode, event: MouseEvent): void {
+    const item = event.currentTarget as HTMLElement;
+    const control = (event.target as Element | null)?.closest?.(INTERACTIVE);
+    if (control && control !== item && item.contains(control)) {
+      const isItem =
+        control.parentElement === item &&
+        item.childElementCount === 1 &&
+        control.matches(ITEM_CONTROL);
+      if (!isItem) {
+        return;
+      }
+    }
+    this.tree._activateNode(node, event);
   }
 
   protected onDoubleClick(event: MouseEvent): void {

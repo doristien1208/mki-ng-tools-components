@@ -5,6 +5,7 @@ import {
   MkiTreeAction,
   MkiTreeActionEvent,
   MkiTreeCreateEvent,
+  MkiTreeIconTemplate,
   MkiTreeId,
   MkiTreeItemTemplate,
   MkiTreeItemsPlacement,
@@ -37,13 +38,15 @@ import {
 
 type Theme = 'system' | 'light' | 'dark';
 type Arrangement = 'wrap' | 'grid' | 'list';
+/** What draws an item of the browser: a template of the page, or the tree itself. */
+type ItemTemplate = 'card' | 'star' | 'default';
 
 /** How long the pretend server takes to answer. */
 const DELAY = 700;
 
 @Component({
   selector: 'demo-tree-page',
-  imports: [MkiTree, MkiTreeDialogs, MkiTreeItemTemplate, PageSwitchComponent],
+  imports: [MkiTree, MkiTreeDialogs, MkiTreeIconTemplate, MkiTreeItemTemplate, PageSwitchComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './tree-page.component.html',
   styleUrls: ['./window-page.component.css', './tree-page.component.css'],
@@ -79,6 +82,8 @@ export class TreePageComponent {
   protected readonly stickyDepth = signal(3);
   protected readonly itemsPlacement = signal<MkiTreeItemsPlacement>('first');
   protected readonly arrangement = signal<Arrangement>('grid');
+  protected readonly itemTemplate = signal<ItemTemplate>('card');
+  protected readonly iconTemplate = signal(false);
   protected readonly loadMoreMode = signal<MkiTreeLoadMoreMode>('auto');
   protected readonly sortScope = signal<MkiTreeSortScope>('root');
   protected readonly lines = signal(true);
@@ -130,6 +135,11 @@ export class TreePageComponent {
 
   protected onActivate(event: MkiTreeNodeEvent): void {
     this.addLog(`activate: ${event.node.name} (path: ${event.node.path.join(' / ') || 'top level'})`);
+  }
+
+  /** A control inside an item: it does its own thing and does not activate the item. */
+  protected onStar(name: string): void {
+    this.addLog(`star: ${name}`);
   }
 
   protected onAction(event: MkiTreeActionEvent): void {

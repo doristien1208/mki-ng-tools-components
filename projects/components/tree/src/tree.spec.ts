@@ -222,6 +222,62 @@ class SlotsHost extends Recorder {
   readonly slots = signal<{ item?: boolean; header?: boolean; empty?: boolean; icon?: boolean }>({});
 }
 
+type ItemVariant = 'siblings' | 'card' | 'link' | 'nested' | 'field';
+
+/** A browser whose item template has controls in it, arranged in different ways. */
+@Component({
+  imports: [MkiTree, MkiTreeItemTemplate],
+  template: `
+    <mki-tree
+      [nodes]="nodes"
+      presentation="browser"
+      [selectionMode]="selectionMode()"
+      (activate)="on('activate', $event)"
+    >
+      @switch (variant()) {
+        @case ('siblings') {
+          <ng-template mkiTreeItem let-item>
+            <span class="name">{{ item.name }}</span>
+            <button type="button" class="star" (click)="on('star', item.id)">star</button>
+          </ng-template>
+        }
+        @case ('card') {
+          <ng-template mkiTreeItem let-item>
+            <button type="button" class="card"><span class="name">{{ item.name }}</span></button>
+          </ng-template>
+        }
+        @case ('link') {
+          <ng-template mkiTreeItem let-item>
+            <a class="card" href="#item" (click)="$event.preventDefault()">
+              <span class="name">{{ item.name }}</span>
+            </a>
+          </ng-template>
+        }
+        @case ('nested') {
+          <ng-template mkiTreeItem let-item>
+            <div class="wrap">
+              <span class="name">{{ item.name }}</span>
+              <button type="button" class="star" (click)="on('star', item.id)">star</button>
+              <a class="link" href="#more" (click)="$event.preventDefault()">more</a>
+              <input class="field" />
+            </div>
+          </ng-template>
+        }
+        @case ('field') {
+          <ng-template mkiTreeItem let-item>
+            <input class="field" [value]="item.name" />
+          </ng-template>
+        }
+      }
+    </mki-tree>
+  `,
+})
+class ItemControlsHost extends Recorder {
+  readonly nodes = sample();
+  readonly variant = signal<ItemVariant>('siblings');
+  readonly selectionMode = signal<MkiTreeSelectionMode>('none');
+}
+
 // ------------------------------------------------------------------ helpers
 
 interface Harness<T> {
@@ -575,6 +631,14 @@ describe('MkiTree', () => {
         'Readme',
         'Media',
       ]);
+    });
+
+    it('config: a label that is undefined keeps the built-in text', () => {
+      const { host } = setupTree(undefined, [
+        provideMkiTreeConfig({ labels: { retry: undefined, empty: 'Nothing here' } }),
+      ]);
+      expect(host.tree().labels.retry).toBe('Retry');
+      expect(host.tree().labels.empty).toBe('Nothing here');
     });
 
     it('T-22: the default is everything expanded, and the tree config can change the default', () => {
@@ -1349,6 +1413,81 @@ describe('MkiTree', () => {
       expect(row.querySelector('.mki-tree-label')).toBeNull();
     });
 
+    it('T-74: the default item is activated by a click on it', () => {
+      const { fixture, host, root } = setupTree((host) => host.presentation.set('browser'));
+      const button = area(root, 'Guides').querySelector<HTMLElement>('.mki-tree-item-button')!;
+
+      click(button);
+      click(button.querySelector('.mki-tree-label')!);
+      fixture.detectChanges();
+      expect(host.of('activate').map((event) => event.node.id)).toEqual(['intro', 'intro']);
+    });
+
+    it('T-74: a button next to other content keeps its own behavior and does not activate the item', () => {
+      const { fixture, host, root } = setup(ItemControlsHost, (host) => {
+        host.variant.set('siblings');
+        host.selectionMode.set('single');
+      });
+      const item = all(area(root, 'Guides'), '.mki-tree-item')[0];
+      // No wrapper: the name and the button are both direct children of the item.
+      expect(item.childElementCount).toBe(2);
+
+      click(item.querySelector('.star')!);
+      fixture.detectChanges();
+      expect(host.of('star')).toEqual(['intro']);
+      expect(host.of('activate')).toEqual([]);
+      expect(item.hasAttribute('data-selected')).toBeFalse();
+
+      click(item.querySelector('.name')!);
+      fixture.detectChanges();
+      expect(host.of('activate').map((event) => event.node.id)).toEqual(['intro']);
+      expect(item.hasAttribute('data-selected')).toBeTrue();
+    });
+
+    it('T-74: a button or a link that is the only element of the item is the item', () => {
+      for (const variant of ['card', 'link'] as const) {
+        TestBed.resetTestingModule();
+        const { fixture, host, root } = setup(ItemControlsHost, (host) => host.variant.set(variant));
+        const item = all(area(root, 'Guides'), '.mki-tree-item')[1];
+        const card = item.querySelector<HTMLElement>('.card')!;
+        expect(item.childElementCount).withContext(variant).toBe(1);
+
+        click(card);
+        click(card.querySelector('.name')!);
+        fixture.detectChanges();
+        expect(host.of('activate').map((event) => event.node.id))
+          .withContext(variant)
+          .toEqual(['setup', 'setup']);
+      }
+    });
+
+    it('T-74: controls deeper inside an item keep their own behavior', () => {
+      const { fixture, host, root } = setup(ItemControlsHost, (host) => host.variant.set('nested'));
+      const item = all(area(root, 'Guides'), '.mki-tree-item')[0];
+
+      click(item.querySelector('.star')!);
+      click(item.querySelector('.link')!);
+      click(item.querySelector('.field')!);
+      fixture.detectChanges();
+      expect(host.of('star')).toEqual(['intro']);
+      expect(host.of('activate')).toEqual([]);
+
+      click(item.querySelector('.name')!);
+      click(item.querySelector('.wrap')!);
+      fixture.detectChanges();
+      expect(host.of('activate').length).toBe(2);
+    });
+
+    it('T-74: a form field that is the only element of the item is still a control of its own', () => {
+      const { fixture, host, root } = setup(ItemControlsHost, (host) => host.variant.set('field'));
+      const item = all(area(root, 'Guides'), '.mki-tree-item')[0];
+      expect(item.childElementCount).toBe(1);
+
+      click(item.querySelector('.field')!);
+      fixture.detectChanges();
+      expect(host.of('activate')).toEqual([]);
+    });
+
     it('T-71: modifier classes arrange the item area as wrapping, a grid or a list', () => {
       const { fixture, host, root } = setupTree((host) => host.presentation.set('browser'));
       const list = area(root, 'Guides').querySelector<HTMLElement>('.mki-tree-items')!;
@@ -1959,6 +2098,25 @@ describe('MkiTree', () => {
       click(all(root, '.mki-tree-header')[1]);
       fixture.detectChanges();
       expect(icons()[1]).toBe('folder:guides:false');
+    });
+
+    it('T-110: the icon template also replaces the icon of the default item in an item area', () => {
+      const { fixture, host, root } = setup(SlotsHost, (host) => host.slots.set({ icon: true }));
+      const buttons = (): HTMLElement[] => all(area(root, 'Guides'), '.mki-tree-item-button');
+
+      expect(buttons().map((button) => text(button.querySelector('.mki-tree-icon .own-icon')))).toEqual([
+        'item:intro:false',
+        'item:setup:false',
+      ]);
+      expect(buttons()[0].querySelector('svg')).toBeNull();
+      expect(buttons()[0].querySelector('.mki-tree-icon')!.getAttribute('aria-hidden')).toBe('true');
+      // The same template serves the folders of the same tree.
+      expect(text(all(root, '.mki-tree-header .mki-tree-icon .own-icon')[0])).toBe('folder:docs:true');
+
+      host.slots.set({});
+      fixture.detectChanges();
+      expect(buttons()[0].querySelector('.mki-tree-icon svg')).not.toBeNull();
+      expect(root.querySelector('.own-icon')).toBeNull();
     });
 
     it('T-111: within a folder, subfolders come before items', () => {

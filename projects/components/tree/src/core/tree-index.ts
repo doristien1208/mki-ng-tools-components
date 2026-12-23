@@ -3,6 +3,7 @@ import { MkiTreeId, MkiTreeNode, MkiTreeNodes, MkiTreePaging, TreeNodeKind } fro
 const NO_PATH: readonly MkiTreeId[] = Object.freeze([]);
 
 /**
+ * @internal
  * Resolves ancestor paths against the newest index.
  *
  * Paths are computed on demand and without recursion, so a very deep tree costs neither memory
@@ -65,7 +66,7 @@ class TreeNode implements MkiTreeNode {
   }
 }
 
-/** One node of the index with its place in the structure. */
+/** @internal One node of the index with its place in the structure. */
 export interface TreeIndexEntry {
   readonly node: MkiTreeNode;
   readonly parent: TreeIndexEntry | null;
@@ -76,6 +77,7 @@ export interface TreeIndexEntry {
   readonly paging: MkiTreePaging | null;
 }
 
+/** @internal Every node of a tree, by structure and by identifier. */
 export interface TreeIndex {
   readonly roots: readonly TreeIndexEntry[];
   readonly byId: ReadonlyMap<MkiTreeId, TreeIndexEntry>;
@@ -127,6 +129,7 @@ function isFlat(list: readonly unknown[]): boolean {
 }
 
 /**
+ * @internal
  * Builds the node index from nested or flat input. The input is only read, never changed.
  *
  * Passing the previous index keeps the snapshot of every node that did not change, so the

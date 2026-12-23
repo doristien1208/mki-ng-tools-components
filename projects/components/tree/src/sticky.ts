@@ -1,6 +1,6 @@
 import { findScrollParent } from './scroll';
 
-/** A header that may stay in view, and the first row after its folder. */
+/** @internal A header that may stay in view, and the first row after its folder. */
 export interface TreeStickyTarget {
   readonly element: HTMLElement;
   readonly level: number;
@@ -20,6 +20,7 @@ interface Entry extends TreeStickyTarget {
 }
 
 /**
+ * @internal
  * Keeps the headers of the first levels in view while their folder scrolls by.
  *
  * The rows of the tree are siblings, so `position: sticky` alone would keep a header in view

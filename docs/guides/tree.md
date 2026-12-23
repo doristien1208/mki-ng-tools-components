@@ -772,7 +772,7 @@ Four parts of the tree can be replaced with a template. Put the `ng-template` in
 | `mkiTreeItem` | An item: the content of an item in the item area of the browser, or of an item row in the navigator | `$implicit`: your item object; `node`; `folder`: your folder object; `path`; `selected` |
 | `mkiTreeHeader` | The whole content of a folder row: expand control, icon, name, sort control and action button | `$implicit`: your folder object; `node`; `level`; `expandable`; `expanded`; `selected`; `loading`; `error`; `hasActions`; `toggle()`; `openActions(anchor)` |
 | `mkiTreeEmpty` | The empty state of the browser | `$implicit`: your folder object; `node` |
-| `mkiTreeIcon` | The icon of folder and item rows | `$implicit`: the node; `kind`; `expanded` |
+| `mkiTreeIcon` | The icon of a folder row, of an item row in the navigator and of the default item in an item area of the browser | `$implicit`: the node; `kind`; `expanded` |
 
 The example of [section 5](#5-navigator-and-browser) shows an item template. The other three:
 
@@ -827,7 +827,7 @@ export class CustomTreeComponent {
 }
 ```
 
-- **Items.** A click anywhere in your item activates and selects it; controls inside it (buttons, links, fields) keep their own behavior. Make the item focusable yourself, for example by using a `button`: inside an item area the focus order is the order of your template.
+- **Items.** A click anywhere in your item activates and selects it; controls inside it (buttons, links, fields, editable elements) keep their own behavior and do not activate the item. Make the item focusable yourself: inside an item area the focus order is the order of your template. The usual way is a template that is one `<button>` (or one `<a href>`): a button or link that is the only element of the item is the item itself, so a click on it activates the item. As soon as the template has a second element next to it, or the button sits deeper inside, every button is a control of its own; a click on the rest of the item still activates it.
 - **Headers.** The row stays the tree item: it keeps its role, its states and the keyboard handling. Your template decides what is in it. `toggle()` expands or collapses the folder and `openActions(anchor)` opens the action menu at the given element.
 - **Empty state.** Without a template, "This folder is empty." is shown in a folder that contains nothing at all. With a template, it is shown in every folder without items, also when the folder has subfolders.
 

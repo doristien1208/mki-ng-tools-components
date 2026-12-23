@@ -1,4 +1,5 @@
 /**
+ * @internal
  * The nearest ancestor that scrolls or clips its content vertically, or `null` when that is
  * the viewport. Sticky positioning and visibility detection are both relative to it.
  */
@@ -18,7 +19,7 @@ export function findScrollParent(element: Element): HTMLElement | null {
   return null;
 }
 
-/** The first element inside `root` that takes keyboard focus. */
+/** @internal The first element inside `root` that takes keyboard focus. */
 export function firstFocusable(root: HTMLElement): HTMLElement | null {
   const candidates = root.querySelectorAll<HTMLElement>(
     'a[href], button, input, select, textarea, [tabindex], [contenteditable]',

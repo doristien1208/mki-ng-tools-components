@@ -109,16 +109,28 @@ export function mergeMkiTreeDuplicateStrategy(
 
 /**
  * @internal
+ * A copy without the keys whose value is `undefined`. A key that is present but not set must
+ * not hide the value it would otherwise inherit.
+ */
+export function definedOnly<T extends object>(value: T | undefined): Partial<T> {
+  return value
+    ? (Object.fromEntries(
+        Object.entries(value).filter(([, entry]) => entry !== undefined),
+      ) as Partial<T>)
+    : {};
+}
+
+/**
+ * @internal
  * Merges settings into a resolved config. The result is frozen. Lists that came from the
- * caller are copied first, so the caller's own objects stay writable.
+ * caller are copied first, so the caller's own objects stay writable. A setting that is
+ * `undefined` counts as left out, also inside `labels`.
  */
 export function mergeMkiTreeConfig(
   base: MkiTreeResolvedConfig,
   overrides: MkiTreeConfig,
 ): MkiTreeResolvedConfig {
-  const defined = Object.fromEntries(
-    Object.entries(overrides).filter(([, value]) => value !== undefined),
-  ) as MkiTreeConfig;
+  const defined: MkiTreeConfig = definedOnly(overrides);
   const expansion = defined.initialExpansion ?? base.initialExpansion;
   return Object.freeze({
     ...base,
@@ -131,7 +143,7 @@ export function mergeMkiTreeConfig(
       ? Object.freeze([...defined.nameValidators])
       : base.nameValidators,
     duplicateStrategy: mergeMkiTreeDuplicateStrategy(base.duplicateStrategy, defined.duplicateStrategy),
-    labels: Object.freeze({ ...base.labels, ...defined.labels }),
+    labels: Object.freeze({ ...base.labels, ...definedOnly(defined.labels) }),
   });
 }
 

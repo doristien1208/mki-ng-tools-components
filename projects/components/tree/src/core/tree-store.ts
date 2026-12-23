@@ -8,7 +8,7 @@ import {
   TreePresentation,
 } from './types';
 
-/** What the end of a paged item list shows. */
+/** @internal What the end of a paged item list shows. */
 export type TreePagingState =
   /** Nothing: the folder is not paged, or its only page is complete. */
   | 'none'
@@ -20,8 +20,10 @@ export type TreePagingState =
   /** Everything is loaded, and it took more than one page. */
   | 'end';
 
+/** @internal State of lazily loaded children. */
 export type TreeChildrenState = 'loading' | 'error' | null;
 
+/** @internal What one entry of the visible list is. */
 export type TreeRowKind =
   | 'folder'
   /** An item as a row of its own (navigator). */
@@ -32,6 +34,7 @@ export type TreeRowKind =
   | 'status';
 
 /**
+ * @internal
  * One entry of the visible list. Rows are frozen. A row that did not change between two
  * computations is the same object, so the view can skip it.
  */
@@ -62,6 +65,7 @@ export interface TreeRow {
   readonly span: number;
 }
 
+/** @internal What the visible list depends on besides the data and the state. */
 export interface TreeViewOptions {
   readonly presentation: TreePresentation;
   /** Browser: whether the item area comes before the subfolders. */
@@ -73,6 +77,7 @@ export interface TreeViewOptions {
   readonly selectable: (node: MkiTreeNode) => boolean;
 }
 
+/** @internal A state change worth announcing. */
 export type TreeNotice =
   | { readonly type: 'loading' | 'error' | 'end'; readonly node: MkiTreeNode };
 
@@ -100,13 +105,13 @@ const DEFAULT_OPTIONS: TreeViewOptions = Object.freeze({
 const keyOf = (prefix: string, id: MkiTreeId): string =>
   `${prefix}${typeof id === 'number' ? '#' : ':'}${id}`;
 
-/** Key of the row of a folder. */
+/** @internal Key of the row of a folder. */
 export const folderRowKey = (id: MkiTreeId): string => keyOf('f', id);
-/** Key of the row of an item (navigator). */
+/** @internal Key of the row of an item (navigator). */
 export const itemRowKey = (id: MkiTreeId): string => keyOf('i', id);
-/** Key of the item area of a folder (browser). */
+/** @internal Key of the item area of a folder (browser). */
 export const itemsRowKey = (id: MkiTreeId): string => keyOf('a', id);
-/** Key of the status row of a folder. */
+/** @internal Key of the status row of a folder. */
 export const statusRowKey = (id: MkiTreeId): string => keyOf('s', id);
 
 type Draft = { -readonly [K in keyof TreeRow]: TreeRow[K] };
@@ -136,6 +141,7 @@ function sameRow(a: TreeRow, b: TreeRow): boolean {
 }
 
 /**
+ * @internal
  * Framework-free state of one tree: the node index, the expanded set, the selected set, the
  * load state of lazy folders and paged lists, and the visible list computed from all of them.
  *

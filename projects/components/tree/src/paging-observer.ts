@@ -2,6 +2,7 @@ import { MkiTreeId } from './core/types';
 import { findScrollParent } from './scroll';
 
 /**
+ * @internal
  * Watches the markers at the end of paged lists and reports the ones that come into view.
  *
  * Visibility detection instead of scroll events: it also fires for a list that is too short
