@@ -327,6 +327,21 @@ Reach the tree with a template reference (`#tree="mkiTree"`) or with `viewChild(
 
 `labels` is a read-only member with the texts of this tree, for add-ons that should show the same wording.
 
+**The methods work on what the tree has been given.** A method uses the data and the settings the tree has at the moment of the call, whether it has rendered them yet or not. The tree is given a new value when the template that binds it is checked, or at once by `setInput()` on a tree created in code:
+
+```ts
+// Given to the tree at once: the method finds the new folder.
+treeRef.setInput('nodes', next);
+treeRef.instance.expandTo('new-folder');
+
+// Changed in your own state only: the template that binds `folders()` to the tree is checked
+// later, so the method still works on the previous data and does not find the folder.
+this.folders.set(next);
+this.tree().expandTo('new-folder');
+```
+
+In the second case, call the method once the new data has reached the tree, or pass what the tree should show through an input instead: `expandedIds` does for the expansion what `nodes` does for the data. The same applies to a method called before the tree has any data, for example in a constructor.
+
 ## 7. Expanding and collapsing
 
 By default every folder starts expanded and the tree keeps the state itself. `initialExpansion` changes the starting point: `'all'`, `'none'`, a number of levels (`1` expands the roots only), or a list of folder identifiers. Folders that appear later follow the same rule.

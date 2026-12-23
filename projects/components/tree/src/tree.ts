@@ -12,7 +12,6 @@ import {
   AfterViewChecked,
   ChangeDetectionStrategy,
   Component,
-  DoCheck,
   ElementRef,
   NgZone,
   OnDestroy,
@@ -27,6 +26,7 @@ import {
   isDevMode,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -202,7 +202,7 @@ const NO_KEYS: ReadonlySet<string> = new Set();
     '[style.--mki-tree-row-height]': '_virtual() ? virtualRowHeight() + "px" : null',
   },
 })
-export class MkiTree implements DoCheck, AfterContentChecked, AfterViewChecked, OnDestroy {
+export class MkiTree implements AfterContentChecked, AfterViewChecked, OnDestroy {
   // ---------------------------------------------------------------- inputs
 
   /** The data: nested folders, or flat nodes that name their parent. */
@@ -308,7 +308,12 @@ export class MkiTree implements DoCheck, AfterContentChecked, AfterViewChecked, 
   #nodes: MkiTreeNodes | null | undefined;
   #initialized = false;
 
-  readonly #elements = new Map<string, HTMLElement>();
+  /**
+   * The elements of the rows by key. Virtual scrolling keeps rows it took out of the list for
+   * reuse, and such a row still stands for the node it showed last, so a key can have more than
+   * one element. At most one of them is in the document.
+   */
+  readonly #elements = new Map<string, HTMLElement[]>();
   readonly #rowsByElement = new WeakMap<Element, () => TreeRow>();
   readonly #activeKey = signal<string | null>(null);
   #activeNode: MkiTreeNode | null = null;
@@ -421,23 +426,28 @@ export class MkiTree implements DoCheck, AfterContentChecked, AfterViewChecked, 
 
   /** Expands every folder. Folders whose children are not loaded yet stay collapsed. */
   expandAll(): void {
+    this.#syncNow();
     this.#emitExpanded(this.#store.expandAll());
   }
 
   collapseAll(): void {
+    this.#syncNow();
     this.#emitExpanded(this.#store.collapseAll());
   }
 
   /** Expands the ancestors of a node, so the node is shown. */
   expandTo(id: MkiTreeId): void {
+    this.#syncNow();
     this.#emitExpanded(this.#store.expandTo(id));
   }
 
   expand(id: MkiTreeId): void {
+    this.#syncNow();
     this.#emitExpanded(this.#store.expand(id));
   }
 
   collapse(id: MkiTreeId): void {
+    this.#syncNow();
     this.#emitExpanded(this.#store.collapse(id));
   }
 
@@ -446,6 +456,7 @@ export class MkiTree implements DoCheck, AfterContentChecked, AfterViewChecked, 
    * `createRequest`. Does nothing while the tree is read-only.
    */
   requestCreate(parentId: MkiTreeId | null = null): void {
+    this.#syncNow();
     const parent = parentId === null ? null : this.#folder(parentId);
     if (this.readonly() || parent === undefined) {
       return;
@@ -458,6 +469,7 @@ export class MkiTree implements DoCheck, AfterContentChecked, AfterViewChecked, 
    * `renameRequest`. Does nothing while the tree is read-only.
    */
   requestRename(id: MkiTreeId): void {
+    this.#syncNow();
     const node = this.#folder(id);
     if (this.readonly() || !node) {
       return;
@@ -478,6 +490,7 @@ export class MkiTree implements DoCheck, AfterContentChecked, AfterViewChecked, 
    *   `'rename'`: `target` is the folder to rename.
    */
   checkName(mode: 'create' | 'rename', target: MkiTreeId | null, name: string): MkiTreeNameResult {
+    this.#syncNow();
     const settings = this.#nameSettings();
     if (mode === 'create') {
       if (target !== null && !this.#folder(target)) {
@@ -528,12 +541,10 @@ export class MkiTree implements DoCheck, AfterContentChecked, AfterViewChecked, 
 
   // ---------------------------------------------------------------- lifecycle
 
-  ngDoCheck(): void {
-    this.#syncInputs();
-  }
-
   ngAfterContentChecked(): void {
-    // The templates placed inside the tree are known from here on.
+    // The one place where a change detection pass brings the store in line with the inputs:
+    // the inputs are set, the templates placed inside the tree are known, and the tree itself
+    // is rendered only after this.
     this.#syncInputs();
   }
 
@@ -545,10 +556,16 @@ export class MkiTree implements DoCheck, AfterContentChecked, AfterViewChecked, 
     this.#syncSticky();
     const key = this.#pendingFocus;
     if (key !== null) {
-      const element = this.#elements.get(key);
-      if (element) {
+      if (!this.#rowIndex().has(key)) {
+        // The row left the list before it was rendered.
         this.#pendingFocus = null;
-        element.focus();
+      } else {
+        // An element that virtual scrolling took out cannot take focus: wait for the row itself.
+        const element = this.#rowElement(key);
+        if (element?.isConnected) {
+          this.#pendingFocus = null;
+          element.focus();
+        }
       }
     }
   }
@@ -575,14 +592,26 @@ export class MkiTree implements DoCheck, AfterContentChecked, AfterViewChecked, 
 
   /** @internal */
   _registerRow(key: string, element: HTMLElement, row: () => TreeRow): void {
-    this.#elements.set(key, element);
+    const elements = this.#elements.get(key);
+    if (!elements) {
+      this.#elements.set(key, [element]);
+    } else if (!elements.includes(element)) {
+      elements.push(element);
+    }
     this.#rowsByElement.set(element, row);
   }
 
   /** @internal */
   _unregisterRow(key: string, element: HTMLElement): void {
-    if (this.#elements.get(key) === element) {
+    const elements = this.#elements.get(key);
+    const index = elements ? elements.indexOf(element) : -1;
+    if (!elements || index < 0) {
+      return;
+    }
+    if (elements.length === 1) {
       this.#elements.delete(key);
+    } else {
+      elements.splice(index, 1);
     }
   }
 
@@ -751,7 +780,7 @@ export class MkiTree implements DoCheck, AfterContentChecked, AfterViewChecked, 
     }
     this._editing.set(null);
     if (restoreFocus) {
-      this.#elements.get(editing.key)?.focus();
+      this.#rowElement(editing.key)?.focus();
     }
   }
 
@@ -892,7 +921,7 @@ export class MkiTree implements DoCheck, AfterContentChecked, AfterViewChecked, 
         break;
       case 'Tab': {
         // Browser: Tab on a folder goes into its item area, wherever that is in the list.
-        const area = event.shiftKey || row.kind !== 'folder' ? null : this.#elements.get(itemsRowKey(node.id));
+        const area = event.shiftKey || row.kind !== 'folder' ? null : this.#rowElement(itemsRowKey(node.id));
         const first = area ? firstFocusable(area) : null;
         if (first) {
           first.focus();
@@ -968,9 +997,25 @@ export class MkiTree implements DoCheck, AfterContentChecked, AfterViewChecked, 
 
   // ---------------------------------------------------------------- private
 
+  /** The element that shows a row: the one in the document when the key has several. */
+  #rowElement(key: string): HTMLElement | undefined {
+    const elements = this.#elements.get(key);
+    return elements?.find((element) => element.isConnected) ?? elements?.[elements.length - 1];
+  }
+
   #folder(id: MkiTreeId): MkiTreeNode | undefined {
     const node = this.#store.get(id);
     return node?.kind === 'folder' ? node : undefined;
+  }
+
+  /**
+   * Brings the store in line with the inputs right now, for a method the application calls.
+   * A change detection pass does that before it renders the tree, but a method can be called
+   * between two passes, when the tree has been given new data it has not rendered yet.
+   */
+  #syncNow(): void {
+    // The inputs must not become dependencies of the caller, an effect for example.
+    untracked(() => this.#syncInputs());
   }
 
   /** Brings the store in line with the inputs. Cheap when nothing changed. */
@@ -1102,7 +1147,7 @@ export class MkiTree implements DoCheck, AfterContentChecked, AfterViewChecked, 
       return;
     }
     this.#setActive(key, this.rows()[index].node);
-    const element = this.#elements.get(key);
+    const element = this.#rowElement(key);
     if (element?.isConnected) {
       element.focus();
       return;
@@ -1222,10 +1267,10 @@ export class MkiTree implements DoCheck, AfterContentChecked, AfterViewChecked, 
     const targets: TreeStickyTarget[] = [];
     if (depth > 0) {
       rows.forEach((row, index) => {
-        const element = this.#elements.get(row.key);
+        const element = this.#rowElement(row.key);
         if (row.kind === 'folder' && row.level < depth && element) {
           const end = rows[index + row.span];
-          targets.push({ element, level: row.level, end: (end && this.#elements.get(end.key)) ?? null });
+          targets.push({ element, level: row.level, end: (end && this.#rowElement(end.key)) ?? null });
         }
       });
     }

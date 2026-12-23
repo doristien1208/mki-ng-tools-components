@@ -36,6 +36,7 @@ The component neither owns nor changes the data. Every change is handed to the a
 - **T-05** Invalid nodes (empty values) in the input must be ignored and must not cause errors.
 - **T-06** Empty folders are shown as usual.
 - **T-07** The component does not change its input data.
+- **T-08** An operation called on the tree (expanding, collapsing, starting or submitting a creation or a renaming, checking a name) works on the data and the settings the tree has been given at that moment, also when the tree has not rendered them yet.
 
 ### 3.2 Core
 
@@ -279,7 +280,9 @@ Decisions made during implementation:
 - **Accessibility (section 6)**: status rows are tree items, so they are reachable and announced in place. An item area is a `group` named after its folder; `Tab` on a header moves into it and `Escape` back to the header. `Shift`+`F10` and the menu key open the action menu. With virtual scrolling the list itself is the tab stop while focus is outside the tree, because the row that would be may not be rendered. A key acts on the current state of its row, not on the rendered one: with coalesced or zoneless change detection a second key can arrive before the first one is on screen.
 - **Without the stylesheet**: rendering, expanding, selection, the keyboard, paged loading, virtual scrolling and sticky headers keep working, because none of them reads a style rule; tests check rendering, expanding, paged loading, virtual scrolling and sticky headers with the stylesheet disabled. Missing are indentation, the single-line names of the navigator, the arrangement of item areas and the appearance of the action menu and the dialogs.
 - **Public scope**: 52 exported symbols for the tree and 1 for the dialogs, snapshots in `projects/components/tree/public-api.golden.ts` and `projects/components/tree/dialogs/public-api.golden.ts`. The core, the row component and the config token are internal. Aliases that only name a piece of another type (the kind of a node, the icon of an action, a parent identifier) are written inline instead of being exported. `labels` is a public read-only member of the tree, so add-ons show the same texts.
-- **No experimental Angular API**: `effect()` and `afterNextRender()` are developer preview in Angular 19, so inputs are synchronized in lifecycle hooks.
+- **No experimental Angular API**: `effect()` and `afterNextRender()` are developer preview in Angular 19, so the inputs are taken in by a lifecycle hook, `ngAfterContentChecked`: by then the inputs are set and the templates placed inside the tree are known, and the tree itself is rendered only afterwards.
+- **Operations between two renderings (T-08)**: besides that hook, the tree takes in its inputs at the start of every method an application can call. A method called right after `setInput()`, or after a parent template has passed new values down, therefore sees them. What the application has changed in its own state and not yet passed to the tree is unknown to the tree: a method called at that moment works on the previous data. Taking in the inputs inside a method does not make them dependencies of an effect that calls the method.
+- **Rows reused by virtual scrolling (T-12)**: virtual scrolling keeps the rows it takes out of the list and reuses them for other nodes. The tree finds the element of a node by the node, and a row that was taken out still stands for the node it showed last, so one node can have more than one element; the one in the document counts. Focus that waits for a row that is not rendered yet moves once that row is in the document, and is dropped when the row leaves the list first.
 
 ### 10.2 Not decided yet
 

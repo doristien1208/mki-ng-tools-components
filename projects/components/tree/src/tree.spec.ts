@@ -1,13 +1,16 @@
+import { CdkVirtualScrollViewport } from '@angular/cdk/scrolling';
 import {
   Component,
   EnvironmentProviders,
   Provider,
   Type,
+  effect,
   provideExperimentalZonelessChangeDetection,
   signal,
   viewChild,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { MkiTreeItemsPlacement, MkiTreeLoadMoreMode, provideMkiTreeConfig } from './config';
 import { rejectDuplicate } from './core/naming';
@@ -278,6 +281,28 @@ class ItemControlsHost extends Recorder {
   readonly selectionMode = signal<MkiTreeSelectionMode>('none');
 }
 
+/** An application that calls a method of the tree from an effect. */
+@Component({
+  imports: [MkiTree],
+  template: `<mki-tree [nodes]="nodes()" [selectionMode]="selectionMode()" initialExpansion="none" />`,
+})
+class EffectHost {
+  readonly tree = viewChild.required(MkiTree);
+  readonly nodes = signal<MkiTreeNodes>(sample());
+  readonly selectionMode = signal<MkiTreeSelectionMode>('none');
+  readonly target = signal<MkiTreeId>('tuning');
+  runs = 0;
+
+  constructor() {
+    // `effect()` is in developer preview in Angular 19. Only this fixture uses it, to stand for
+    // an application that does.
+    effect(() => {
+      this.runs++;
+      this.tree().expandTo(this.target());
+    });
+  }
+}
+
 // ------------------------------------------------------------------ helpers
 
 interface Harness<T> {
@@ -530,6 +555,82 @@ describe('MkiTree', () => {
       // Position among siblings does not depend on which rows are rendered.
       expect(nodeRow(root, 'Folder 5').getAttribute('aria-posinset')).toBe('6');
       expect(nodeRow(root, 'Folder 5').getAttribute('aria-setsize')).toBe('10');
+    });
+
+    it('T-12: a row that virtual scrolling reuses for another node stands for that node', async () => {
+      const { fixture, root } = setupTree((host) => {
+        host.nodes.set([{ id: 'big', name: 'Big', items: items('Row', 500) }]);
+        host.virtualScroll.set(true);
+        host.treeHeight.set('200px');
+      });
+      await settle(fixture);
+      const viewport = root.querySelector<HTMLElement>('.mki-tree-list')!;
+      const first = nodeRow(root, 'Row 0');
+
+      viewport.scrollTop = 300 * 32;
+      await settle(fixture, 4);
+
+      // The rows of the top are gone and their elements show other nodes now.
+      expect(outline(root)).not.toContain('Row 0');
+      const row = nodeRow(root, 'Row 300');
+      expect(all(root, '.mki-tree-node')).toContain(first);
+      expect(row.getAttribute('aria-posinset')).toBe('301');
+
+      // Focus and the keyboard go by the node a row shows now, not by the one it showed before.
+      row.focus();
+      fixture.detectChanges();
+      press(row, 'ArrowDown');
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(nodeRow(root, 'Row 301'));
+      press(document.activeElement!, 'ArrowUp');
+      press(document.activeElement!, 'ArrowUp');
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(nodeRow(root, 'Row 299'));
+
+      // The first node gave its element away, so it is not rendered: going to it scrolls there.
+      // Its former element, which shows another node now, does not stand for it any more.
+      press(document.activeElement!, 'Home');
+      await settle(fixture, 5);
+      expect(viewport.scrollTop).toBe(0);
+      expect(document.activeElement).toBe(nodeRow(root, 'Big'));
+      expect(nodeRow(root, 'Big').getAttribute('aria-posinset')).toBe('1');
+    });
+
+    it('T-12: a row taken out and put back with the same node is still found, whatever its element showed in between', async () => {
+      const { fixture, root } = setupTree((host) => {
+        host.nodes.set(Array.from({ length: 40 }, (_unused, index) => ({ id: `n${index}`, name: `Node ${index}` })));
+        host.virtualScroll.set(true);
+        host.treeHeight.set('64px');
+      });
+      await settle(fixture);
+      const viewport = fixture.debugElement.query(By.directive(CdkVirtualScrollViewport))
+        .componentInstance as CdkVirtualScrollViewport;
+      const rendered = (): string[] => all(root, '.mki-tree-node').map((row) => text(row.querySelector('.mki-tree-label')));
+      /** Renders exactly the given rows, the way scrolling by a few rows does. */
+      const show = async (start: number, end: number): Promise<void> => {
+        viewport.setRenderedRange({ start, end });
+        await settle(fixture, 2);
+      };
+      expect(rendered().length).toBe(9);
+      const seven = nodeRow(root, 'Node 7');
+
+      // Virtual scrolling keeps the rows it takes out and reuses the one it took out last.
+      await show(3, 9);
+      await show(3, 7); // Node 7 and Node 8 are taken out, in that order.
+      await show(3, 8); // Node 7 is back, in the element that showed Node 8.
+      expect(nodeRow(root, 'Node 7')).not.toBe(seven);
+      await show(3, 7);
+      await show(2, 7); // That element shows Node 2 now.
+      await show(2, 8); // Node 7 is back in its first element, which never showed anything else.
+      expect(rendered()).toEqual(['Node 2', 'Node 3', 'Node 4', 'Node 5', 'Node 6', 'Node 7']);
+      expect(nodeRow(root, 'Node 7')).toBe(seven);
+
+      nodeRow(root, 'Node 6').focus();
+      fixture.detectChanges();
+      press(document.activeElement!, 'ArrowDown');
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(seven);
     });
 
     it('T-12: the wrapper virtual scrolling adds does not come between the tree and its nodes', async () => {
@@ -2483,6 +2584,196 @@ describe('MkiTree', () => {
     });
   });
 
+  describe('operations on data the tree has not rendered yet', () => {
+    /** The sample plus a folder that has subfolders of its own. */
+    const withInbox = (): MkiTreeFolder[] => [
+      ...sample(),
+      {
+        id: 'inbox',
+        name: 'Inbox',
+        folders: [
+          { id: 'today', name: 'Today', folders: [{ id: 'urgent', name: 'Urgent' }] },
+          { id: 'later', name: 'Later' },
+        ],
+      },
+    ];
+
+    /** A tree created in code, all collapsed, with its events recorded. */
+    function createTree() {
+      TestBed.configureTestingModule({});
+      const fixture = TestBed.createComponent(MkiTree);
+      const tree = fixture.componentInstance;
+      const events: [string, any][] = [];
+      const record = (name: string) => (event: unknown) => events.push([name, event]);
+      tree.expandedIdsChange.subscribe(record('expandedIdsChange'));
+      tree.createRequest.subscribe(record('createRequest'));
+      tree.renameRequest.subscribe(record('renameRequest'));
+      tree.folderCreate.subscribe(record('folderCreate'));
+      tree.folderRename.subscribe(record('folderRename'));
+      fixture.componentRef.setInput('nodes', sample());
+      fixture.componentRef.setInput('initialExpansion', 'none');
+      fixture.detectChanges();
+      return {
+        fixture,
+        tree,
+        root: fixture.nativeElement as HTMLElement,
+        of: (name: string): any[] => events.filter(([type]) => type === name).map(([, event]) => event),
+      };
+    }
+
+    it('T-08: expandTo() works on data set a moment ago with setInput()', () => {
+      const { fixture, tree, root, of } = createTree();
+      expect(outline(root)).toEqual(['Docs', 'Media']);
+
+      fixture.componentRef.setInput('nodes', withInbox());
+      tree.expandTo('urgent');
+
+      // No change detection has run: the tree took the new data when the method was called.
+      expect(of('expandedIdsChange').length).toBe(1);
+      expect(of('expandedIdsChange')[0]).toEqual(jasmine.arrayWithExactContents(['inbox', 'today']));
+      fixture.detectChanges();
+      expect(outline(root)).toEqual(['Docs', 'Media', 'Inbox', 'Today', 'Urgent', 'Later']);
+    });
+
+    it('T-08: expand() and expandAll() work on data set a moment ago', () => {
+      const { fixture, tree, root, of } = createTree();
+
+      fixture.componentRef.setInput('nodes', withInbox());
+      tree.expand('inbox');
+      expect(of('expandedIdsChange').at(-1)).toEqual(['inbox']);
+      fixture.detectChanges();
+      expect(outline(root)).toEqual(['Docs', 'Media', 'Inbox', 'Today', 'Later']);
+
+      fixture.componentRef.setInput('nodes', [{ id: 'solo', name: 'Solo', folders: [{ id: 'part', name: 'Part' }] }]);
+      tree.expandAll();
+      expect(of('expandedIdsChange').at(-1)).toEqual(jasmine.arrayWithExactContents(['solo', 'part']));
+      fixture.detectChanges();
+      expect(outline(root)).toEqual(['Solo', 'Part']);
+    });
+
+    it('T-08: collapse() and collapseAll() work on the expansion set a moment ago', () => {
+      const { fixture, tree, of } = createTree();
+      // Nothing is expanded, so collapsing changes nothing.
+      tree.collapse('docs');
+      tree.collapseAll();
+      expect(of('expandedIdsChange')).toEqual([]);
+
+      fixture.componentRef.setInput('expandedIds', ['docs', 'specs']);
+      tree.collapseAll();
+      expect(of('expandedIdsChange')).toEqual([[]]);
+
+      // The application expands other folders instead: one of them is collapsed again.
+      fixture.componentRef.setInput('expandedIds', ['docs', 'guides']);
+      tree.collapse('guides');
+      expect(of('expandedIdsChange')).toEqual([[], ['docs']]);
+    });
+
+    it('T-08: requestCreate() and requestRename() find folders set a moment ago', () => {
+      const { fixture, tree, of } = createTree();
+      tree.requestCreate('inbox');
+      tree.requestRename('today');
+      expect(of('createRequest').length + of('renameRequest').length).toBe(0);
+
+      fixture.componentRef.setInput('nodes', withInbox());
+      tree.requestCreate('inbox');
+      expect(of('createRequest').map((event) => event.parent.id)).toEqual(['inbox']);
+
+      fixture.componentRef.setInput('nodes', [{ id: 'box', name: 'Box', folders: [{ id: 'one', name: 'One' }] }]);
+      tree.requestRename('one');
+      expect(of('renameRequest').map((event) => event.node.id)).toEqual(['one']);
+    });
+
+    it('T-08: requestRename() opens the field in place on a folder set a moment ago', () => {
+      const { fixture, tree, root } = createTree();
+      fixture.componentRef.setInput('inlineRename', true);
+
+      fixture.componentRef.setInput('nodes', withInbox());
+      tree.requestRename('urgent');
+      fixture.detectChanges();
+
+      // The ancestors were expanded for it, and its row shows the field instead of the name.
+      expect(outline(root)).toEqual(['Docs', 'Media', 'Inbox', 'Today', '', 'Later']);
+      const field = all(root, '.mki-tree-node')[4].querySelector<HTMLInputElement>('input');
+      expect(field?.value).toBe('Urgent');
+    });
+
+    it('T-08: checkName(), submitCreate() and submitRename() each compare with siblings set a moment ago', () => {
+      const { fixture, tree, of } = createTree();
+      expect(tree.checkName('create', 'inbox', 'Today').status).toBe('invalid');
+
+      // `Today` exists among the new siblings: creating numbers the name, renaming refuses it.
+      fixture.componentRef.setInput('nodes', withInbox());
+      expect(tree.checkName('create', 'inbox', 'Today')).toEqual({ status: 'ok', name: 'Today (2)' });
+      fixture.componentRef.setInput('nodes', withInbox());
+      expect(tree.checkName('rename', 'later', 'Today').status).toBe('invalid');
+
+      // Below, each call is the first one after new data.
+      fixture.componentRef.setInput('nodes', [{ id: 'box', name: 'Box', folders: [{ id: 'one', name: 'One' }] }]);
+      expect(tree.submitCreate('box', 'One')).toEqual({ status: 'ok', name: 'One (2)' });
+
+      fixture.componentRef.setInput('nodes', [
+        {
+          id: 'crate',
+          name: 'Crate',
+          folders: [
+            { id: 'first', name: 'First' },
+            { id: 'second', name: 'Second' },
+          ],
+        },
+      ]);
+      expect(tree.submitRename('first', 'Third')).toEqual({ status: 'ok', name: 'Third' });
+      expect(tree.submitRename('first', 'Second').status).toBe('invalid');
+
+      expect(of('folderCreate').map((event) => [event.parent.id, event.name])).toEqual([['box', 'One (2)']]);
+      expect(of('folderRename').map((event) => [event.node.id, event.name])).toEqual([['first', 'Third']]);
+    });
+
+    it('T-08: a method works with settings set a moment ago as well', () => {
+      const { fixture, tree, of } = createTree();
+
+      // The application takes over the expansion and expands one more folder in the same step.
+      fixture.componentRef.setInput('expandedIds', ['docs']);
+      tree.expand('media');
+
+      expect(of('expandedIdsChange')).toEqual([['docs', 'media']]);
+    });
+
+    it('T-08: a method called before the first rendering works on the data given so far', () => {
+      TestBed.configureTestingModule({});
+      const fixture = TestBed.createComponent(MkiTree);
+      const tree = fixture.componentInstance;
+      fixture.componentRef.setInput('nodes', sample());
+      fixture.componentRef.setInput('initialExpansion', 'none');
+
+      tree.expandTo('tuning');
+      expect(tree.checkName('rename', 'specs', 'Guides').status).toBe('invalid');
+      fixture.detectChanges();
+
+      expect(outline(fixture.nativeElement)).toEqual(['Docs', 'Guides', 'Advanced', 'Tuning', 'Intro', 'Setup', 'Specs', 'Readme', 'Media']);
+    });
+
+    it('T-08: a method called from an effect does not make the effect depend on the inputs of the tree', () => {
+      const { fixture, host, root } = setup(EffectHost);
+      // The effect ran before the template handed the data to the tree: nothing to expand yet.
+      expect(host.runs).toBe(1);
+      expect(outline(root)).toEqual(['Docs', 'Media']);
+
+      // Inputs the tree reads while it takes in its data and settings.
+      host.selectionMode.set('single');
+      host.nodes.set([...sample(), { id: 'extra', name: 'Extra' }]);
+      fixture.detectChanges();
+      fixture.detectChanges();
+      expect(outline(root)).toEqual(['Docs', 'Media', 'Extra']);
+      expect(host.runs).withContext('the inputs of the tree are not dependencies of the effect').toBe(1);
+
+      // What the effect reads itself still runs it again.
+      host.target.set('window');
+      fixture.detectChanges();
+      expect(host.runs).toBe(2);
+      expect(outline(root)).toContain('Window');
+    });
+  });
+
   describe('without the stylesheet', () => {
     let restore: () => void;
     beforeEach(() => (restore = withoutStylesheet()));
@@ -2585,6 +2876,68 @@ describe('MkiTree', () => {
       (host.of('loadChildren')[0] as MkiTreeLoadChildrenEvent).fail();
       await fixture.whenStable();
       expect(root.querySelector('.mki-tree-error')).not.toBeNull();
+    });
+
+    it('zoneless: T-21, T-25, T-41: follows signal inputs the application changes, without manual change detection', async () => {
+      const { fixture, host, root } = setupTree(undefined, [provideExperimentalZonelessChangeDetection()]);
+      await fixture.whenStable();
+      click(nodeRow(root, 'Guides'));
+      await fixture.whenStable();
+      expect(outline(root)).toEqual(['Docs', 'Guides', 'Specs', 'Window', 'Tree', 'Readme', 'Media']);
+
+      // New data: nodes that still exist keep their expansion state.
+      host.nodes.set([...sample(), { id: 'inbox', name: 'Inbox', items: [{ id: 'mail', name: 'Mail' }] }]);
+      await fixture.whenStable();
+      expect(outline(root)).toEqual(['Docs', 'Guides', 'Specs', 'Window', 'Tree', 'Readme', 'Media', 'Inbox', 'Mail']);
+
+      // The application takes over the expansion and the selection.
+      host.expanded.set(['inbox']);
+      await fixture.whenStable();
+      expect(outline(root)).toEqual(['Docs', 'Media', 'Inbox', 'Mail']);
+      host.selectionMode.set('single');
+      host.selected.set(['mail']);
+      await fixture.whenStable();
+      expect(nodeRow(root, 'Mail').getAttribute('aria-selected')).toBe('true');
+      expect(nodeRow(root, 'Inbox').getAttribute('aria-selected')).toBe('false');
+
+      // Another presentation, with settings of its own.
+      host.presentation.set('browser');
+      host.itemsPlacement.set('last');
+      await fixture.whenStable();
+      expect(root.querySelector('mki-tree')!.classList.contains('mki-tree-browser')).toBeTrue();
+      expect(text(area(root, 'Inbox'))).toContain('Mail');
+
+      host.nodes.set([]);
+      await fixture.whenStable();
+      expect(outline(root)).toEqual([]);
+    });
+
+    it('zoneless: T-08, T-25: a tree created in code follows setInput(), rows reused by virtual scrolling included', async () => {
+      TestBed.configureTestingModule({ providers: [provideExperimentalZonelessChangeDetection()] });
+      const fixture = TestBed.createComponent(MkiTree);
+      const root = fixture.nativeElement as HTMLElement;
+      root.style.height = '160px';
+      fixture.componentRef.setInput('nodes', [{ id: 'big', name: 'Big', items: items('Row', 300) }]);
+      fixture.componentRef.setInput('virtualScroll', true);
+      await fixture.whenStable();
+      await sleep(50);
+      await fixture.whenStable();
+      expect(outline(root).slice(0, 2)).toEqual(['Big', 'Row 0']);
+      const rendered = all(root, '.mki-tree-node').length;
+      expect(rendered).toBeLessThan(30);
+
+      // Other data of the same length: every rendered row gets another node.
+      fixture.componentRef.setInput('nodes', [{ id: 'other', name: 'Other', items: items('Entry', 300) }]);
+      fixture.componentInstance.expandTo('Entry-5');
+      await fixture.whenStable();
+      expect(outline(root).slice(0, 3)).toEqual(['Other', 'Entry 0', 'Entry 1']);
+      expect(all(root, '.mki-tree-node').length).toBe(rendered);
+
+      nodeRow(root, 'Entry 0').focus();
+      await fixture.whenStable();
+      press(document.activeElement!, 'ArrowDown');
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(nodeRow(root, 'Entry 1'));
     });
   });
 });

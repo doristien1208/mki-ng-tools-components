@@ -5,9 +5,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   Directive,
-  DoCheck,
   ElementRef,
   InjectionToken,
+  OnChanges,
   OnDestroy,
   computed,
   inject,
@@ -277,7 +277,7 @@ export class MkiTreeSentinel implements AfterViewInit, OnDestroy {
     '(dblclick)': 'onDoubleClick($event)',
   },
 })
-export class MkiTreeRow implements DoCheck, AfterViewChecked, OnDestroy {
+export class MkiTreeRow implements OnChanges, AfterViewChecked, OnDestroy {
   readonly row = input.required<TreeRow>({ alias: 'mkiTreeRow' });
 
   protected readonly tree = inject(MKI_TREE);
@@ -374,7 +374,9 @@ export class MkiTreeRow implements DoCheck, AfterViewChecked, OnDestroy {
     return Object.freeze({ $implicit: node.data, node });
   });
 
-  ngDoCheck(): void {
+  ngOnChanges(): void {
+    // Runs only when the tree hands this row another entry. That is every change of the entry
+    // itself, and with virtual scrolling also the reuse of this row for another node.
     const key = this.row().key;
     if (key !== this.#key) {
       if (this.#key !== null) {

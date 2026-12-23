@@ -22,7 +22,7 @@
 | Component | Specification | Implementation | Tests |
 |---|---|---|---|
 | Window | Draft (open questions are written back into section 10 of the specification) | Implemented in `projects/components/window`; not published to npm yet | Each of the 81 `W-xx` requirements has a test, 178 tests in total, plus a public API snapshot check |
-| Tree | Draft (open questions are written back into section 10 of the specification) | Implemented in `projects/components/tree`, default dialogs in `projects/components/tree/dialogs`; not published to npm yet | Each of the 65 `T-xx` requirements has a test, 201 tests in total, plus a public API snapshot check for each entry point |
+| Tree | Draft (open questions are written back into section 10 of the specification) | Implemented in `projects/components/tree`, default dialogs in `projects/components/tree/dialogs`; not published to npm yet | Each of the 66 `T-xx` requirements has a test, 214 tests in total, plus a public API snapshot check for each entry point |
 
 ## Project structure
 
