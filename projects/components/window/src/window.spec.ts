@@ -24,15 +24,24 @@ import {
   MkiWindowDockPosition,
   provideMkiWindowConfig,
 } from './config';
-import { rejectWhenFull } from './core/eviction';
-import { centerPlacement } from './core/placement';
-import { MKI_WINDOW_RESIZE_EDGES, MkiWindowInsets, MkiWindowResizeEdge } from './core/types';
+import {
+  MKI_WINDOW_RESIZE_EDGES,
+  MkiWindowInsets,
+  MkiWindowRecord,
+  MkiWindowResizeEdge,
+} from './core/types';
 import { MkiWindowDragHandle } from './drag-handle';
 import { provideMkiWindowScope } from './providers';
+import {
+  MkiWindowEvictionStrategy,
+  MkiWindowPlacementStrategy,
+  centerPlacement,
+  rejectWhenFull,
+} from './strategies';
 import { MkiWindowDockItemTemplate, MkiWindowDockTemplate } from './window-dock';
 import { MkiWindowHost } from './window-host';
 import { MkiWindowLimitError, MkiWindowManager } from './window-manager';
-import { MkiWindowRef, MkiWindowRefImpl } from './window-ref';
+import { MkiWindowEntry, MkiWindowIcon, MkiWindowRef, MkiWindowRefImpl } from './window-ref';
 
 // ------------------------------------------------------------------ fixtures
 
@@ -1826,6 +1835,68 @@ describe('Window public surface', () => {
     expect(config.labels.close).toBe('Shut');
     expect(Object.isFrozen(defaultSize)).toBeFalse();
     expect(Object.isFrozen(labels)).toBeFalse();
+  });
+
+  it('W-100, W-22: strategies get the windows as the snapshots the manager lists', () => {
+    const placed: MkiWindowEntry[][] = [];
+    const placement: MkiWindowPlacementStrategy = ({ windows }) => {
+      const entries: readonly MkiWindowEntry[] = windows;
+      placed.push([...entries]);
+      return { x: 10 * entries.length, y: 0 };
+    };
+    const evictionStrategy: MkiWindowEvictionStrategy = ({ windows }) => {
+      const oldest: MkiWindowEntry | undefined = windows.find(
+        (entry) => entry.content === NoteComponent,
+      );
+      return oldest ? { action: 'evict', ids: [oldest.id] } : { action: 'allow' };
+    };
+    TestBed.configureTestingModule({
+      providers: [provideMkiWindowConfig({ placement, evictionStrategy, maxWindows: 2 })],
+    });
+    const manager = TestBed.inject(MkiWindowManager);
+
+    const first = manager.open(NoteComponent, { title: 'A' });
+    const listed = manager.windows()[0];
+    manager.open(NoteComponent, { title: 'B' });
+    expect(placed[1]).toEqual([listed]);
+    expect(placed[1][0]).toBe(listed);
+
+    manager.open(NoteComponent, { title: 'C' });
+    expect(first.isClosed()).toBeTrue();
+    expect(manager.windows().map((entry) => entry.title)).toEqual(['B', 'C']);
+  });
+
+  it('W-123: MkiWindowEntry has the members of the snapshot of the state core, no more, no less', () => {
+    type CoreRecord = MkiWindowRecord<
+      MkiWindowEntry['content'],
+      MkiWindowEntry['data'],
+      MkiWindowIcon
+    >;
+    // Both directions have to compile. Every member is required, so the two types then have
+    // the same members.
+    const toEntry = (record: CoreRecord): MkiWindowEntry => record;
+    const toRecord = (entry: MkiWindowEntry): CoreRecord => entry;
+
+    const entry = TestBed.inject(MkiWindowManager).open(NoteComponent, { title: 'A' }).record();
+    expect(toEntry(toRecord(entry))).toBe(entry);
+    expect(Object.keys(entry).sort()).toEqual([
+      'closeOnEscape',
+      'content',
+      'data',
+      'icon',
+      'id',
+      'maxSize',
+      'minSize',
+      'movable',
+      'order',
+      'pinned',
+      'position',
+      'resizable',
+      'resizeEdges',
+      'size',
+      'state',
+      'title',
+    ]);
   });
 
   it('W-123: exposes read-only signals and frozen window snapshots', () => {

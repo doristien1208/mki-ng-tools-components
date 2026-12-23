@@ -18,7 +18,6 @@ import {
 } from '@angular/core';
 
 import { MKI_WINDOW_CONFIG, MKI_WINDOW_SCOPE, MkiWindowResolvedConfig } from './config';
-import { MkiWindowPlacementStrategy } from './core/placement';
 import {
   MkiWindowCloseGuard,
   MkiWindowClosedEvent,
@@ -30,6 +29,7 @@ import {
   MkiWindowSize,
 } from './core/types';
 import { MkiWindowStore } from './core/window-store';
+import { MkiWindowPlacementStrategy } from './strategies';
 import { MkiWindowHost } from './window-host';
 import {
   MkiWindowEntry,

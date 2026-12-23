@@ -13,7 +13,7 @@ import {
 import {
   MkiWindowCloseGuard,
   MkiWindowPoint,
-  MkiWindowRecord,
+  MkiWindowResizeEdge,
   MkiWindowSize,
   MkiWindowState,
 } from './core/types';
@@ -39,12 +39,35 @@ export type MkiWindowInputs<C> = unknown extends C
           : K]?: C[K] extends InputSignalWithTransform<any, infer Write> ? Write : C[K];
     };
 
-/** Snapshot of one window as the window manager lists it. Frozen. */
-export type MkiWindowEntry = MkiWindowRecord<
-  Type<unknown>,
-  Readonly<Record<string, unknown>> | undefined,
-  MkiWindowIcon
->;
+/**
+ * Snapshot of one window, as the window manager lists it and as the strategies see it. Every
+ * change produces a new snapshot; the old one stays as it was.
+ *
+ * Snapshots are frozen, their geometry included. `content`, `data` and `icon` are passed
+ * through as given and are not frozen.
+ */
+export interface MkiWindowEntry {
+  readonly id: string;
+  readonly title: string;
+  /** The content component. */
+  readonly content: Type<unknown>;
+  /** The inputs handed to the content component. */
+  readonly data: Readonly<Record<string, unknown>> | undefined;
+  readonly icon: MkiWindowIcon | undefined;
+  readonly position: MkiWindowPoint;
+  readonly size: MkiWindowSize;
+  readonly state: MkiWindowState;
+  readonly pinned: boolean;
+  readonly movable: boolean;
+  readonly resizable: boolean;
+  readonly resizeEdges: readonly MkiWindowResizeEdge[];
+  readonly minSize: MkiWindowSize;
+  /** `null` means "as large as the boundary allows". */
+  readonly maxSize: MkiWindowSize | null;
+  readonly closeOnEscape: boolean;
+  /** Creation sequence. Lower is older. Independent of the stacking order. */
+  readonly order: number;
+}
 
 /**
  * Handle of one window. `open()` returns it, and the content component can inject it:

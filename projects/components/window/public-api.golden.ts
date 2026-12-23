@@ -16,7 +16,7 @@ export const WINDOW_PUBLIC_API: readonly string[] = [
   'type MkiWindowDockPosition',
   'class MkiWindowDockTemplate',
   'class MkiWindowDragHandle',
-  'type MkiWindowEntry',
+  'interface MkiWindowEntry',
   'interface MkiWindowEvictionContext',
   'type MkiWindowEvictionDecision',
   'type MkiWindowEvictionStrategy',

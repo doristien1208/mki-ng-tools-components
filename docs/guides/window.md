@@ -521,7 +521,7 @@ The type of a custom strategy is `MkiWindowPlacementStrategy`: it receives a con
 | `bounds` | Size of the boundary |
 | `insets` | Reserved area |
 | `area` | Usable area (the boundary minus the reserved area), `{ x, y, width, height }`, with the top-left corner of the boundary as origin |
-| `windows` | Existing window records (minimized ones included), in stacking order |
+| `windows` | Existing windows as `MkiWindowEntry` snapshots (minimized ones included), in stacking order |
 
 The context and the window records in it are frozen read-only snapshots, so a strategy cannot change the window state through them. The return value is rounded to integers and then limited to the boundary, so a strategy need not handle going out of range.
 
@@ -546,7 +546,7 @@ Called before a new window opens, only when `maxWindows` is set and the number o
 | `evictOldestUnpinned()` | Default. Closes the oldest unpinned windows in opening order until the new window fits. When every window is pinned, nothing can be closed and the limit may be exceeded |
 | `rejectWhenFull()` | Refuses to open: `open()` throws `MkiWindowLimitError`, `tryOpen()` returns `null` |
 
-The type of a custom strategy is `MkiWindowEvictionStrategy`: it receives `{ windows, maxWindows }` (a frozen read-only snapshot; copy `windows` before sorting, for example with `filter()` or `[...windows]`) and returns one of these:
+The type of a custom strategy is `MkiWindowEvictionStrategy`: it receives `{ windows, maxWindows }` (a frozen read-only snapshot, `windows` being `MkiWindowEntry` snapshots; copy `windows` before sorting, for example with `filter()` or `[...windows]`) and returns one of these:
 
 | Return | Result |
 |---|---|

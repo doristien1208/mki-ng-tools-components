@@ -1,7 +1,13 @@
-import { MkiWindowInsets, MkiWindowPoint, MkiWindowRecord, MkiWindowRect, MkiWindowSize } from './types';
+import { MkiWindowInsets, MkiWindowPoint, MkiWindowRect, MkiWindowSize } from './types';
 
-/** What a placement strategy gets to see. The context and everything in it is frozen. */
-export interface MkiWindowPlacementContext {
+/*
+ * The core does not know what a window snapshot looks like outside of it, so everything here
+ * is written for any snapshot type `W`. The public types and functions, which name the
+ * snapshot the window manager lists, are in `../strategies.ts`.
+ */
+
+/** @internal What a placement strategy gets to see. The context and everything in it is frozen. */
+export interface MkiWindowPlacementContextOf<W> {
   /** Size of the window being placed. */
   readonly size: MkiWindowSize;
   /** Size of the boundary. */
@@ -10,14 +16,18 @@ export interface MkiWindowPlacementContext {
   /** The boundary minus the insets, in host coordinates. */
   readonly area: MkiWindowRect;
   /** Windows that already exist, minimized ones included. */
-  readonly windows: readonly MkiWindowRecord[];
+  readonly windows: readonly W[];
 }
 
-/**
- * Decides where a new window goes. The result is always passed through the boundary limits
- * afterwards, so a strategy does not have to clamp.
- */
-export type MkiWindowPlacementStrategy = (context: MkiWindowPlacementContext) => MkiWindowPoint;
+/** @internal Decides where a new window goes. */
+export type MkiWindowPlacementStrategyOf<W> = (
+  context: MkiWindowPlacementContextOf<W>,
+) => MkiWindowPoint;
+
+/** @internal What the built-in strategies look at in an existing window: only where it is. */
+interface Placed {
+  readonly position: MkiWindowPoint;
+}
 
 export interface MkiCascadePlacementOptions {
   /** First slot, relative to the top-left corner of the usable area. Default `{ x: 24, y: 24 }`. */
@@ -27,10 +37,13 @@ export interface MkiCascadePlacementOptions {
 }
 
 /**
+ * @internal
  * Cascade: every slot is shifted right and down from the previous one. The first slot that no
  * existing window sits on is used, so closing a window frees its slot again.
  */
-export function cascadePlacement(options: MkiCascadePlacementOptions = {}): MkiWindowPlacementStrategy {
+export function cascadePlacement(
+  options: MkiCascadePlacementOptions = {},
+): MkiWindowPlacementStrategyOf<Placed> {
   const origin = options.origin ?? { x: 24, y: 24 };
   const offset = options.offset ?? { x: 28, y: 28 };
 
@@ -68,8 +81,8 @@ export function cascadePlacement(options: MkiCascadePlacementOptions = {}): MkiW
   };
 }
 
-/** Places the window in the middle of the usable area. */
-export function centerPlacement(): MkiWindowPlacementStrategy {
+/** @internal Places the window in the middle of the usable area. */
+export function centerPlacement(): MkiWindowPlacementStrategyOf<unknown> {
   return ({ size, area }) => ({
     x: area.x + (area.width - size.width) / 2,
     y: area.y + (area.height - size.height) / 2,
@@ -84,8 +97,8 @@ export interface MkiEdgePlacementOptions {
   readonly align?: 'start' | 'center' | 'end';
 }
 
-/** Docks the window against one edge of the usable area, keeping a margin. */
-export function edgePlacement(options: MkiEdgePlacementOptions): MkiWindowPlacementStrategy {
+/** @internal Docks the window against one edge of the usable area, keeping a margin. */
+export function edgePlacement(options: MkiEdgePlacementOptions): MkiWindowPlacementStrategyOf<unknown> {
   const margin = options.margin ?? 16;
   const align = options.align ?? 'center';
 

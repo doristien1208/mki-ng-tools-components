@@ -40,16 +40,18 @@ export type { MkiWindowDockContext, MkiWindowDockItemContext } from './src/windo
 export { MkiWindowDragHandle } from './src/drag-handle';
 
 // Strategies.
-export { cascadePlacement, centerPlacement, edgePlacement } from './src/core/placement';
-export type {
-  MkiCascadePlacementOptions,
-  MkiEdgePlacementOptions,
-  MkiWindowPlacementContext,
-  MkiWindowPlacementStrategy,
-} from './src/core/placement';
-export { evictOldestUnpinned, rejectWhenFull } from './src/core/eviction';
+export {
+  cascadePlacement,
+  centerPlacement,
+  edgePlacement,
+  evictOldestUnpinned,
+  rejectWhenFull,
+} from './src/strategies';
 export type {
   MkiWindowEvictionContext,
-  MkiWindowEvictionDecision,
   MkiWindowEvictionStrategy,
-} from './src/core/eviction';
+  MkiWindowPlacementContext,
+  MkiWindowPlacementStrategy,
+} from './src/strategies';
+export type { MkiCascadePlacementOptions, MkiEdgePlacementOptions } from './src/core/placement';
+export type { MkiWindowEvictionDecision } from './src/core/eviction';

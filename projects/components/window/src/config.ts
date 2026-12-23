@@ -1,8 +1,6 @@
 import { ElementRef, InjectionToken, Provider, inject } from '@angular/core';
 
-import { MkiWindowEvictionStrategy, evictOldestUnpinned } from './core/eviction';
 import { MKI_WINDOW_NO_INSETS } from './core/geometry';
-import { MkiWindowPlacementStrategy, cascadePlacement } from './core/placement';
 import {
   MKI_WINDOW_RESIZE_EDGES,
   MkiWindowInsets,
@@ -10,6 +8,12 @@ import {
   MkiWindowResizeEdge,
   MkiWindowSize,
 } from './core/types';
+import {
+  MkiWindowEvictionStrategy,
+  MkiWindowPlacementStrategy,
+  cascadePlacement,
+  evictOldestUnpinned,
+} from './strategies';
 
 /**
  * Where windows may go.

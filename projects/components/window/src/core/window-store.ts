@@ -1,4 +1,4 @@
-import { MkiWindowEvictionStrategy } from './eviction';
+import { MkiWindowEvictionStrategyOf } from './eviction';
 import {
   MKI_WINDOW_NO_INSETS,
   constrainPosition,
@@ -7,7 +7,7 @@ import {
   sameSize,
   usableArea,
 } from './geometry';
-import { MkiWindowPlacementStrategy } from './placement';
+import { MkiWindowPlacementStrategyOf } from './placement';
 import {
   MkiWindowCloseGuard,
   MkiWindowCloseReason,
@@ -22,14 +22,14 @@ import {
 } from './types';
 
 /** @internal Settings the store needs. Every value has to be resolved by the caller. */
-export interface MkiWindowStoreConfig {
+export interface MkiWindowStoreConfig<C = unknown, D = unknown, I = unknown> {
   readonly maxWindows: number | null;
-  readonly evictionStrategy: MkiWindowEvictionStrategy;
+  readonly evictionStrategy: MkiWindowEvictionStrategyOf<MkiWindowRecord<C, D, I>>;
   readonly reopenBehavior: MkiWindowReopenBehavior;
   readonly defaultSize: MkiWindowSize;
   readonly minSize: MkiWindowSize;
   readonly maxSize: MkiWindowSize | null;
-  readonly placement: MkiWindowPlacementStrategy;
+  readonly placement: MkiWindowPlacementStrategyOf<MkiWindowRecord<C, D, I>>;
   readonly movable: boolean;
   readonly resizable: boolean;
   readonly resizeEdges: readonly MkiWindowResizeEdge[];
@@ -51,7 +51,7 @@ export interface MkiWindowOpenRequest<C = unknown, D = unknown, I = unknown> {
   readonly resizeEdges?: readonly MkiWindowResizeEdge[];
   readonly minSize?: MkiWindowSize;
   readonly maxSize?: MkiWindowSize | null;
-  readonly placement?: MkiWindowPlacementStrategy;
+  readonly placement?: MkiWindowPlacementStrategyOf<MkiWindowRecord<C, D, I>>;
   readonly reopenBehavior?: MkiWindowReopenBehavior;
   readonly closeOnEscape?: boolean;
 }
@@ -107,12 +107,12 @@ export class MkiWindowStore<C = unknown, D = unknown, I = unknown> {
   readonly #listeners = new Set<(windows: readonly MkiWindowRecord<C, D, I>[]) => void>();
   readonly #closedListeners = new Set<(event: MkiWindowClosedEvent<C, D, I>) => void>();
   readonly #guards = new Map<string, Set<MkiWindowCloseGuard>>();
-  readonly #config: MkiWindowStoreConfig;
+  readonly #config: MkiWindowStoreConfig<C, D, I>;
   #bounds: MkiWindowSize | null = null;
   #insets: MkiWindowInsets = MKI_WINDOW_NO_INSETS;
   #sequence = 0;
 
-  constructor(config: MkiWindowStoreConfig) {
+  constructor(config: MkiWindowStoreConfig<C, D, I>) {
     this.#config = config;
   }
 

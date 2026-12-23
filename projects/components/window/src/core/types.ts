@@ -40,6 +40,7 @@ export const MKI_WINDOW_RESIZE_EDGES: readonly MkiWindowResizeEdge[] = Object.fr
 export type MkiWindowReopenBehavior = 'focus' | 'update';
 
 /**
+ * @internal
  * Snapshot of one window. Every change produces a new snapshot; the old one stays as it was.
  *
  * Snapshots handed out by the library are frozen, their geometry included. `content`, `data`
@@ -47,6 +48,8 @@ export type MkiWindowReopenBehavior = 'focus' | 'update';
  *
  * `C` is the content (the Angular layer stores a component class here), `D` the data handed to
  * the content and `I` the icon. The core never looks inside any of the three.
+ *
+ * The public snapshot type is `MkiWindowEntry`, an interface of its own with the same members.
  */
 export interface MkiWindowRecord<C = unknown, D = unknown, I = unknown> {
   readonly id: string;
