@@ -3,6 +3,7 @@ import {
   Component,
   EnvironmentProviders,
   Injector,
+  NgZone,
   PLATFORM_ID,
   Provider,
   TemplateRef,
@@ -923,6 +924,32 @@ describe('Window (rendered)', () => {
       expect(rectOf(frame).width).toBe(460);
     });
 
+    it('W-53: a cancelled resize puts the window back', () => {
+      const { fixture, manager, root } = setupStage();
+      const ref = manager.open(NoteComponent, {
+        title: 'A',
+        position: { x: 100, y: 100 },
+        size: { width: 400, height: 300 },
+      })!;
+      fixture.detectChanges();
+      const frame = frameOf(root, 'A');
+      const handle = handleOf(frame, 'nw');
+
+      pointer(handle, 'pointerdown', 100, 100);
+      pointer(handle, 'pointermove', 60, 70);
+      expect(rectOf(frame)).toEqual({ x: 60, y: 70, width: 440, height: 330 });
+      pointer(handle, 'pointercancel', 60, 70);
+
+      // No change detection has run yet: the frame itself shows the stored geometry again.
+      expect(rectOf(frame)).toEqual({ x: 100, y: 100, width: 400, height: 300 });
+      fixture.detectChanges();
+      expect(rectOf(frame)).toEqual({ x: 100, y: 100, width: 400, height: 300 });
+      expect(ref.position()).toEqual({ x: 100, y: 100 });
+      expect(ref.size()).toEqual({ width: 400, height: 300 });
+      expect(frame.hasAttribute('data-resizing')).toBeFalse();
+      expect(document.documentElement.hasAttribute('data-mki-window-resizing')).toBeFalse();
+    });
+
     it('W-54: during a resize the document keeps the resize cursor, nothing is selected or dragged', () => {
       const { fixture, manager, root } = setupStage();
       manager.open(NoteComponent, { title: 'A', position: { x: 100, y: 100 } });
@@ -1830,6 +1857,209 @@ describe('Window (rendered)', () => {
       fixture.detectChanges();
       expect(manager.focusedWindow()?.title).toBe('A');
     });
+  });
+});
+
+/** A component that has nothing to do with the windows. It counts how often Angular checks it. */
+@Component({ selector: 'test-bystander', template: `{{ checked() }}` })
+class BystanderComponent {
+  static checks = 0;
+
+  protected checked(): string {
+    BystanderComponent.checks++;
+    return '';
+  }
+}
+
+/** A stage next to a component that every change detection pass of the application checks. */
+@Component({
+  selector: 'test-watched-stage',
+  imports: [MkiWindowHost, BystanderComponent],
+  template: `
+    <test-bystander />
+    <div class="stage" style="position: relative; width: 1000px; height: 800px">
+      <mki-window-host boundary="parent" />
+    </div>
+  `,
+})
+class WatchedStageComponent {}
+
+/**
+ * Sends a pointer event and reports where its position was read: `true` inside the Angular
+ * zone, `false` outside. The library reads the position once for every event it handles.
+ */
+function zoneOf(target: Element, type: string, x: number, y: number): boolean[] {
+  const zones: boolean[] = [];
+  const event = new PointerEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    pointerId: 1,
+    isPrimary: true,
+    button: 0,
+    pointerType: 'mouse',
+    clientX: x,
+    clientY: y,
+  });
+  Object.defineProperty(event, 'clientX', {
+    get: () => {
+      zones.push(NgZone.isInAngularZone());
+      return x;
+    },
+  });
+  target.dispatchEvent(event);
+  return zones;
+}
+
+describe('Window pointer gestures and change detection', () => {
+  beforeEach(() => (BystanderComponent.checks = 0));
+
+  /**
+   * One window on a stage where change detection runs by itself, as in an application, so
+   * a pass that should not happen shows up.
+   */
+  async function setupWatched(providers: (Provider | EnvironmentProviders)[] = []) {
+    TestBed.configureTestingModule({ providers });
+    const fixture = TestBed.createComponent(WatchedStageComponent);
+    fixture.autoDetectChanges();
+    await fixture.whenStable();
+    const manager = TestBed.inject(MkiWindowManager);
+    const zone = TestBed.inject(NgZone);
+    const ref = zone.run(() =>
+      manager.open(NoteComponent, {
+        title: 'A',
+        position: { x: 100, y: 100 },
+        size: { width: 400, height: 300 },
+      }),
+    );
+    // The host layer reports its size inside the zone once it is laid out. Let that pass.
+    await wait();
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const stage = root.querySelector<HTMLElement>('.stage')!;
+    const frame = frameOf(root, 'A');
+    // The opening animation scales the frame, which would show in the measured box.
+    await Promise.all(frame.getAnimations().map((animation) => animation.finished));
+    let turns = 0;
+    zone.onUnstable.subscribe(() => turns++);
+    return {
+      fixture,
+      ref,
+      frame,
+      /** How often the Angular zone was entered. */
+      turns: () => turns,
+      /** Where the frame really is on the stage, whatever its inline styles say. */
+      box: () => {
+        const origin = stage.getBoundingClientRect();
+        const box = frame.getBoundingClientRect();
+        return {
+          x: Math.round(box.left - origin.left),
+          y: Math.round(box.top - origin.top),
+          width: Math.round(box.width),
+          height: Math.round(box.height),
+        };
+      },
+    };
+  }
+
+  it('W-47: the moves of a drag run outside the Angular zone and start no change detection, and the window follows', async () => {
+    const { ref, frame, turns, box } = await setupWatched();
+    const header = headerOf(frame);
+
+    // The press is handled inside the zone, like every listener of a template.
+    expect(zoneOf(header, 'pointerdown', 200, 200)).toEqual([true]);
+    expect(frame.hasAttribute('data-dragging')).toBeTrue();
+    const checks = BystanderComponent.checks;
+    const entered = turns();
+
+    expect(zoneOf(header, 'pointermove', 230, 210)).toEqual([false]);
+    expect(frame.style.transform).toBe('translate3d(30px, 10px, 0px)');
+    expect(box()).toEqual({ x: 130, y: 110, width: 400, height: 300 });
+    expect(zoneOf(header, 'pointermove', 260, 240)).toEqual([false]);
+    expect(box()).toEqual({ x: 160, y: 140, width: 400, height: 300 });
+
+    // Nothing was scheduled for later either.
+    await wait();
+    expect(turns()).toBe(entered);
+    expect(BystanderComponent.checks).toBe(checks);
+    expect(ref.position()).toEqual({ x: 100, y: 100 });
+
+    // The release is the one step that changes state, so it runs inside the zone.
+    pointer(header, 'pointerup', 260, 240);
+    expect(turns()).toBe(entered + 1);
+    expect(BystanderComponent.checks).toBeGreaterThan(checks);
+    expect(ref.position()).toEqual({ x: 160, y: 140 });
+    expect(frame.style.transform).toBe('');
+    expect(box()).toEqual({ x: 160, y: 140, width: 400, height: 300 });
+    expect(frame.hasAttribute('data-dragging')).toBeFalse();
+  });
+
+  it('W-57: the moves of a resize run outside the Angular zone and start no change detection, and the size follows', async () => {
+    const { ref, frame, turns, box } = await setupWatched();
+    const handle = handleOf(frame, 'se');
+
+    expect(zoneOf(handle, 'pointerdown', 500, 400)).toEqual([true]);
+    expect(frame.hasAttribute('data-resizing')).toBeTrue();
+    const checks = BystanderComponent.checks;
+    const entered = turns();
+
+    expect(zoneOf(handle, 'pointermove', 540, 420)).toEqual([false]);
+    expect(rectOf(frame)).toEqual({ x: 100, y: 100, width: 440, height: 320 });
+    expect(box()).toEqual({ x: 100, y: 100, width: 440, height: 320 });
+    expect(zoneOf(handle, 'pointermove', 560, 450)).toEqual([false]);
+    expect(box()).toEqual({ x: 100, y: 100, width: 460, height: 350 });
+
+    await wait();
+    expect(turns()).toBe(entered);
+    expect(BystanderComponent.checks).toBe(checks);
+    expect(ref.size()).toEqual({ width: 400, height: 300 });
+
+    pointer(handle, 'pointerup', 560, 450);
+    expect(turns()).toBe(entered + 1);
+    expect(BystanderComponent.checks).toBeGreaterThan(checks);
+    expect(ref.size()).toEqual({ width: 460, height: 350 });
+    expect(box()).toEqual({ x: 100, y: 100, width: 460, height: 350 });
+    expect(frame.hasAttribute('data-resizing')).toBeFalse();
+  });
+
+  it('zoneless: W-47, W-57: without zone.js a drag and a resize show at once and schedule no change detection', async () => {
+    const { fixture, ref, frame, box } = await setupWatched([
+      provideExperimentalZonelessChangeDetection(),
+    ]);
+    const header = headerOf(frame);
+
+    pointer(header, 'pointerdown', 200, 200);
+    await fixture.whenStable();
+    expect(frame.hasAttribute('data-dragging')).toBeTrue();
+
+    pointer(header, 'pointermove', 260, 240);
+    expect(fixture.isStable()).withContext('a move schedules nothing').toBeTrue();
+    expect(box()).toEqual({ x: 160, y: 140, width: 400, height: 300 });
+
+    pointer(header, 'pointerup', 260, 240);
+    // The element agrees with the state at once. Change detection follows for the rest.
+    expect(frame.style.transform).toBe('');
+    expect(rectOf(frame)).toEqual({ x: 160, y: 140, width: 400, height: 300 });
+    expect(ref.position()).toEqual({ x: 160, y: 140 });
+    expect(fixture.isStable()).withContext('the release schedules a pass').toBeFalse();
+    await fixture.whenStable();
+    expect(frame.hasAttribute('data-dragging')).toBeFalse();
+    expect(box()).toEqual({ x: 160, y: 140, width: 400, height: 300 });
+
+    const handle = handleOf(frame, 'e');
+    pointer(handle, 'pointerdown', 560, 200);
+    await fixture.whenStable();
+    expect(frame.hasAttribute('data-resizing')).toBeTrue();
+
+    pointer(handle, 'pointermove', 600, 200);
+    expect(fixture.isStable()).withContext('a move schedules nothing').toBeTrue();
+    expect(box()).toEqual({ x: 160, y: 140, width: 440, height: 300 });
+
+    pointer(handle, 'pointerup', 600, 200);
+    expect(rectOf(frame)).toEqual({ x: 160, y: 140, width: 440, height: 300 });
+    expect(ref.size()).toEqual({ width: 440, height: 300 });
+    await fixture.whenStable();
+    expect(frame.hasAttribute('data-resizing')).toBeFalse();
+    expect(box()).toEqual({ x: 160, y: 140, width: 440, height: 300 });
   });
 });
 

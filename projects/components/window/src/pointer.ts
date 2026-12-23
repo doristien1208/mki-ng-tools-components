@@ -1,8 +1,13 @@
+import { NgZone } from '@angular/core';
+
 /** @internal */
 export interface PointerSessionHandlers {
-  /** Called for every move, with the distance travelled since the session started. */
+  /**
+   * Called for every move, with the distance travelled since the session started. Runs outside
+   * the Angular zone and starts no change detection: show the result by writing to the DOM.
+   */
   move(dx: number, dy: number): void;
-  /** Called once. `commit` is `false` when the gesture was cancelled. */
+  /** Called once, inside the Angular zone. `commit` is `false` when the gesture was cancelled. */
   end(commit: boolean): void;
 }
 
@@ -12,10 +17,15 @@ export interface PointerSessionHandlers {
  *
  * The pointer is captured, so moves keep arriving while it is outside the element, over an
  * iframe or outside the browser window. Works for mouse, touch and pen alike.
+ *
+ * The listeners are added outside the Angular zone. A gesture produces a move for about every
+ * pixel, and each of them would check the whole application; only the end of the gesture
+ * changes state, so only `end` runs inside the zone.
  */
 export function trackPointer(
   start: PointerEvent,
   element: HTMLElement,
+  zone: NgZone,
   handlers: PointerSessionHandlers,
 ): void {
   const { pointerId, clientX, clientY } = start;
@@ -40,7 +50,7 @@ export function trackPointer(
     } catch {
       // The capture is already gone.
     }
-    handlers.end(commit);
+    zone.run(() => handlers.end(commit));
   };
   const onUp = (event: PointerEvent): void => {
     if (event.pointerId === pointerId) {
@@ -59,10 +69,12 @@ export function trackPointer(
     }
   };
 
-  element.addEventListener('pointermove', onMove);
-  element.addEventListener('pointerup', onUp);
-  element.addEventListener('pointercancel', onCancel);
-  element.addEventListener('lostpointercapture', onLost);
+  zone.runOutsideAngular(() => {
+    element.addEventListener('pointermove', onMove);
+    element.addEventListener('pointerup', onUp);
+    element.addEventListener('pointercancel', onCancel);
+    element.addEventListener('lostpointercapture', onLost);
+  });
   try {
     element.setPointerCapture(pointerId);
   } catch {

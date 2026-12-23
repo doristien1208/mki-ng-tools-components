@@ -5,6 +5,7 @@ import {
   Component,
   ElementRef,
   Injector,
+  NgZone,
   OnDestroy,
   OnInit,
   TemplateRef,
@@ -36,6 +37,11 @@ let nextFrameId = 0;
  * `<mki-window-host>` creates one per window. The component carries no appearance. It only
  * writes the classes and `data-*` attributes of the style contract, plus the inline geometry
  * (position, size, stacking) that the behaviour depends on.
+ *
+ * Change detection writes the stored geometry. While the pointer drags or resizes the window,
+ * every move writes the geometry of the gesture straight to the element instead, outside the
+ * Angular zone: a move must not make the application check for changes. When the gesture ends
+ * the frame writes the stored geometry again, so the element and the state always agree.
  */
 @Component({
   selector: 'mki-window',
@@ -135,8 +141,8 @@ let nextFrameId = 0;
     '[attr.data-state]': 'record().state',
     '[attr.data-focused]': 'ref.focused() ? "" : null',
     '[attr.data-pinned]': 'record().pinned ? "" : null',
-    '[attr.data-dragging]': 'dragOffset() ? "" : null',
-    '[attr.data-resizing]': 'liveRect() ? "" : null',
+    '[attr.data-dragging]': 'dragging() ? "" : null',
+    '[attr.data-resizing]': 'resizing() ? "" : null',
     '[attr.inert]': 'minimized() ? "" : null',
     '[attr.aria-hidden]': 'minimized() ? "true" : null',
     '[style.position]': '"absolute"',
@@ -145,7 +151,6 @@ let nextFrameId = 0;
     '[style.width.px]': 'rect().width',
     '[style.height.px]': 'rect().height',
     '[style.z-index]': 'zIndex()',
-    '[style.transform]': 'transform()',
     '[style.visibility]': 'minimized() ? "hidden" : null',
     '[style.pointer-events]': 'minimized() ? "none" : "auto"',
     '(pointerdown)': 'activate()',
@@ -161,6 +166,7 @@ export class MkiWindowFrame implements MkiWindowDragTarget, OnInit, AfterViewChe
   readonly #element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   readonly #injector = inject(Injector);
   readonly #document = inject(DOCUMENT);
+  readonly #zone = inject(NgZone);
 
   protected readonly labels = this.#manager._config.labels;
   readonly #uid = ++nextFrameId;
@@ -171,12 +177,16 @@ export class MkiWindowFrame implements MkiWindowDragTarget, OnInit, AfterViewChe
   #cachedRef?: MkiWindowRefImpl;
   #cachedInjector?: Injector;
   #dragOrigin: MkiWindowPoint | null = null;
+  /** Displacement of a drag in progress. Purely visual until the pointer is released. */
+  #dragOffset: MkiWindowPoint | null = null;
   #ownsDocumentState = false;
 
-  /** Displacement of a drag in progress. Purely visual until the pointer is released. */
-  protected readonly dragOffset = signal<MkiWindowPoint | null>(null);
-  /** Geometry of a resize in progress. Purely visual until the pointer is released. */
-  protected readonly liveRect = signal<MkiWindowRect | null>(null);
+  /**
+   * Whether a drag or a resize is in progress. Only this is a signal: the geometry of the
+   * gesture changes with every move and is written to the element without change detection.
+   */
+  protected readonly dragging = signal(false);
+  protected readonly resizing = signal(false);
 
   protected get ref(): MkiWindowRefImpl {
     if (!this.#cachedRef) {
@@ -205,17 +215,15 @@ export class MkiWindowFrame implements MkiWindowDragTarget, OnInit, AfterViewChe
 
   protected readonly record = computed<MkiWindowEntry>(() => this.ref.record());
   protected readonly minimized = computed(() => this.record().state === 'minimized');
-  protected readonly rect = computed<MkiWindowRect>(
-    () => this.liveRect() ?? { ...this.record().position, ...this.record().size },
-  );
+  /** The stored geometry. */
+  protected readonly rect = computed<MkiWindowRect>(() => ({
+    ...this.record().position,
+    ...this.record().size,
+  }));
   /** Stacking follows the list order of the manager, so the value never exceeds the count. */
   protected readonly zIndex = computed(
     () => this.#manager.windows().findIndex((record) => record.id === this.ref.id) + 1,
   );
-  protected readonly transform = computed(() => {
-    const offset = this.dragOffset();
-    return offset ? `translate3d(${offset.x}px, ${offset.y}px, 0)` : null;
-  });
   protected readonly edges = computed<readonly MkiWindowResizeEdge[]>(() =>
     this.record().resizable && !this.minimized() ? this.record().resizeEdges : [],
   );
@@ -253,11 +261,12 @@ export class MkiWindowFrame implements MkiWindowDragTarget, OnInit, AfterViewChe
 
   dragStart(): boolean {
     const record = this.record();
-    if (!record.movable || record.pinned || record.state !== 'open' || this.liveRect()) {
+    if (!record.movable || record.pinned || record.state !== 'open' || this.resizing()) {
       return false;
     }
     this.#dragOrigin = record.position;
-    this.dragOffset.set({ x: 0, y: 0 });
+    this.#dragOffset = { x: 0, y: 0 };
+    this.dragging.set(true);
     this.#setDocumentState(DRAGGING_ATTRIBUTE, '');
     return true;
   }
@@ -272,16 +281,17 @@ export class MkiWindowFrame implements MkiWindowDragTarget, OnInit, AfterViewChe
       this.record().size,
       this.#manager._area(),
     );
-    this.dragOffset.set({ x: target.x - origin.x, y: target.y - origin.y });
+    const offset = { x: target.x - origin.x, y: target.y - origin.y };
+    this.#dragOffset = offset;
+    this.#element.style.transform = `translate3d(${offset.x}px, ${offset.y}px, 0)`;
   }
 
   dragEnd(commit: boolean): void {
     const origin = this.#dragOrigin;
-    const offset = this.dragOffset();
+    const offset = this.#dragOffset;
     this.#dragOrigin = null;
-    // The displacement is folded into the position and reset in the same step. Keeping both
-    // would shift the window twice.
-    this.dragOffset.set(null);
+    this.#dragOffset = null;
+    this.dragging.set(false);
     this.#clearDocumentState();
     if (commit && origin && offset && (offset.x !== 0 || offset.y !== 0)) {
       this.#manager._setPosition(this.ref.id, {
@@ -289,6 +299,10 @@ export class MkiWindowFrame implements MkiWindowDragTarget, OnInit, AfterViewChe
         y: origin.y + offset.y,
       });
     }
+    // The displacement is folded into the position and removed in the same step. Keeping both
+    // would shift the window twice.
+    this.#element.style.removeProperty('transform');
+    this.#showRect();
   }
 
   moveByKeyboard(directionX: number, directionY: number, large: boolean): void {
@@ -312,8 +326,8 @@ export class MkiWindowFrame implements MkiWindowDragTarget, OnInit, AfterViewChe
       event.button !== 0 ||
       !record.resizable ||
       record.state !== 'open' ||
-      this.dragOffset() ||
-      this.liveRect()
+      this.dragging() ||
+      this.resizing()
     ) {
       return;
     }
@@ -329,19 +343,26 @@ export class MkiWindowFrame implements MkiWindowDragTarget, OnInit, AfterViewChe
       maxSize: record.maxSize,
       area: this.#manager._area(),
     };
-    this.liveRect.set(start);
+    // Geometry of the resize in progress. Purely visual until the pointer is released.
+    let rect = start;
+    this.resizing.set(true);
     // The stylesheet reads this to keep the resize cursor everywhere in the document.
     this.#setDocumentState(RESIZING_ATTRIBUTE, edge);
 
-    trackPointer(event, event.currentTarget as HTMLElement, {
-      move: (dx, dy) => this.liveRect.set(resizeRect(start, edge, dx, dy, limits)),
+    trackPointer(event, event.currentTarget as HTMLElement, this.#zone, {
+      move: (dx, dy) => {
+        rect = resizeRect(start, edge, dx, dy, limits);
+        this.#showRect(rect);
+      },
       end: (commit) => {
-        const rect = this.liveRect();
-        this.liveRect.set(null);
+        this.resizing.set(false);
         this.#clearDocumentState();
-        if (commit && rect) {
+        if (commit) {
           this.#manager._setRect(record.id, rect);
         }
+        // After a commit the stored geometry is the new one, as the limits of the state left
+        // it. After a cancel it is the old one.
+        this.#showRect();
       },
     });
   }
@@ -377,6 +398,18 @@ export class MkiWindowFrame implements MkiWindowDragTarget, OnInit, AfterViewChe
   #keyboardStep(large: boolean): number {
     const { keyboardStep, keyboardStepLarge } = this.#manager._config;
     return large ? keyboardStepLarge : keyboardStep;
+  }
+
+  /**
+   * Writes a rectangle to the element: the one of a gesture in progress, or the stored one
+   * when a gesture ends. Change detection writes the stored one as well, whenever it changes.
+   */
+  #showRect(rect: MkiWindowRect = this.rect()): void {
+    const style = this.#element.style;
+    style.left = `${rect.x}px`;
+    style.top = `${rect.y}px`;
+    style.width = `${rect.width}px`;
+    style.height = `${rect.height}px`;
   }
 
   #setDocumentState(attribute: string, value: string): void {

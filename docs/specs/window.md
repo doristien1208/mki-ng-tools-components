@@ -71,6 +71,7 @@ Not suited to: modal dialogs that block the background (use CDK Dialog).
 - **W-44** Mouse, touch and pen are supported.
 - **W-45** While the drag handle has keyboard focus, the arrow keys move the window; with a modifier key the step is larger. (Settings: `keyboardStep` default 10, `keyboardStepLarge` default 50; the modifier is Shift)
 - **W-46** A window can be made immovable.
+- **W-47** While a window is dragged, moving the pointer does not make the application check for changes. The displacement is still shown at once. Only the start and the end of a drag change state.
 
 ### 3.6 Resizing
 
@@ -81,6 +82,7 @@ Not suited to: modal dialogs that block the background (use CDK Dialog).
 - **W-54** While resizing, the cursor of the whole document keeps the resize style, and neither a window drag nor text selection in the content is triggered.
 - **W-55** Mouse, touch and pen are supported, and there is a keyboard way to resize. (While the drag handle has keyboard focus, Alt + arrow keys move the right and bottom edges; steps as in W-45)
 - **W-56** A window can be made non-resizable.
+- **W-57** While a window is resized with the pointer, moving the pointer does not make the application check for changes either. The live size is still shown at once.
 
 ### 3.7 Pinning
 
@@ -233,6 +235,7 @@ Keyboard interaction:
 - **Nested buttons**: when a list row is itself a button, it cannot contain another button. Restore and close must be two controls side by side.
 - **Lost events while resizing**: moves stop arriving when the pointer leaves the window or enters an iframe. Use pointer capture.
 - **Disabled by appearance only**: fading the close button of a pinned window is not enough; the action must be blocked and explained as well.
+- **Change detection for every pointer move**: a gesture produces a move for about every pixel. Handled inside the Angular zone, each move checks the whole application. Writing a signal from outside the zone is no way out: with zone.js the scheduler then checks the whole application as well, once per frame, and an application that ignores changes from outside the zone shows nothing at all. Listen outside the zone, write the geometry of the gesture to the element, and change state only when the gesture ends.
 
 ## 8. Acceptance scenarios
 
@@ -287,6 +290,7 @@ Decisions made during implementation:
 - **Opening before the boundary is known (W-19)**: the boundary is unknown until a host layer has measured it, which covers the first window of the automatic host layer and a window opened in the constructor or `ngOnInit` of the component whose template holds the host layer. Until then the placement strategy works with a provisional boundary of 1024 × 768 and the size is not limited by the boundary, so the position and size read from the window reference right after `open()` are provisional. The first measurement settles them, in the same change detection pass that renders the host layer, so the provisional place is never painted. A strategy can therefore run twice for one window. Each window that is placed again sees the windows opened before it, whatever the stacking order is by then.
 - **A boundary without a size (W-19, W-43)**: a host layer that is not laid out (inside an element with `display: none`, for example) reports a boundary of 0 × 0. That counts as unknown, also after the boundary has been known: nothing is limited to it, so the windows keep their position and size while the layer is hidden, and a window opened meanwhile is placed when the layer has a size again.
 - **Windows seen by a strategy (W-100, W-22)**: the placement and eviction contexts list the windows as `MkiWindowEntry`, the same snapshot type the manager lists. `MkiWindowEntry` is an interface of its own; the generic record of the state core is internal.
+- **Pointer gestures and change detection (W-47, W-57)**: the listeners that follow a drag or a resize are added outside the Angular zone, and every move writes the inline geometry of the window frame itself: `transform` for a drag, position and size for a resize. A gesture has two signals only, whether a drag and whether a resize is in progress; they change when it starts and when it ends, and both steps run inside the zone. When the gesture ends the frame also writes the stored geometry to the element, so the element agrees with the state before change detection has run, after a cancel as well. Without zone.js the same holds: a move schedules nothing.
 - **Without the stylesheet**: the positioning of the host layer, the position, size and stacking of windows, pointer pass-through and keyboard interaction keep working (tests check the host layer with the stylesheet disabled); but the resize handles have no geometry (width and height come from the stylesheet), so resizing with the pointer needs the application to position `.mki-window-resize-handle[data-edge]` itself.
 
 ### 10.2 Not decided yet

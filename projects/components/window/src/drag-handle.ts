@@ -1,4 +1,4 @@
-import { Directive, ElementRef, InjectionToken, inject } from '@angular/core';
+import { Directive, ElementRef, InjectionToken, NgZone, inject } from '@angular/core';
 
 import { trackPointer } from './pointer';
 
@@ -6,7 +6,11 @@ import { trackPointer } from './pointer';
 export interface MkiWindowDragTarget {
   /** Starts a pointer drag. Returns `false` when the window cannot be moved right now. */
   dragStart(): boolean;
-  /** Shows the window displaced by the given distance, without storing the position. */
+  /**
+   * Shows the window displaced by the given distance, without storing the position. Called
+   * outside the Angular zone for every move of the pointer, so it must not rely on change
+   * detection to show the displacement.
+   */
   dragMove(dx: number, dy: number): void;
   /** Ends the drag. `commit` stores the final position, otherwise the window snaps back. */
   dragEnd(commit: boolean): void;
@@ -53,6 +57,7 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
 export class MkiWindowDragHandle {
   readonly #target = inject(MKI_WINDOW_DRAG_TARGET);
   readonly #element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  readonly #zone = inject(NgZone);
 
   /** @internal */
   protected onPointerDown(event: PointerEvent): void {
@@ -70,7 +75,7 @@ export class MkiWindowDragHandle {
     // Stops text selection. It also stops the default focus change, so focus is moved by hand.
     event.preventDefault();
     this.#element.focus({ preventScroll: true });
-    trackPointer(event, this.#element, {
+    trackPointer(event, this.#element, this.#zone, {
       move: (dx, dy) => this.#target.dragMove(dx, dy),
       end: (commit) => this.#target.dragEnd(commit),
     });

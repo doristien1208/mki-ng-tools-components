@@ -227,6 +227,8 @@ openWithMyProviders(): void {
 
 > **`position` and `size` right after `open()` can be provisional.** A window gets its real place once the boundary is known, and the boundary is known only after a host layer has measured it. That is not yet the case for the first window of the automatic host layer, nor for a window opened in the constructor or `ngOnInit` of the component whose template holds `<mki-window-host>`. Until then the placement strategy works with a boundary of 1024 × 768 and the size is not limited by the boundary. The real values arrive before the window is painted, so nothing jumps on screen; both members are signals, so a template or a `computed()` that reads them follows. Only code that reads them once, in the same task as `open()`, sees the provisional values. A `position` given in the open options is kept, limited to the boundary.
 
+> **`position` and `size` change when a drag or a resize ends, not during it.** While the pointer moves, the window follows on screen, but both signals keep their value until the pointer is released; a cancelled gesture changes nothing. The moves run no change detection in your application, with or without zone.js: a drag or a resize costs one pass when it starts and one when it ends.
+
 ### Methods
 
 | Method | Description |
