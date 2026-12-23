@@ -53,6 +53,8 @@ Every rule sits in `@layer mki`, so your own unlayered CSS always wins and overr
 
 Light and dark themes follow the system by default. Set `data-mki-theme="light"` or `"dark"` on an ancestor element to fix one.
 
+With Tailwind CSS v4, put `@layer theme, base, mki, components, utilities;` before `@import 'tailwindcss'`. Otherwise the order of the imports decides whether the reset of Tailwind removes the component styles; the [Window guide](docs/guides/window.md#with-tailwind-css-v4) has the details.
+
 ### 3. Open your first window
 
 Inject `MkiWindowManager` and open a window. No provider, setting or extra element is needed: when the first window opens, the manager adds a host layer over the viewport by itself, which does not catch pointer events.

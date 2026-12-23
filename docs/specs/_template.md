@@ -9,6 +9,7 @@
 - Every requirement can be verified on its own and has a unique ID (`X-01`, `X-02`, …). Once published, an ID is never reused.
 - Use "must / should / may" to express how strong a requirement is.
 - Implementation pitfalls go into "Known pitfalls", not into the requirements.
+- The status is `Draft` until the specification is implemented. It becomes `Implemented, pre-1.0` once every requirement has a test: the specification may still change before 1.0, and the open questions stay in section 10.
 
 ## 1. Purpose and scope
 

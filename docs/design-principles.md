@@ -39,7 +39,7 @@ Modifier classes express an appearance variant the user chooses (size, density, 
 
 ## 4. Stylesheet
 
-- Shipped as plain CSS. It can be imported with `@import` directly, and Tailwind v4 projects can include it as is.
+- Shipped as plain CSS. It can be imported with `@import` directly. Tailwind v4 projects can include it as is; they declare where the `mki` layer goes among the layers of Tailwind: after `base`, before `utilities`.
 - All rules sit inside `@layer mki`, so the application's CSS can override them without fighting specificity.
 - Two ways to include it: everything at once, or one file per component.
 - Animations respect `prefers-reduced-motion`.
@@ -76,11 +76,11 @@ How parameters are split:
 - Pointer interaction uses Pointer Events, which cover mouse, touch and pen alike.
 - Focus is visible. How focus moves in and is returned is written in each component's specification.
 
-## 8. Project structure (planned)
+## 8. Project structure
 
 - Angular workspace: one library project plus one demo app.
 - The library splits components into secondary entry points, so applications only bundle what they use.
-- The demo app is also the documentation and the manual acceptance environment.
+- The demo app is the manual acceptance environment, with one page per component. The documentation is in `docs`; its [index](README.md) lists the folders.
 
 ## 9. Package name
 

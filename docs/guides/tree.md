@@ -75,6 +75,30 @@ The Angular component carries no appearance; it only writes classes and `data-*`
 
 The action menu and the default dialogs are drawn in an overlay at the end of `<body>`, outside the tree, so the stylesheet has to be global: it does not work from the `styles` of a component. The structural styles of the CDK overlay are added by the CDK itself; you do not need to import them.
 
+### With Tailwind CSS v4
+
+Tailwind v4 keeps its styles in cascade layers, and `@import 'tailwindcss'` declares their order: `theme`, `base`, `components`, `utilities`. Between layers, the one declared later wins, whatever the specificity of the rules. So the place of `mki` in that order matters. Declare the order yourself, before both imports:
+
+```css
+@layer theme, base, mki, components, utilities;
+
+@import 'tailwindcss';
+@import '@mki-ng/components/styles/mki.css';
+```
+
+With `mki` after `base` and before `utilities`, the reset of Tailwind (Preflight, which sits in `base`) leaves the component styles alone, and utility classes still win over them.
+
+Without that first line, the order of the two imports decides:
+
+| Order of the imports | Result |
+|---|---|
+| `mki.css` before `tailwindcss` | `mki` is the lowest layer, and Preflight removes the padding, margins and borders of the components. Do not use this order |
+| `mki.css` after `tailwindcss` | The components look as intended, but `mki` is above `utilities`: a utility class cannot override what a component rule sets on the same element |
+
+When the stylesheet is listed in `angular.json` (option 2), list it after the file that imports Tailwind, and keep the `@layer` line at the top of that file.
+
+Preflight still applies to what your own templates render inside the tree, as it does on the rest of the page. Your own CSS outside any layer wins over both.
+
 ### Without the stylesheet
 
 Everything that is behavior works without the stylesheet, because the component writes it as inline styles or does not need styles at all: rendering, expanding, selection, all keyboard interaction, the action menu, paged loading, virtual scrolling, and sticky headers including their offsets.
@@ -1089,6 +1113,8 @@ Every rule of the library is in `@layer mki`, so any rule of yours that is not i
   --mki-tree-item-min-width: 16rem;
 }
 ```
+
+If your CSS uses `@layer` too, the layer declared first has the lowest priority. Declare the order before any import. Put `mki` after a layer that resets the styles of every element, and before the layers that should override the tree, for example `@layer reset, mki, components;`. For Tailwind v4, see [section 2](#with-tailwind-css-v4).
 
 ## 18. Keyboard and accessibility
 

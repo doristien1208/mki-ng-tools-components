@@ -67,6 +67,30 @@ The Angular components carry no appearance; they only write classes and `data-*`
 
 `window.css` already imports `theme.css`, so listing `window.css` alone works too; listing both does not duplicate the output (the Angular build merges identical files). The same file can also be imported from your global CSS with `@import '@mki-ng/components/styles/window.css'`.
 
+### With Tailwind CSS v4
+
+Tailwind v4 keeps its styles in cascade layers, and `@import 'tailwindcss'` declares their order: `theme`, `base`, `components`, `utilities`. Between layers, the one declared later wins, whatever the specificity of the rules. So the place of `mki` in that order matters. Declare the order yourself, before both imports:
+
+```css
+@layer theme, base, mki, components, utilities;
+
+@import 'tailwindcss';
+@import '@mki-ng/components/styles/mki.css';
+```
+
+With `mki` after `base` and before `utilities`, the reset of Tailwind (Preflight, which sits in `base`) leaves the component styles alone, and utility classes still win over them.
+
+Without that first line, the order of the two imports decides:
+
+| Order of the imports | Result |
+|---|---|
+| `mki.css` before `tailwindcss` | `mki` is the lowest layer, and Preflight removes the padding, margins and borders of the components. Do not use this order |
+| `mki.css` after `tailwindcss` | The components look as intended, but `mki` is above `utilities`: a utility class cannot override what a component rule sets on the same element |
+
+When the stylesheet is listed in `angular.json` (option 2), list it after the file that imports Tailwind, and keep the `@layer` line at the top of that file.
+
+Preflight still applies to what you put into a window yourself, as it does on the rest of the page. Your own CSS outside any layer wins over both.
+
 ### Without the stylesheet
 
 The component writes the following as inline styles, so they do not depend on the stylesheet: the host layer covering the boundary; the position, size and stacking order of windows; pointer events passing through the host layer; hiding when minimized; moving by dragging the title bar; all keyboard interaction.
@@ -795,7 +819,7 @@ Every rule is in `@layer mki`. Unlayered CSS always wins over layered CSS, so ov
 Notes:
 
 - Write overrides in a global stylesheet. The window frame belongs to the view of a package component, so CSS in the `styles` of your component (with the default emulated encapsulation) cannot reach `.mki-window-*`. The `styles` of a content component apply to its content as usual.
-- If your CSS uses `@layer` too, the layer declared first has the lowest priority. To make all of your layers win over mki, declare the order first, for example `@layer mki, base, components;`.
+- If your CSS uses `@layer` too, the layer declared first has the lowest priority. Declare the order before any import. Put `mki` after a layer that resets the styles of every element, and before the layers that should override the components, for example `@layer reset, mki, components;`. For Tailwind v4, see [section 2](#with-tailwind-css-v4).
 
 ## 13. Keyboard and accessibility
 

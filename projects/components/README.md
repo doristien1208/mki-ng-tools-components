@@ -25,6 +25,8 @@ Import the styles in your global CSS:
 @import '@mki-ng/components/styles/mki.css';
 ```
 
+With Tailwind CSS v4, put `@layer theme, base, mki, components, utilities;` before `@import 'tailwindcss'`, so that the reset of Tailwind does not remove the component styles ([details](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/guides/window.md#with-tailwind-css-v4)).
+
 Inject the window manager and open a window. No provider, setting or extra element is needed; the manager adds a host layer over the viewport by itself:
 
 ```ts

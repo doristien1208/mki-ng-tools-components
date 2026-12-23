@@ -1,6 +1,6 @@
 # Tree (folder tree) behavior specification
 
-> Status: Draft (implemented, see `projects/components/tree`) | Requirement ID prefix: `T`
+> Status: Implemented, pre-1.0 (see `projects/components/tree`) | Requirement ID prefix: `T`
 
 ## 1. Purpose and scope
 

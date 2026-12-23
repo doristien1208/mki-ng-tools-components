@@ -1,6 +1,6 @@
 # Window (floating window manager) behavior specification
 
-> Status: Draft (implemented, see `projects/components/window`) | Requirement ID prefix: `W`
+> Status: Implemented, pre-1.0 (see `projects/components/window`) | Requirement ID prefix: `W`
 
 ## 1. Purpose and scope
 

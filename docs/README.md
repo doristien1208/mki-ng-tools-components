@@ -17,13 +17,14 @@
 4. Start the implementation only once the specification is final. The implementation follows the specification alone.
 5. Map every requirement ID to a test.
 6. Give the entry point a `public-api.spec.ts` like the existing ones, then run `npm run api:update` to write its two snapshots.
+7. Set the status of the specification to `Implemented, pre-1.0` and add the component to the status table below.
 
 ## Status
 
 | Component | Specification | Implementation | Tests |
 |---|---|---|---|
-| Window | Draft (open questions are written back into section 10 of the specification) | Implemented in `projects/components/window`; not published to npm yet | Each of the 81 `W-xx` requirements has a test, 178 tests in total, plus the public API snapshot check |
-| Tree | Draft (open questions are written back into section 10 of the specification) | Implemented in `projects/components/tree`, default dialogs in `projects/components/tree/dialogs`; not published to npm yet | Each of the 66 `T-xx` requirements has a test, 214 tests in total, plus the public API snapshot check for each entry point |
+| Window | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/window`; not published to npm yet | Each of the 81 `W-xx` requirements has a test, 178 tests in total, plus the public API snapshot check |
+| Tree | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/tree`, default dialogs in `projects/components/tree/dialogs`; not published to npm yet | Each of the 66 `T-xx` requirements has a test, 214 tests in total, plus the public API snapshot check for each entry point |
 
 ## Project structure
 
@@ -41,4 +42,24 @@
 | `projects/components/LICENSE` | Copy of the root `LICENSE`. ng-packagr can only copy files from the library folder, so the two copies must stay the same |
 | `projects/demo` | Demo app, which is also the manual acceptance page: one page per component (Window, Tree; the Tree page is at `#tree`), each with the scenarios of section 8 of its specification |
 
-Places where the package name appears (change them together when renaming): `projects/components/package.json`, `paths` in the root `tsconfig.json`, the imports in `projects/demo`, the root `README.md`, `projects/components/README.md`, `docs/guides/window.md`, `docs/guides/tree.md`.
+## Renaming the package
+
+The package name is provisional. This lists every file that contains it:
+
+```bash
+git grep -l "@mki-ng/components"
+```
+
+Change them together:
+
+| Where | What to change |
+|---|---|
+| `projects/components/package.json` | `name` |
+| Root `tsconfig.json` | The keys of `paths` |
+| `projects/components/tree/dialogs/src` | The dialogs import the tree by its package name: `tree-dialogs.ts`, `name-dialog.ts` and `tree-dialogs.spec.ts`. The build fails when these are missed |
+| `public-api.spec.ts` of every entry point | The name in the test description |
+| `public-api.golden.ts` and `public-api.api.md` of every entry point | Not by hand: run `npm run api:update` after the other changes |
+| `projects/demo` | The imports |
+| Documents | The root `README.md`, `projects/components/README.md` and everything in `docs` |
+
+The repository name, the folder names (`projects/components`, `dist/components`) and the `mki` prefix of classes, CSS variables and selectors do not depend on the package name.
