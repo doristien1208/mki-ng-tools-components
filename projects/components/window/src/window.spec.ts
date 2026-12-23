@@ -36,6 +36,7 @@ import {
   MkiWindowEvictionStrategy,
   MkiWindowPlacementStrategy,
   centerPlacement,
+  edgePlacement,
   rejectWhenFull,
 } from './strategies';
 import { MkiWindowDockItemTemplate, MkiWindowDockTemplate } from './window-dock';
@@ -113,6 +114,21 @@ class StageComponent {
 })
 class ScopeComponent {
   readonly manager = inject(MkiWindowManager);
+  readonly config = inject(MKI_WINDOW_CONFIG);
+}
+
+/** A scope whose settings leave some sides and texts undefined. */
+@Component({
+  selector: 'test-scope-inherits',
+  providers: [
+    provideMkiWindowScope({
+      insets: { left: undefined, bottom: 20 },
+      labels: { minimize: undefined, pin: 'Keep' },
+    }),
+  ],
+  template: '',
+})
+class ScopeInheritsComponent {
   readonly config = inject(MKI_WINDOW_CONFIG);
 }
 
@@ -1242,6 +1258,29 @@ describe('Window (rendered)', () => {
       expect(pinned.state()).toBe('minimized');
     });
 
+    it('W-62, W-77: the dock close button of a pinned window explains why it does nothing', () => {
+      const { fixture, manager, root } = setupStage();
+      const pinned = manager.open(NoteComponent, { title: 'Pinned', pinned: true })!;
+      manager.open(NoteComponent, { title: 'Free' })!.minimize();
+      pinned.minimize();
+      fixture.detectChanges();
+      const dock = root.querySelector<HTMLElement>('.mki-window-dock')!;
+      const closeOf = (title: string): HTMLElement =>
+        dock.querySelector<HTMLElement>(`.mki-window-dock-close[aria-label="Close ${title}"]`)!;
+
+      const hint = document.getElementById(closeOf('Pinned').getAttribute('aria-describedby')!)!;
+      expect(hint.textContent).toBe(manager._config.labels.closeDisabled);
+      // Read by assistive technology through the reference only, and part of the dock.
+      expect(hint.hidden).toBeTrue();
+      expect(dock.contains(hint)).toBeTrue();
+      expect(document.querySelectorAll(`[id="${hint.id}"]`).length).toBe(1);
+      expect(closeOf('Free').hasAttribute('aria-describedby')).toBeFalse();
+
+      pinned.setPinned(false);
+      fixture.detectChanges();
+      expect(closeOf('Pinned').hasAttribute('aria-describedby')).toBeFalse();
+    });
+
     it('W-78: the dock corner is configurable, by config and by input', () => {
       const { fixture, manager, root } = setupStage({ dockPosition: 'top-left' });
       manager.open(NoteComponent, { title: 'A' })!.minimize();
@@ -1468,6 +1507,16 @@ describe('Window (rendered)', () => {
       fixture.detectChanges();
       drag(fixture, handleOf(frameOf(fixture.nativeElement, 'A'), 'e'), 5000, 0);
       expect(ref.position().x + ref.size().width).toBe(500);
+    });
+
+    it('W-93: a side of the insets input that is undefined keeps the configured value', () => {
+      const { fixture, manager } = setupStage({ insets: { top: 48, right: 10 } });
+      fixture.componentInstance.insets.set({ top: undefined, left: 200 });
+      fixture.detectChanges();
+
+      expect(manager._area()).toEqual({ x: 200, y: 48, width: 790, height: 752 });
+      const ref = manager.open(NoteComponent, { title: 'A', position: { x: 0, y: 0 } })!;
+      expect(ref.position()).toEqual({ x: 200, y: 48 });
     });
 
     describe('without the stylesheet', () => {
@@ -1837,6 +1886,28 @@ describe('Window public surface', () => {
     expect(Object.isFrozen(labels)).toBeFalse();
   });
 
+  it('config: a setting that is undefined is left out, also inside insets and labels (W-93)', () => {
+    const fixture = setup(ScopeInheritsComponent, [
+      provideMkiWindowConfig({
+        maxWindows: undefined,
+        insets: { top: undefined, left: 10 },
+        labels: { close: undefined, minimize: 'Hide' },
+      }),
+    ]);
+    const global = TestBed.inject(MKI_WINDOW_CONFIG);
+    expect(global.maxWindows).toBeNull();
+    expect(global.insets).toEqual({ top: 0, right: 0, bottom: 0, left: 10 });
+    expect(global.labels.close).toBe('Close');
+    expect(global.labels.minimize).toBe('Hide');
+
+    // A scope inherits the same way.
+    const scope = fixture.componentInstance.config;
+    expect(scope.insets).toEqual({ top: 0, right: 0, bottom: 20, left: 10 });
+    expect(scope.labels.close).toBe('Close');
+    expect(scope.labels.minimize).toBe('Hide');
+    expect(scope.labels.pin).toBe('Keep');
+  });
+
   it('W-100, W-22: strategies get the windows as the snapshots the manager lists', () => {
     const placed: MkiWindowEntry[][] = [];
     const placement: MkiWindowPlacementStrategy = ({ windows }) => {
@@ -1929,6 +2000,24 @@ describe('Window public surface', () => {
 // ------------------------------------------------------------------ automatic host layer
 
 @Component({
+  selector: 'test-opens-early-centered',
+  imports: [MkiWindowHost],
+  template: `
+    <div style="position: relative; width: 1000px; height: 800px">
+      <mki-window-host boundary="parent" />
+    </div>
+  `,
+})
+class OpensEarlyCenteredComponent {
+  readonly ref = inject(MkiWindowManager).open(NoteComponent, {
+    title: 'Early',
+    placement: centerPlacement(),
+  });
+  /** What the reference reports before any host layer has measured the boundary. */
+  readonly provisional = this.ref.position();
+}
+
+@Component({
   selector: 'test-opens-early',
   imports: [MkiWindowHost],
   template: `<mki-window-host />`,
@@ -1988,6 +2077,74 @@ describe('Window automatic host layer', () => {
     TestBed.inject(ApplicationRef).tick();
     expect(automaticHosts().length).toBe(1);
     expect(host.querySelectorAll('.mki-window').length).toBe(2);
+  });
+
+  it('W-19, W-94: the first windows get their place in the viewport before anything is painted', async () => {
+    TestBed.configureTestingModule({});
+    const manager = TestBed.inject(MkiWindowManager);
+    const view = {
+      width: document.documentElement.clientWidth,
+      height: document.documentElement.clientHeight,
+    };
+    const centered = manager.open(NoteComponent, { title: 'Centered', placement: centerPlacement() });
+    manager.open(NoteComponent, { title: 'Docked', placement: edgePlacement({ edge: 'right' }) });
+    manager.open(NoteComponent, {
+      title: 'Huge',
+      position: { x: 50, y: 50 },
+      size: { width: 9000, height: 9000 },
+    });
+    // Provisional: decided for made-up bounds of 1024 x 768.
+    expect(centered.position()).toEqual({ x: 312, y: 234 });
+
+    // The automatic host layer arrives in a microtask. Nothing else runs before the checks
+    // below: no timer, no animation frame, no change detection started by the test.
+    await Promise.resolve();
+
+    const host = automaticHosts()[0];
+    const center = {
+      x: Math.round((view.width - 400) / 2),
+      y: Math.round((view.height - 300) / 2),
+    };
+    expect(centered.position()).toEqual(center);
+    expect(rectOf(frameOf(host, 'Centered'))).toEqual({ ...center, width: 400, height: 300 });
+    expect(rectOf(frameOf(host, 'Docked'))).toEqual({
+      x: view.width - 400 - 16,
+      y: center.y,
+      width: 400,
+      height: 300,
+    });
+    // A given position is kept as far as the boundary allows, and the size is limited too.
+    expect(rectOf(frameOf(host, 'Huge'))).toEqual({ x: 0, y: 0, ...view });
+  });
+
+  it('W-19: a window opened in a constructor is placed once the host layer of the template has measured', async () => {
+    const fixture = setup(OpensEarlyCenteredComponent);
+    const { ref, provisional } = fixture.componentInstance;
+
+    expect(provisional).toEqual({ x: 312, y: 234 });
+    expect(ref.position()).toEqual({ x: 300, y: 250 });
+    expect(rectOf(frameOf(fixture.nativeElement, 'Early'))).toEqual({
+      x: 300,
+      y: 250,
+      width: 400,
+      height: 300,
+    });
+    await wait(0);
+    expect(automaticHosts().length).toBe(0);
+  });
+
+  it('zoneless: W-19 holds without zone.js', async () => {
+    TestBed.configureTestingModule({ providers: [provideExperimentalZonelessChangeDetection()] });
+    const manager = TestBed.inject(MkiWindowManager);
+    const ref = manager.open(NoteComponent, { title: 'A', placement: centerPlacement() });
+    await Promise.resolve();
+
+    const center = {
+      x: Math.round((document.documentElement.clientWidth - 400) / 2),
+      y: Math.round((document.documentElement.clientHeight - 300) / 2),
+    };
+    expect(ref.position()).toEqual(center);
+    expect(rectOf(frameOf(automaticHosts()[0], 'A'))).toEqual({ ...center, width: 400, height: 300 });
   });
 
   it('W-94: the automatic host layer works without the stylesheet', async () => {

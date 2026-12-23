@@ -447,6 +447,9 @@ export class MkiWindowManager implements OnDestroy {
     this.#autoHost = host;
     this.#document.body.appendChild(element);
     this.#appRef.attachView(host.hostView);
+    // One call renders the layer, lets it measure the boundary and renders again what the
+    // measurement changed: the windows opened before it get their real place before they are
+    // ever painted.
     host.changeDetectorRef.detectChanges();
   }
 

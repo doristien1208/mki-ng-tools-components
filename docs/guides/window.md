@@ -225,6 +225,8 @@ openWithMyProviders(): void {
 | `record` | `Signal<MkiWindowEntry>` | The full window record; keeps its last value after closing |
 | `closed` | `Promise<R \| undefined>` | Resolves once the window is gone, with the result passed to `close()` |
 
+> **`position` and `size` right after `open()` can be provisional.** A window gets its real place once the boundary is known, and the boundary is known only after a host layer has measured it. That is not yet the case for the first window of the automatic host layer, nor for a window opened in the constructor or `ngOnInit` of the component whose template holds `<mki-window-host>`. Until then the placement strategy works with a boundary of 1024 × 768 and the size is not limited by the boundary. The real values arrive before the window is painted, so nothing jumps on screen; both members are signals, so a template or a `computed()` that reads them follows. Only code that reads them once, in the same task as `open()`, sees the provisional values. A `position` given in the open options is kept, limited to the boundary.
+
 ### Methods
 
 | Method | Description |
@@ -525,6 +527,8 @@ The type of a custom strategy is `MkiWindowPlacementStrategy`: it receives a con
 
 The context and the window records in it are frozen read-only snapshots, so a strategy cannot change the window state through them. The return value is rounded to integers and then limited to the boundary, so a strategy need not handle going out of range.
 
+A strategy can run twice for the same window: a window opened before the boundary is known (see [section 5](#read-only-state-signals)) is placed again once it is, with the real `bounds` and `area`, and with the windows that were opened before it. Keep a strategy free of side effects.
+
 ```ts
 import { MkiWindowPlacementStrategy } from '@mki-ng/components/window';
 
@@ -804,7 +808,7 @@ Accessibility:
 
 - A window is `role="dialog"` with `aria-modal="false"`, named by its title (`aria-labelledby`).
 - Opening and restoring move focus to the window itself. After closing, focus returns to the element that had it before opening; when that element is gone, it goes to the next window on top. Minimizing moves focus out as well.
-- Every control is a native `<button>` named from `labels`. The close button of a pinned window is disabled through `aria-disabled` and explains why through `aria-describedby`.
+- Every control is a native `<button>` named from `labels`. The close button of a pinned window, in the title bar and in the dock, is disabled through `aria-disabled` and explains why through `aria-describedby`.
 - The keyboard hint of the drag handle is provided through `aria-describedby` (`labels.moveHint`).
 - A minimized window is `inert` and `aria-hidden`, so neither Tab nor screen readers reach it.
 - The dock is a list in a `role="region"`; the restore and close controls of every row are two separate buttons.

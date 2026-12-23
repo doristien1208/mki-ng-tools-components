@@ -7,7 +7,7 @@ import {
   sameSize,
   usableArea,
 } from './geometry';
-import { MkiWindowPlacementStrategyOf } from './placement';
+import { MkiWindowPlacementContextOf, MkiWindowPlacementStrategyOf } from './placement';
 import {
   MkiWindowCloseGuard,
   MkiWindowCloseReason,
@@ -66,7 +66,7 @@ export type MkiWindowOpenResult<C = unknown, D = unknown, I = unknown> =
   | { readonly status: 'existing'; readonly record: MkiWindowRecord<C, D, I> }
   | { readonly status: 'rejected' };
 
-/** Bounds used by placement strategies while the real boundary has not been measured yet. */
+/** Bounds used by placement strategies while the boundary is unknown. */
 const FALLBACK_BOUNDS: MkiWindowSize = Object.freeze({ width: 1024, height: 768 });
 
 /** A frozen copy of a plain value object, or the value itself when it is frozen already. */
@@ -111,6 +111,15 @@ export class MkiWindowStore<C = unknown, D = unknown, I = unknown> {
   #bounds: MkiWindowSize | null = null;
   #insets: MkiWindowInsets = MKI_WINDOW_NO_INSETS;
   #sequence = 0;
+  /**
+   * The windows opened while the boundary was unknown. Their position and size are
+   * provisional. The value is the strategy that places the window once the boundary is known,
+   * or `null` when its position was given and is only limited to the boundary.
+   */
+  readonly #provisional = new Map<
+    string,
+    MkiWindowPlacementStrategyOf<MkiWindowRecord<C, D, I>> | null
+  >();
 
   constructor(config: MkiWindowStoreConfig<C, D, I>) {
     this.#config = config;
@@ -141,9 +150,16 @@ export class MkiWindowStore<C = unknown, D = unknown, I = unknown> {
     return null;
   }
 
-  /** The part of the boundary windows may occupy, or `null` while the boundary is unknown. */
+  /**
+   * The part of the boundary windows may occupy, or `null` while the boundary is unknown: none
+   * has been reported, or the reported one has no size, which is what a host layer that is not
+   * laid out reports.
+   */
   get area(): MkiWindowRect | null {
-    return this.#bounds ? Object.freeze(usableArea(this.#bounds, this.#insets)) : null;
+    const bounds = this.#bounds;
+    return bounds && bounds.width > 0 && bounds.height > 0
+      ? Object.freeze(usableArea(bounds, this.#insets))
+      : null;
   }
 
   get(id: string): MkiWindowRecord<C, D, I> | undefined {
@@ -196,19 +212,9 @@ export class MkiWindowStore<C = unknown, D = unknown, I = unknown> {
       constrainSize(request.size ?? this.#config.defaultSize, minSize, maxSize, area),
     );
     const remaining = Object.freeze(this.#list.filter((record) => !evicted.includes(record)));
-    const bounds = this.#bounds ?? FALLBACK_BOUNDS;
     const placement = request.placement ?? this.#config.placement;
     const wanted =
-      request.position ??
-      placement(
-        Object.freeze({
-          size,
-          bounds,
-          insets: this.#insets,
-          area: Object.freeze(usableArea(bounds, this.#insets)),
-          windows: remaining,
-        }),
-      );
+      request.position ?? placement(this.#placementContext(size, remaining, area));
 
     const record: MkiWindowRecord<C, D, I> = {
       id: request.id ?? this.#nextId(),
@@ -233,12 +239,32 @@ export class MkiWindowStore<C = unknown, D = unknown, I = unknown> {
       closeOnEscape: request.closeOnEscape ?? this.#config.closeOnEscape,
       order: ++this.#sequence,
     };
+    if (!area) {
+      // Nothing was limited and the strategy worked with made-up bounds: decide again later.
+      this.#provisional.set(record.id, request.position ? null : placement);
+    }
 
     this.#commit([...remaining, record]);
     for (const gone of evicted) {
       this.#emitClosed(gone, undefined, 'evict');
     }
     return { status: 'created', record, evicted: Object.freeze(evicted) };
+  }
+
+  /** What a placement strategy gets to see. While the boundary is unknown it is made up. */
+  #placementContext(
+    size: MkiWindowSize,
+    windows: readonly MkiWindowRecord<C, D, I>[],
+    area: MkiWindowRect | null,
+  ): MkiWindowPlacementContextOf<MkiWindowRecord<C, D, I>> {
+    const bounds = (area && this.#bounds) || FALLBACK_BOUNDS;
+    return Object.freeze({
+      size,
+      bounds,
+      insets: this.#insets,
+      area: area ?? Object.freeze(usableArea(bounds, this.#insets)),
+      windows,
+    });
   }
 
   #reopen(
@@ -331,6 +357,7 @@ export class MkiWindowStore<C = unknown, D = unknown, I = unknown> {
 
   /** Moves a window. The position is limited to the boundary. */
   setPosition(id: string, position: MkiWindowPoint): boolean {
+    this.#keepPosition(id);
     return this.#patch(id, (record) => {
       const next = constrainPosition(position, record.size, this.area);
       return samePoint(next, record.position) ? record : { ...record, position: next };
@@ -344,7 +371,15 @@ export class MkiWindowStore<C = unknown, D = unknown, I = unknown> {
 
   /** Sets position and size in one step. Size limits and the boundary apply. */
   setRect(id: string, rect: MkiWindowRect): boolean {
+    this.#keepPosition(id);
     return this.#patch(id, (record) => this.#withRect(record, rect));
+  }
+
+  /** A provisional window was given a position: the placement strategy no longer decides it. */
+  #keepPosition(id: string): void {
+    if (this.#provisional.has(id)) {
+      this.#provisional.set(id, null);
+    }
   }
 
   #withRect(record: MkiWindowRecord<C, D, I>, rect: MkiWindowRect): MkiWindowRecord<C, D, I> {
@@ -365,7 +400,11 @@ export class MkiWindowStore<C = unknown, D = unknown, I = unknown> {
 
   /**
    * Tells the store how large the boundary is. Every window is limited to the new boundary
-   * again, so none is left out of reach after the boundary shrinks.
+   * again, so none is left out of reach after the boundary shrinks. The windows that were
+   * opened while the boundary was unknown are placed first.
+   *
+   * A boundary without a size is unknown: nothing is limited to it, so the windows keep their
+   * place until the boundary has a size again.
    */
   setBounds(bounds: MkiWindowSize | null, insets: MkiWindowInsets = this.#insets): void {
     this.#bounds = frozen(bounds);
@@ -374,8 +413,9 @@ export class MkiWindowStore<C = unknown, D = unknown, I = unknown> {
     if (!area) {
       return;
     }
-    let changed = false;
-    const next = this.#list.map((record) => {
+    const settled = this.#settle(area);
+    let changed = settled !== this.#list;
+    const next = settled.map((record) => {
       const position = constrainPosition(record.position, record.size, area);
       if (position === record.position) {
         return record;
@@ -386,6 +426,48 @@ export class MkiWindowStore<C = unknown, D = unknown, I = unknown> {
     if (changed) {
       this.#commit(next);
     }
+  }
+
+  /**
+   * Gives the provisional windows their place, oldest first, each as if it were opened now:
+   * the size is limited to the area and the placement strategy sees the windows that were
+   * there before it. A window whose position was given keeps it, within the area. Returns the
+   * list with those windows replaced, or the current list when nothing changed.
+   */
+  #settle(area: MkiWindowRect): readonly MkiWindowRecord<C, D, I>[] {
+    if (!this.#provisional.size) {
+      return this.#list;
+    }
+    const strategies = new Map(this.#provisional);
+    this.#provisional.clear();
+
+    const list = [...this.#list];
+    const waiting = list
+      .filter((record) => strategies.has(record.id))
+      .sort((a, b) => a.order - b.order);
+    const later = new Set(waiting.map((record) => record.id));
+    let changed = false;
+
+    for (const record of waiting) {
+      later.delete(record.id);
+      const size = frozen(constrainSize(record.size, record.minSize, record.maxSize, area));
+      const placement = strategies.get(record.id);
+      let wanted = record.position;
+      if (placement) {
+        const others = Object.freeze(
+          list.filter((other) => other !== record && !later.has(other.id)),
+        );
+        const point = placement(this.#placementContext(size, others, area));
+        wanted = { x: Math.round(point.x), y: Math.round(point.y) };
+      }
+      const position = constrainPosition(wanted, size, area);
+      if (!samePoint(position, record.position) || !sameSize(size, record.size)) {
+        // Frozen right away: the strategies of the windows that follow get to see it.
+        list[list.indexOf(record)] = freezeRecord({ ...record, position, size });
+        changed = true;
+      }
+    }
+    return changed ? list : this.#list;
   }
 
   // ---------------------------------------------------------------- closing
@@ -487,6 +569,7 @@ export class MkiWindowStore<C = unknown, D = unknown, I = unknown> {
     reason: MkiWindowCloseReason,
   ): void {
     this.#guards.delete(record.id);
+    this.#provisional.delete(record.id);
     for (const listener of [...this.#closedListeners]) {
       listener(Object.freeze({ record, result, reason }));
     }

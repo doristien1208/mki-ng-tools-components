@@ -169,16 +169,28 @@ function frozen<T extends object | null | undefined>(value: T): T {
 
 /**
  * @internal
+ * A copy without the keys whose value is `undefined`. A key that is present but not set must
+ * not hide the value it would otherwise inherit.
+ */
+export function definedOnly<T extends object>(value: T | undefined): Partial<T> {
+  return value
+    ? (Object.fromEntries(
+        Object.entries(value).filter(([, entry]) => entry !== undefined),
+      ) as Partial<T>)
+    : {};
+}
+
+/**
+ * @internal
  * Merges settings into a resolved config. The result is frozen. Objects that came from the
- * caller are copied first, so the caller's own objects stay writable.
+ * caller are copied first, so the caller's own objects stay writable. A setting that is
+ * `undefined` counts as left out, also inside `insets` and `labels`.
  */
 export function mergeMkiWindowConfig(
   base: MkiWindowResolvedConfig,
   overrides: MkiWindowConfig,
 ): MkiWindowResolvedConfig {
-  const defined = Object.fromEntries(
-    Object.entries(overrides).filter(([, value]) => value !== undefined),
-  ) as MkiWindowConfig;
+  const defined: MkiWindowConfig = definedOnly(overrides);
   return Object.freeze({
     ...base,
     ...defined,
@@ -186,8 +198,8 @@ export function mergeMkiWindowConfig(
     minSize: frozen(defined.minSize ?? base.minSize),
     maxSize: frozen(defined.maxSize === undefined ? base.maxSize : defined.maxSize),
     resizeEdges: frozen(defined.resizeEdges ?? base.resizeEdges),
-    insets: Object.freeze({ ...base.insets, ...defined.insets }),
-    labels: Object.freeze({ ...base.labels, ...defined.labels }),
+    insets: Object.freeze({ ...base.insets, ...definedOnly(defined.insets) }),
+    labels: Object.freeze({ ...base.labels, ...definedOnly(defined.labels) }),
   });
 }
 

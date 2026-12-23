@@ -15,7 +15,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { MkiWindowBoundary, MkiWindowDockPosition } from './config';
+import { MkiWindowBoundary, MkiWindowDockPosition, definedOnly } from './config';
 import { MkiWindowInsets, MkiWindowRect } from './core/types';
 import {
   MkiWindowDock,
@@ -133,7 +133,7 @@ export class MkiWindowHost implements AfterViewInit, DoCheck, OnDestroy {
   });
   /** @internal */
   protected readonly resolvedInsets = computed<MkiWindowInsets>(() =>
-    Object.freeze({ ...this.#manager._config.insets, ...this.insets() }),
+    Object.freeze({ ...this.#manager._config.insets, ...definedOnly(this.insets()) }),
   );
   /** @internal */
   protected readonly resolvedDockPosition = computed(

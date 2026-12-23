@@ -23,6 +23,13 @@ function createStore(overrides: Partial<MkiWindowStoreConfig> = {}): MkiWindowSt
   return store;
 }
 
+/** A store that no host layer has reported a boundary to. */
+function createUnmeasuredStore(
+  overrides: Partial<MkiWindowStoreConfig> = {},
+): MkiWindowStore<string, unknown> {
+  return new MkiWindowStore<string, unknown>({ ...BASE, ...overrides });
+}
+
 /** Opens a window and returns its record. Fails the test when the store refuses. */
 function open(
   store: MkiWindowStore<string, unknown>,
@@ -590,6 +597,243 @@ describe('MkiWindowStore (no rendering)', () => {
     it('W-103: whatever a strategy returns is limited to the boundary', () => {
       const store = createStore({ placement: () => ({ x: 99999, y: -99999 }) });
       expect(open(store).position).toEqual({ x: 600, y: 0 });
+    });
+  });
+
+  describe('opening before the boundary is known', () => {
+    const LARGE = { width: 1920, height: 1080 };
+
+    it('W-19: center placement is decided again once the boundary is known', () => {
+      const store = createUnmeasuredStore({ placement: centerPlacement() });
+      const record = open(store, { id: 'a' });
+      // Provisional: the strategy worked with made-up bounds of 1024 x 768.
+      expect(record.position).toEqual({ x: 312, y: 234 });
+
+      store.setBounds(LARGE);
+      expect(store.get('a')!.position).toEqual({ x: 760, y: 390 });
+    });
+
+    it('W-19: edge placement is decided again once the boundary is known', () => {
+      const store = createUnmeasuredStore({ placement: edgePlacement({ edge: 'right' }) });
+      expect(open(store, { id: 'a' }).position).toEqual({ x: 608, y: 234 });
+
+      store.setBounds(LARGE);
+      expect(store.get('a')!.position).toEqual({ x: 1504, y: 390 });
+    });
+
+    it('W-19: the size is limited to the boundary once it is known', () => {
+      const store = createUnmeasuredStore({ placement: centerPlacement() });
+      const record = open(store, { id: 'a', size: { width: 900, height: 700 } });
+      expect(record.size).toEqual({ width: 900, height: 700 });
+
+      store.setBounds({ width: 600, height: 400 });
+      expect(store.get('a')!.size).toEqual({ width: 600, height: 400 });
+      expect(store.get('a')!.position).toEqual({ x: 0, y: 0 });
+    });
+
+    it('W-19: the strategy sees the real boundary, insets and area', () => {
+      const placement = jasmine.createSpy('placement').and.returnValue({ x: 150, y: 90 });
+      const store = createUnmeasuredStore({ placement });
+      open(store, { id: 'a', size: { width: 320, height: 240 } });
+      expect(placement.calls.mostRecent().args[0].bounds).toEqual({ width: 1024, height: 768 });
+      placement.calls.reset();
+
+      const insets = { top: 40, right: 0, bottom: 0, left: 100 };
+      store.setBounds(LARGE, insets);
+      expect(placement).toHaveBeenCalledOnceWith({
+        size: { width: 320, height: 240 },
+        bounds: LARGE,
+        insets,
+        area: { x: 100, y: 40, width: 1820, height: 1040 },
+        windows: [],
+      });
+      expect(store.get('a')!.position).toEqual({ x: 150, y: 90 });
+    });
+
+    it('W-19: several windows are placed in opening order, each seeing the ones before it', () => {
+      const seen: string[][] = [];
+      const store = createUnmeasuredStore({
+        placement: ({ windows }) => {
+          seen.push(ids(windows));
+          return { x: 100 * windows.length, y: 0 };
+        },
+      });
+      open(store, { id: 'a' });
+      open(store, { id: 'b' });
+      open(store, { id: 'c' });
+      // The stacking order differs from the opening order from here on.
+      store.focus('a');
+      expect(ids(store.windows)).toEqual(['b', 'c', 'a']);
+      seen.length = 0;
+
+      store.setBounds(LARGE);
+
+      expect(seen).toEqual([[], ['a'], ['b', 'a']]);
+      expect(store.get('a')!.position).toEqual({ x: 0, y: 0 });
+      expect(store.get('b')!.position).toEqual({ x: 100, y: 0 });
+      expect(store.get('c')!.position).toEqual({ x: 200, y: 0 });
+      expect(ids(store.windows)).toEqual(['b', 'c', 'a']);
+    });
+
+    it('W-19: the cascade continues in opening order with the real area', () => {
+      const store = createUnmeasuredStore({ placement: cascadePlacement() });
+      open(store, { id: 'a' });
+      open(store, { id: 'b' });
+      open(store, { id: 'c' });
+
+      store.setBounds(LARGE, { top: 40, right: 0, bottom: 0, left: 100 });
+      expect(store.get('a')!.position).toEqual({ x: 124, y: 64 });
+      expect(store.get('b')!.position).toEqual({ x: 152, y: 92 });
+      expect(store.get('c')!.position).toEqual({ x: 180, y: 120 });
+    });
+
+    it('W-19, W-123: what a strategy sees while windows are placed again is frozen', () => {
+      const contexts: Parameters<MkiWindowStoreConfig['placement']>[0][] = [];
+      const store = createUnmeasuredStore({
+        placement: (context) => {
+          contexts.push(context);
+          return { x: 10 * context.windows.length, y: 0 };
+        },
+      });
+      open(store, { id: 'a' });
+      open(store, { id: 'b' });
+      contexts.length = 0;
+
+      store.setBounds(LARGE);
+      expect(contexts.length).toBe(2);
+      for (const context of contexts) {
+        expect(Object.isFrozen(context)).toBeTrue();
+        expect(Object.isFrozen(context.windows)).toBeTrue();
+        expect(context.windows.every((record) => Object.isFrozen(record))).toBeTrue();
+      }
+      // The second window sees the first one where it was just placed.
+      expect(contexts[1].windows[0]).toBe(store.get('a')!);
+    });
+
+    it('W-19: a given position is kept, and size and position are limited to the boundary', () => {
+      const placement = jasmine.createSpy('placement').and.returnValue({ x: 0, y: 0 });
+      const store = createUnmeasuredStore({ placement });
+      open(store, { id: 'kept', position: { x: 40, y: 30 } });
+      open(store, {
+        id: 'huge',
+        position: { x: 5000, y: 5000 },
+        size: { width: 900, height: 700 },
+      });
+      expect(store.get('huge')!.position).toEqual({ x: 5000, y: 5000 });
+
+      store.setBounds({ width: 600, height: 400 });
+      expect(placement).not.toHaveBeenCalled();
+      expect(store.get('kept')!.position).toEqual({ x: 40, y: 30 });
+      expect(store.get('kept')!.size).toEqual({ width: 400, height: 300 });
+      // Both limits apply: the size first, then the position for that size.
+      expect(store.get('huge')!.size).toEqual({ width: 600, height: 400 });
+      expect(store.get('huge')!.position).toEqual({ x: 0, y: 0 });
+    });
+
+    it('W-19: a window moved before the boundary is known keeps that position', () => {
+      const store = createUnmeasuredStore({ placement: centerPlacement() });
+      open(store, { id: 'moved' });
+      open(store, { id: 'rect', size: { width: 900, height: 700 } });
+      store.setPosition('moved', { x: 10, y: 20 });
+      store.setRect('rect', { x: 50, y: 60, width: 900, height: 700 });
+
+      store.setBounds({ width: 800, height: 600 });
+      expect(store.get('moved')!.position).toEqual({ x: 10, y: 20 });
+      // Kept, but limited: 900 x 700 does not fit into 800 x 600.
+      expect(store.get('rect')!.size).toEqual({ width: 800, height: 600 });
+      expect(store.get('rect')!.position).toEqual({ x: 0, y: 0 });
+    });
+
+    it('W-19: a window resized before the boundary is known is still placed by its strategy', () => {
+      const store = createUnmeasuredStore({ placement: centerPlacement() });
+      open(store, { id: 'a' });
+      store.setSize('a', { width: 600, height: 500 });
+
+      store.setBounds(LARGE);
+      expect(store.get('a')!.size).toEqual({ width: 600, height: 500 });
+      expect(store.get('a')!.position).toEqual({ x: 660, y: 290 });
+    });
+
+    it('W-19: a minimized window is placed as well', () => {
+      const store = createUnmeasuredStore({ placement: centerPlacement() });
+      open(store, { id: 'a' });
+      store.minimize('a');
+
+      store.setBounds(LARGE);
+      expect(store.get('a')!.state).toBe('minimized');
+      expect(store.get('a')!.position).toEqual({ x: 760, y: 390 });
+    });
+
+    it('W-19: a window that is closed or evicted before the boundary is known is forgotten', () => {
+      const placement = jasmine.createSpy('placement').and.returnValue({ x: 5, y: 5 });
+      const store = createUnmeasuredStore({ placement, maxWindows: 2 });
+      open(store, { id: 'closed' });
+      open(store, { id: 'evicted' });
+      store.close('closed');
+      open(store, { id: 'b' });
+      open(store, { id: 'c' });
+      expect(ids(store.windows)).toEqual(['b', 'c']);
+      placement.calls.reset();
+
+      store.setBounds(LARGE);
+      expect(placement).toHaveBeenCalledTimes(2);
+      expect(ids(store.windows)).toEqual(['b', 'c']);
+    });
+
+    it('W-19: listeners are told once, and only when something changed', () => {
+      const store = createUnmeasuredStore({ placement: centerPlacement() });
+      open(store, { id: 'a' });
+      open(store, { id: 'b', position: { x: 40, y: 30 } });
+      const listener = jasmine.createSpy('listener');
+      store.subscribe(listener);
+
+      store.setBounds(LARGE);
+      expect(listener).toHaveBeenCalledTimes(1);
+      // The boundary is known now: reporting it again places nothing again.
+      store.setPosition('a', { x: 1, y: 2 });
+      listener.calls.reset();
+      store.setBounds(LARGE);
+      expect(listener).not.toHaveBeenCalled();
+      expect(store.get('a')!.position).toEqual({ x: 1, y: 2 });
+    });
+
+    it('W-19: a window opened while the boundary is known is not placed again', () => {
+      const placement = jasmine.createSpy('placement').and.returnValue({ x: 300, y: 250 });
+      const store = createStore({ placement });
+      open(store, { id: 'a' });
+      placement.calls.reset();
+
+      store.setBounds(LARGE);
+      expect(placement).not.toHaveBeenCalled();
+      expect(store.get('a')!.position).toEqual({ x: 300, y: 250 });
+    });
+
+    it('W-19: a boundary without a size is not known yet', () => {
+      const store = createUnmeasuredStore({ placement: centerPlacement() });
+      // A host layer that is not laid out reports an empty boundary.
+      store.setBounds({ width: 0, height: 0 });
+      expect(store.area).toBeNull();
+      const record = open(store, { id: 'a' });
+      // Not squeezed into nothing: the size stays, the position is provisional.
+      expect(record.size).toEqual({ width: 400, height: 300 });
+      expect(record.position).toEqual({ x: 312, y: 234 });
+
+      store.setBounds(LARGE);
+      expect(store.get('a')!.position).toEqual({ x: 760, y: 390 });
+    });
+
+    it('W-19, W-43: a boundary that loses its size leaves the windows where they are', () => {
+      const store = createStore({ placement: centerPlacement() });
+      open(store, { id: 'a', position: { x: 300, y: 200 } });
+
+      store.setBounds({ width: 0, height: 0 });
+      expect(store.get('a')!.position).toEqual({ x: 300, y: 200 });
+      // Opened while the layer is not laid out: placed when it is again.
+      open(store, { id: 'b' });
+
+      store.setBounds({ width: 1000, height: 800 });
+      expect(store.get('a')!.position).toEqual({ x: 300, y: 200 });
+      expect(store.get('b')!.position).toEqual({ x: 300, y: 250 });
     });
   });
 });

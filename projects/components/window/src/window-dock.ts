@@ -123,6 +123,7 @@ let nextDockId = 0;
                 class="mki-window-dock-close"
                 [attr.aria-label]="labels.closeWindow(ref.title())"
                 [attr.aria-disabled]="ref.pinned() ? 'true' : null"
+                [attr.aria-describedby]="ref.pinned() ? closeHintId : null"
                 [attr.title]="ref.pinned() ? labels.closeDisabled : labels.close"
                 (click)="ref.close()"
               >
@@ -134,6 +135,7 @@ let nextDockId = 0;
           </li>
         }
       </ul>
+      <span [id]="closeHintId" hidden>{{ labels.closeDisabled }}</span>
     }
   `,
   host: {
@@ -154,7 +156,10 @@ export class MkiWindowDock {
   readonly itemTemplate = input<TemplateRef<MkiWindowDockItemContext> | undefined>();
 
   protected readonly labels = inject(MkiWindowManager)._config.labels;
-  protected readonly listId = `mki-window-dock-list-${++nextDockId}`;
+  readonly #uid = ++nextDockId;
+  protected readonly listId = `mki-window-dock-list-${this.#uid}`;
+  /** Says why the close button of a pinned window does nothing. One text serves every row. */
+  protected readonly closeHintId = `mki-window-dock-close-hint-${this.#uid}`;
   /** The list is shown until the user collapses it. */
   protected readonly expanded = signal(true);
 
