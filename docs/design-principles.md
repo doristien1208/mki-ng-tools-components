@@ -63,7 +63,7 @@ How parameters are split:
 
 ## 6. Versions and dependencies
 
-- `peerDependencies`: `@angular/core`, `@angular/common`, `@angular/cdk`, all `>=19`.
+- `peerDependencies`: `@angular/core`, `@angular/common`, `@angular/cdk`, all `^19.0.0`. The range names the major versions the library has been tested with. A new major is added after it has been tested, not in advance.
 - Allowed: signals, `input()`, `output()`, `model()`, the new control flow, standalone.
 - No APIs that are still experimental in Angular 19.
 - The code stays zoneless-compatible, without requiring the application to go zoneless.

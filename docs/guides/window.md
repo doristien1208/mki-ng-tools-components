@@ -29,9 +29,11 @@ npm install @mki-ng/components @angular/cdk
 
 | Peer dependency | Version | Purpose |
 |---|---|---|
-| `@angular/core` | `>=19.0.0` | |
-| `@angular/common` | `>=19.0.0` | |
-| `@angular/cdk` | `>=19.0.0` | Window currently uses only `@angular/cdk/platform`, to tell whether it runs in a browser |
+| `@angular/core` | `^19.0.0` | |
+| `@angular/common` | `^19.0.0` | |
+| `@angular/cdk` | `^19.0.0` | Window currently uses only `@angular/cdk/platform`, to tell whether it runs in a browser |
+
+The range covers Angular 19. A later major version is added once the library has been tested with it; until then npm reports a peer dependency conflict there.
 
 Every API is imported from the secondary entry point `@mki-ng/components/window`. Components and directives are standalone; put the ones you use into the `imports` of your component.
 

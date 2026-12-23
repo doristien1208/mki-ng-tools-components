@@ -1,16 +1,43 @@
 {
   "name": "@mki-ng/components",
   "version": "0.0.1",
-  "description": "Utility UI components for Angular: floating windows and more.",
+  "description": "Utility UI components for Angular: a floating window manager and a folder tree. The components handle behavior and accessibility; the appearance is an optional plain CSS stylesheet.",
+  "keywords": [
+    "angular",
+    "components",
+    "ui",
+    "window-manager",
+    "floating-window",
+    "draggable",
+    "resizable",
+    "tree",
+    "tree-view",
+    "folder-tree",
+    "file-browser",
+    "virtual-scroll",
+    "accessibility",
+    "css-variables"
+  ],
   "license": "MIT",
+  "author": {
+    "name": "Makinoyuu",
+    "url": "https://github.com/doristien1208"
+  },
+  "homepage": "https://github.com/doristien1208/mki-ng-tools-components#readme",
+  "bugs": {
+    "url": "https://github.com/doristien1208/mki-ng-tools-components/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/doristien1208/mki-ng-tools-components.git"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "peerDependencies": {
-    "@angular/cdk": ">=19.0.0",
-    "@angular/common": ">=19.0.0",
-    "@angular/core": ">=19.0.0"
+    "@angular/cdk": "^19.0.0",
+    "@angular/common": "^19.0.0",
+    "@angular/core": "^19.0.0"
   },
   "dependencies": {
     "tslib": "^2.3.0"

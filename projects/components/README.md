@@ -15,7 +15,7 @@ Utility UI components for Angular. The components handle behavior and accessibil
 npm install @mki-ng/components @angular/cdk
 ```
 
-Peer dependencies: `@angular/core`, `@angular/common`, `@angular/cdk`, all `>=19.0.0`.
+Peer dependencies: `@angular/core`, `@angular/common`, `@angular/cdk`, all `^19.0.0`. A later major version of Angular is added to the range once the library has been tested with it.
 
 ## Quick start
 
