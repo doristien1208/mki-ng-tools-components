@@ -988,14 +988,14 @@ Only these four kinds of API are supported and stay compatible across versions:
 | Template slots | `mkiWindowDock`, `mkiWindowDockItem`, `mkiWindowDragHandle` |
 | Strategies | The built-in placement and eviction strategies, and the function and context types for custom strategies |
 
-`@mki-ng/components/window` exports only the symbols these four kinds need; the full list is in `projects/components/window/public-api.golden.ts`. Everything else is internal and may change in any version:
+`@mki-ng/components/window` exports only the symbols these four kinds need. The full list is in `projects/components/window/public-api.golden.ts`, and the declarations of the symbols in `public-api.api.md` next to it. Everything else is internal and may change in any version:
 
 - The state core, the geometry, the window frame and the dock component are not exported and cannot be imported through deep paths: the `exports` of the package only open the entry points and the stylesheets.
 - The library builds the layer structure (host layer → frame → content, plus the dock). The host layer reads only the two dock template slots; any other content placed inside `<mki-window-host>` is not shown. The `injector` of `open()` cannot replace the `MkiWindowRef` the content component receives either.
 - Public signals are read-only. The window lists, the window records, the contexts handed to strategies and the resolved settings are frozen; changing them throws a `TypeError`. `data`, the content component and the icon are stored as given and not frozen; objects passed in such as `size` and `position` are copied first, so the originals are unaffected.
 - The type declarations contain no internal members (members marked `@internal` are removed by `stripInternal` at build time). Members starting with `_` that are still visible at runtime are internal; do not use them.
 
-The public export list has a snapshot test: `npm test` compares the list first, and exporting more or fewer symbols fails.
+The public API has snapshot tests: `npm test` first compares the exported names and their built declarations with the snapshots, and exporting more or fewer symbols, or changing a declaration, fails. The same check makes sure the type declarations of the package contain the public symbols only.
 
 ## 16. Known limitations
 

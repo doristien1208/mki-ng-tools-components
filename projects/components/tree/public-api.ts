@@ -4,7 +4,8 @@
  * Only what an application needs is exported: the tree and its template slots, the settings,
  * the data and event types, and the built-in naming strategies with the types a custom one
  * needs. The state core, the row component and everything else is internal and may change at
- * any time. `npm test` compares this list with `public-api.golden.ts`.
+ * any time. `npm test` compares the exports with the snapshots `public-api.golden.ts` (names)
+ * and `public-api.api.md` (declarations).
  */
 
 // Settings.

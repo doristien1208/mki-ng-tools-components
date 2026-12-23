@@ -1126,14 +1126,14 @@ Only these kinds of API are supported and stay compatible across versions:
 | Template slots | `mkiTreeItem`, `mkiTreeHeader`, `mkiTreeEmpty`, `mkiTreeIcon` and their contexts |
 | Strategies | The built-in validators and duplicate strategies, and the function and context types for custom ones |
 
-`@mki-ng/components/tree` and `@mki-ng/components/tree/dialogs` export only the symbols these kinds need; the full lists are in `projects/components/tree/public-api.golden.ts` and `projects/components/tree/dialogs/public-api.golden.ts`. Everything else is internal and may change in any version:
+`@mki-ng/components/tree` and `@mki-ng/components/tree/dialogs` export only the symbols these kinds need. The full lists are in `projects/components/tree/public-api.golden.ts` and `projects/components/tree/dialogs/public-api.golden.ts`, and the declarations of the symbols in `public-api.api.md` next to each of them. Everything else is internal and may change in any version:
 
 - The state core (node index, expansion, selection, visible list), the row component and the config token are not exported and cannot be imported through deep paths: the `exports` of the package only open the entry points and the stylesheets.
 - Node snapshots, event payloads, template contexts and the resolved config are frozen; changing them throws a `TypeError`. Your own objects (`data`) are passed through as given and not frozen.
 - The type declarations contain no internal members (members marked `@internal` are removed by `stripInternal` at build time). Members starting with `_` that are still visible at runtime are internal; do not use them.
 - The elements inside a row that are not listed in [styling](#17-styling), such as the built-in icons, may change.
 
-The public export lists have snapshot tests: `npm test` compares the lists first, and exporting more or fewer symbols fails.
+The public API has snapshot tests: `npm test` first compares the exported names and their built declarations with the snapshots, and exporting more or fewer symbols, or changing a declaration, fails. The same check makes sure the type declarations of the package contain the public symbols only.
 
 ## 20. Known limitations
 

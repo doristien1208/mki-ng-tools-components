@@ -92,7 +92,7 @@ How parameters are split:
 - Every requirement of a specification has at least one test. The requirement ID goes into the test name.
 - Core state logic is separate from rendering and can be tested without rendering.
 - Public API changes follow semver; breaking changes are allowed before 1.0.
-- The export list of every entry point has a snapshot test, see section 11.
+- The public API of every entry point has snapshot tests, see section 11.
 
 ## 11. Public scope
 
@@ -110,6 +110,12 @@ Everything else is internal and may change:
 - The library controls the layer structure. Applications influence it only through settings, options, CSS and template slots; they cannot insert or replace a layer in between.
 - Public signals are read-only. Settings are frozen once resolved; state snapshots handed to applications and strategy functions are immutable. Objects passed in by the application are copied before freezing, so the originals stay untouched.
 - Objects that only the library creates (for example window references) are public as abstract classes, so applications cannot create them.
+
+The build output is checked against this (`scripts/check-public-api.mjs`, the first step of `npm test`):
+
+- Every entry point, the primary one included, has two snapshots next to its entry file: `public-api.golden.ts` lists the exported names and their kinds, `public-api.api.md` the declaration of every exported symbol as the build emits it. A removed method, a renamed input or a changed parameter type shows up as a difference. The snapshots change only with `npm run api:update`, after a deliberate change.
+- The type declarations of the package compile, and a public declaration refers only to types an application can import.
+- The type declarations declare nothing but the public symbols: a declaration file that no entry point reaches is empty, and one that an entry point reaches holds exported symbols only. Something internal that is not marked `@internal` fails the check.
 
 ## 12. Defaults and failures
 

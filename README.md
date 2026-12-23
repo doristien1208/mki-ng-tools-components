@@ -178,7 +178,7 @@ npm test
 npm run build
 ```
 
-`npm test` first compares the public API with its snapshot, then runs the library tests in headless Chrome. `npm run build` builds the library into `dist/components`. The project structure and the steps to add a component are in [`docs/README.md`](docs/README.md).
+`npm test` builds the library, compares the public API of the build with its snapshots, then runs the library tests in headless Chrome. `npm run test:unit` runs the tests alone, without building. `npm run build` builds the library into `dist/components`. The project structure and the steps to add a component are in [`docs/README.md`](docs/README.md).
 
 ## License
 

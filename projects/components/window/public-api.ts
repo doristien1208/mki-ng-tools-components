@@ -4,7 +4,8 @@
  * Only what an application needs is exported: the providers and their settings, the window
  * manager and window reference, the parts used in templates, and the built-in strategies with
  * the types a custom strategy needs. Everything else is internal and may change at any time.
- * `npm test` compares this list with `public-api.golden.ts`.
+ * `npm test` compares the exports with the snapshots `public-api.golden.ts` (names) and
+ * `public-api.api.md` (declarations).
  */
 
 // Settings.
