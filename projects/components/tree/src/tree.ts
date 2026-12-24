@@ -722,10 +722,15 @@ export class MkiTree implements AfterContentChecked, AfterViewChecked, OnDestroy
     this.#menuRef = ref;
     this.#menuRestore = restore;
     ref.backdropClick().subscribe(() => this.#closeMenu(true));
-    // The menu is drawn outside the tree, so it would miss a theme set on an ancestor.
-    const theme = this.#element.closest('[data-mki-theme]')?.getAttribute('data-mki-theme');
-    if (theme) {
-      ref.overlayElement.setAttribute('data-mki-theme', theme);
+    // The menu is drawn outside the tree, so it would miss a theme set on a local ancestor.
+    // Skip when the ancestor already contains the overlay (for example <html>), so root-level
+    // CSS custom property overrides are not reset by `[data-mki-theme]` in theme.css.
+    const themeHost = this.#element.closest('[data-mki-theme]');
+    if (themeHost && !themeHost.contains(ref.overlayElement)) {
+      const theme = themeHost.getAttribute('data-mki-theme');
+      if (theme) {
+        ref.overlayElement.setAttribute('data-mki-theme', theme);
+      }
     }
     ref.attach(new TemplatePortal(this.menuTemplate(), this.#viewContainer));
     this.#menuItems()[0]?.focus();

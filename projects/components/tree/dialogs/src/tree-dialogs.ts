@@ -53,10 +53,15 @@ export class MkiTreeDialogs {
       panelClass: 'mki-tree-dialog-pane',
       backdropClass: ['cdk-overlay-dark-backdrop', 'mki-tree-dialog-backdrop'],
     });
-    // The dialog is drawn outside the tree, so it would miss a theme set on an ancestor.
-    const theme = this.#element.closest('[data-mki-theme]')?.getAttribute('data-mki-theme');
-    if (theme) {
-      ref.overlayRef.overlayElement.setAttribute('data-mki-theme', theme);
+    // The dialog is drawn outside the tree, so it would miss a theme set on a local ancestor.
+    // Skip when the ancestor already contains the overlay (for example <html>), so root-level
+    // CSS custom property overrides are not reset by `[data-mki-theme]` in theme.css.
+    const themeHost = this.#element.closest('[data-mki-theme]');
+    if (themeHost && !themeHost.contains(ref.overlayRef.overlayElement)) {
+      const theme = themeHost.getAttribute('data-mki-theme');
+      if (theme) {
+        ref.overlayRef.overlayElement.setAttribute('data-mki-theme', theme);
+      }
     }
   }
 }
