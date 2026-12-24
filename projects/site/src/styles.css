@@ -1,0 +1,438 @@
+/*
+ * mki-ng documentation & showcase site: minimalist pixel-art design system.
+ *
+ * All component library rules live inside `@layer mki` (injected as a separate `mki-styles`
+ * bundle so visitors can also toggle RAW / No-CSS mode live).
+ * Unlayered rules here override `@layer mki` without specificity hacks.
+ */
+
+:root,
+:root[data-mki-theme='light'] {
+  color-scheme: light;
+
+  --site-font-pixel: 'Silkscreen', ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  --site-font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --site-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --site-bg: #f6f4ee;
+  --site-surface: #ffffff;
+  --site-surface-muted: #ece8df;
+  --site-ink: #18181b;
+  --site-muted: #64625c;
+  --site-border: #18181b;
+  --site-border-soft: #d5d0c4;
+  --site-accent: #ff4d2e;
+  --site-on-accent: #ffffff;
+  --site-danger: #d92d20;
+  --site-dot: #d6d0c2;
+
+  --site-shadow: 4px 4px 0 #18181b;
+  --site-shadow-sm: 2px 2px 0 #18181b;
+  --site-shadow-accent: 3px 3px 0 #ff4d2e;
+
+  --site-code-bg: #18181b;
+  --site-code-fg: #f4f1ea;
+  --site-code-muted: #8b8982;
+  --site-code-kw: #ff7a63;
+  --site-code-str: #a7f3d0;
+  --site-code-type: #fde68a;
+  --site-code-num: #93c5fd;
+
+  --site-header-h: 56px;
+  --site-sidebar-w: 224px;
+}
+
+:root[data-mki-theme='dark'] {
+  color-scheme: dark;
+
+  --site-bg: #12151a;
+  --site-surface: #1a1e26;
+  --site-surface-muted: #232934;
+  --site-ink: #eceae4;
+  --site-muted: #939ba8;
+  --site-border: #eceae4;
+  --site-border-soft: #313846;
+  --site-accent: #4dff91;
+  --site-on-accent: #0b140f;
+  --site-danger: #ff5c5c;
+  --site-dot: #262d38;
+
+  --site-shadow: 4px 4px 0 #07090c;
+  --site-shadow-sm: 2px 2px 0 #07090c;
+  --site-shadow-accent: 3px 3px 0 #4dff91;
+
+  --site-code-bg: #0c0e12;
+  --site-code-fg: #eceae4;
+  --site-code-muted: #727a88;
+  --site-code-kw: #4dff91;
+  --site-code-str: #fde68a;
+  --site-code-type: #93c5fd;
+  --site-code-num: #f9a8d4;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--site-header-h) + 24px);
+  scrollbar-gutter: stable;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  font: 15px / 1.65 var(--site-font-sans);
+  color: var(--site-ink);
+  background: var(--site-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+code {
+  font-family: var(--site-font-mono);
+  font-size: 0.875em;
+}
+
+:not(pre) > code {
+  padding: 0.1rem 0.35rem;
+  background: var(--site-surface-muted);
+  border: 1px solid var(--site-border-soft);
+}
+
+/* ------------------------------------------------------------------ shared pixel utilities */
+
+.px-font {
+  font-family: var(--site-font-pixel);
+  letter-spacing: 0.02em;
+}
+
+.px-mono {
+  font-family: var(--site-font-mono);
+}
+
+.px-dots {
+  background-color: var(--site-bg);
+  background-image: radial-gradient(var(--site-dot) 1.25px, transparent 1.25px);
+  background-size: 14px 14px;
+}
+
+.px-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 34px;
+  padding: 0.35rem 0.8rem;
+  font: 700 12px / 1 var(--site-font-pixel);
+  text-decoration: none;
+  color: var(--site-ink);
+  background: var(--site-surface);
+  border: 2px solid var(--site-border);
+  box-shadow: var(--site-shadow-sm);
+  cursor: pointer;
+  user-select: none;
+  transition: transform 60ms steps(2), box-shadow 60ms steps(2), background-color 80ms linear;
+}
+
+.px-btn:hover {
+  background: var(--site-surface-muted);
+}
+
+.px-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+.px-btn:focus-visible {
+  outline: 2px solid var(--site-accent);
+  outline-offset: 2px;
+}
+
+.px-btn-primary {
+  color: var(--site-on-accent);
+  background: var(--site-accent);
+}
+
+.px-btn-primary:hover {
+  filter: brightness(1.06);
+  background: var(--site-accent);
+}
+
+.px-btn-sm {
+  min-height: 28px;
+  padding: 0.25rem 0.55rem;
+  font-size: 11px;
+}
+
+.px-btn[aria-pressed='true'] {
+  color: var(--site-on-accent);
+  background: var(--site-accent);
+}
+
+.px-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.18rem 0.5rem;
+  font: 600 11px / 1.2 var(--site-font-mono);
+  color: var(--site-ink);
+  background: var(--site-surface-muted);
+  border: 1.5px solid var(--site-border);
+}
+
+.px-badge-accent {
+  color: var(--site-on-accent);
+  background: var(--site-accent);
+}
+
+.px-callout {
+  margin: 1.25rem 0;
+  padding: 0.9rem 1.05rem;
+  background: var(--site-surface);
+  border: 2px solid var(--site-border);
+  border-left: 6px solid var(--site-accent);
+  box-shadow: var(--site-shadow-sm);
+  font-size: 14px;
+}
+
+.px-callout strong {
+  font-family: var(--site-font-pixel);
+  font-size: 12px;
+  letter-spacing: 0.03em;
+}
+
+.doc-section {
+  margin-top: 2.75rem;
+}
+
+.doc-section > h2 {
+  margin: 0 0 0.75rem;
+  padding-bottom: 0.45rem;
+  font: 700 18px / 1.3 var(--site-font-pixel);
+  border-bottom: 2px solid var(--site-border);
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.doc-section > h2::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: var(--site-accent);
+  flex: none;
+}
+
+.doc-section > p {
+  margin: 0 0 1rem;
+  color: var(--site-muted);
+  max-width: 68ch;
+}
+
+.doc-h3 {
+  margin: 1.5rem 0 0.65rem;
+  font: 700 13px / 1.3 var(--site-font-pixel);
+  color: var(--site-ink);
+}
+
+/* ------------------------------------------------------------------ pixel skin for @mki-ng/components */
+/*
+ * Only active when `data-site-style="pixel"` is set on <html>.
+ * Switching to DEFAULT removes this attribute to reveal the stock mki.css stylesheet.
+ * Switching to RAW disables the separate `mki-styles` stylesheet link entirely.
+ */
+
+:root[data-site-style='pixel'] {
+  --mki-font: var(--site-font-mono);
+  --mki-font-size: 0.8125rem;
+  --mki-radius: 0px;
+  --mki-radius-small: 0px;
+  --mki-duration: 70ms;
+  --mki-easing: linear;
+
+  --mki-color-surface: var(--site-surface);
+  --mki-color-surface-muted: var(--site-surface-muted);
+  --mki-color-on-surface: var(--site-ink);
+  --mki-color-muted: var(--site-muted);
+  --mki-color-border: var(--site-border);
+  --mki-color-hover: color-mix(in srgb, var(--site-accent) 14%, transparent);
+  --mki-color-accent: var(--site-accent);
+  --mki-color-on-accent: var(--site-on-accent);
+  --mki-color-danger: var(--site-danger);
+  --mki-color-on-danger: #ffffff;
+  --mki-shadow: 3px 3px 0 var(--site-border);
+  --mki-shadow-raised: 6px 6px 0 var(--site-border);
+}
+
+:root[data-site-style='pixel'] .mki-window {
+  border-width: 2px;
+}
+
+/* Keep embedded parent-bounded sandboxes below the sticky site navbar (z-index: 60). */
+.mki-window-host[data-boundary='parent'] {
+  --mki-window-host-z: 1;
+}
+
+:root[data-site-style='pixel'] .mki-window[data-focused] {
+  border-color: var(--site-border);
+}
+
+:root[data-site-style='pixel'] .mki-window-header {
+  border-bottom-width: 2px;
+}
+
+:root[data-site-style='pixel'] .mki-window[data-focused] .mki-window-header {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 2px,
+    color-mix(in srgb, var(--site-border) 9%, transparent) 2px 4px
+  );
+}
+
+:root[data-site-style='pixel'] .mki-window-title {
+  font-family: var(--site-font-pixel);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+:root[data-site-style='pixel'] .mki-window-control,
+:root[data-site-style='pixel'] .mki-window-dock-close {
+  border: 1.5px solid var(--site-border);
+  background: var(--site-surface);
+}
+
+:root[data-site-style='pixel'] .mki-window-dock {
+  border-width: 2px;
+}
+
+:root[data-site-style='pixel'] .mki-window-dock-count {
+  border-radius: 0;
+  font-family: var(--site-font-pixel);
+  font-size: 10px;
+}
+
+:root[data-site-style='pixel'] .mki-tree-browser .mki-tree-header {
+  border-bottom-width: 2px;
+}
+
+:root[data-site-style='pixel'] .mki-tree-item-button {
+  border-width: 2px;
+  box-shadow: 2px 2px 0 var(--site-border);
+}
+
+:root[data-site-style='pixel'] .mki-tree-item-button:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+:root[data-site-style='pixel'] .mki-tree-menu,
+:root[data-site-style='pixel'] .mki-tree-dialog {
+  background: var(--site-surface);
+  border-width: 2px;
+  box-shadow: 4px 4px 0 var(--site-border);
+}
+
+:root[data-site-style='pixel'] .mki-tree-dialog-title {
+  font-family: var(--site-font-pixel);
+  font-size: 14px;
+}
+
+:root[data-site-style='pixel'] .mki-tree-dialog-input,
+:root[data-site-style='pixel'] .mki-tree-dialog-button {
+  border-width: 2px;
+}
+
+:root[data-site-style='pixel'] .mki-tree-dialog-button {
+  font-family: var(--site-font-pixel);
+  font-size: 11px;
+  box-shadow: 2px 2px 0 var(--site-border);
+}
+
+:root[data-site-style='pixel'] .mki-tree-dialog-button:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+/* Overflow tab pixel skin (keeps label clipping and zero layout shift on [data-compact]). */
+:root[data-site-style='pixel'] .mki-overflow-tab {
+  --mki-overflow-tab-height: 2.375rem;
+  --mki-overflow-tab-gap: 4px;
+  --mki-overflow-tab-padding: 0.625rem;
+  --mki-overflow-tab-part-gap: 0.4rem;
+  --mki-overflow-tab-mark-size: 3px;
+  --mki-overflow-tab-duration: 90ms;
+}
+
+:root[data-site-style='pixel'] .mki-overflow-tab-sm {
+  --mki-overflow-tab-height: 1.875rem;
+  --mki-overflow-tab-padding: 0.45rem;
+  --mki-overflow-tab-part-gap: 0.3rem;
+}
+
+:root[data-site-style='pixel'] .mki-overflow-tab-item {
+  font-family: var(--site-font-pixel);
+  font-size: 11px;
+  border: 2px solid transparent;
+}
+
+:root[data-site-style='pixel'] .mki-overflow-tab-item[data-selected] {
+  border-color: var(--site-border);
+  background: var(--site-surface);
+}
+
+:root[data-site-style='pixel'] .mki-overflow-tab-badge {
+  border-radius: 0;
+  border: 1.5px solid var(--site-border);
+  font-family: var(--site-font-mono);
+}
+
+:root[data-site-style='pixel'] .mki-overflow-tab-edge,
+:root[data-site-style='pixel'] .mki-overflow-tab-more {
+  border-radius: 0;
+  border: 2px solid var(--site-border);
+  box-shadow: 2px 2px 0 var(--site-border);
+  font-family: var(--site-font-pixel);
+  font-size: 10px;
+}
+
+:root[data-site-style='pixel'] .mki-overflow-tab-edge:active,
+:root[data-site-style='pixel'] .mki-overflow-tab-more:active {
+  transform: translate(1px, 1px);
+  box-shadow: none;
+}
+
+:root[data-site-style='pixel'] .mki-overflow-tab-menu {
+  background: var(--site-surface);
+  border-width: 2px;
+  box-shadow: 4px 4px 0 var(--site-border);
+}
+
+:root[data-site-style='pixel'] .mki-overflow-tab-menu-item {
+  font-family: var(--site-font-pixel);
+  font-size: 11px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .px-btn {
+    transition: none;
+  }
+}

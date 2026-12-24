@@ -4,8 +4,10 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve demo",
+    "start:site": "ng serve site",
     "build": "ng build components",
     "build:demo": "ng build demo",
+    "build:site": "ng build site",
     "test": "npm run test:api && npm run test:unit",
     "test:unit": "ng test components --watch=false --browsers=ChromeHeadless",
     "test:watch": "ng test components",

@@ -45,6 +45,7 @@
 | `projects/components/README.md` | Text of the npm package page, packaged into `dist/components` by the build |
 | `projects/components/LICENSE` | Copy of the root `LICENSE`. ng-packagr can only copy files from the library folder, so the two copies must stay the same |
 | `projects/demo` | Demo app, which is also the manual acceptance page: one page per component (Window, Tree, Overflow tab; a page opens directly at `#tree` or `#overflow-tab`), each with the scenarios of section 8 of its specification |
+| `projects/site` | Showcase and documentation site (`npm run start:site`, `npm run build:site`), built on the library components with a pixel-art theme over `@layer mki` |
 
 ## Renaming the package
 
@@ -63,7 +64,7 @@ Change them together:
 | `projects/components/tree/dialogs/src` | The dialogs import the tree by its package name: `tree-dialogs.ts`, `name-dialog.ts` and `tree-dialogs.spec.ts`. The build fails when these are missed |
 | `public-api.spec.ts` of every entry point | The name in the test description |
 | `public-api.golden.ts` and `public-api.api.md` of every entry point | Not by hand: run `npm run api:update` after the other changes |
-| `projects/demo` | The imports |
+| `projects/demo` and `projects/site` | The imports and code examples |
 | Documents | The root `README.md`, `projects/components/README.md` and everything in `docs` |
 
 The repository name, the folder names (`projects/components`, `dist/components`) and the `mki` prefix of classes, CSS variables and selectors do not depend on the package name.
