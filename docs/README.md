@@ -30,7 +30,7 @@
 
 | Path | Contents |
 |---|---|
-| `projects/components` | The library. The `name` in its `package.json` is the package name (provisionally `@mki-ng/components`) |
+| `projects/components` | The library. The `name` in its `package.json` is the package name, `@mki-ng/components` |
 | `projects/components/window` | Secondary entry point of Window. `public-api.ts` is the only export list; `src/core` is the state core that does not depend on Angular (internal, not exported) |
 | `projects/components/src` | Primary entry point. It holds only what every component shares (`MKI_PREFIX`) |
 | `public-api.golden.ts` and `public-api.api.md` next to every `public-api.ts` | Snapshots of the public API of that entry point: the exported names with their kinds, and the declaration of every exported symbol as built. Written by `npm run api:update` |
@@ -44,7 +44,7 @@
 
 ## Renaming the package
 
-The package name is provisional. This lists every file that contains it:
+The package name is `@mki-ng/components`. The npm organization exists; nothing is published yet. Should the name ever change, this lists every file that contains it:
 
 ```bash
 git grep -l "@mki-ng/components"

@@ -7,7 +7,7 @@ Utility UI components for Angular. Every component is designed and implemented a
 | Window (floating window manager) | `@mki-ng/components/window` | Implemented, not published yet | [Usage guide](docs/guides/window.md), [specification](docs/specs/window.md) |
 | Tree (folder tree) | `@mki-ng/components/tree`, optional dialogs in `@mki-ng/components/tree/dialogs` | Implemented, not published yet | [Usage guide](docs/guides/tree.md), [specification](docs/specs/tree.md) |
 
-> The package name `@mki-ng/components` is provisional and not published to npm yet. The prefix of classes, CSS variables and selectors is always `mki`, whatever the package name.
+> The package `@mki-ng/components` is not published to npm yet. The prefix of classes, CSS variables and selectors is always `mki`, whatever the package name.
 
 ## Requirements
 

@@ -7,7 +7,7 @@ Utility UI components for Angular. The components handle behavior and accessibil
 | Window (floating window manager) | `@mki-ng/components/window` |
 | Tree (folder tree) | `@mki-ng/components/tree`, optional dialogs in `@mki-ng/components/tree/dialogs` |
 
-> The package name is provisional. The package is not published to npm yet.
+> The package is not published to npm yet.
 
 ## Installation
 

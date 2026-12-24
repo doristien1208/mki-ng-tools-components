@@ -292,6 +292,7 @@ Decisions made during implementation:
 - **Windows seen by a strategy (W-100, W-22)**: the placement and eviction contexts list the windows as `MkiWindowEntry`, the same snapshot type the manager lists. `MkiWindowEntry` is an interface of its own; the generic record of the state core is internal.
 - **Pointer gestures and change detection (W-47, W-57)**: the listeners that follow a drag or a resize are added outside the Angular zone, and every move writes the inline geometry of the window frame itself: `transform` for a drag, position and size for a resize. A gesture has two signals only, whether a drag and whether a resize is in progress; they change when it starts and when it ends, and both steps run inside the zone. When the gesture ends the frame also writes the stored geometry to the element, so the element agrees with the state before change detection has run, after a cancel as well. Without zone.js the same holds: a move schedules nothing.
 - **Without the stylesheet**: the positioning of the host layer, the position, size and stacking of windows, pointer pass-through and keyboard interaction keep working (tests check the host layer with the stylesheet disabled); but the resize handles have no geometry (width and height come from the stylesheet), so resizing with the pointer needs the application to position `.mki-window-resize-handle[data-edge]` itself.
+- **Package name**: `@mki-ng/components`. The npm organization exists; nothing is published yet.
 
 ### 10.2 Not decided yet
 
@@ -300,4 +301,3 @@ Decisions made during implementation:
 - Whether to offer an option that puts focus on the first focusable element when opening.
 - Server-side rendering is not verified yet (the code does not access global objects directly, and the server path of W-97 is tested by simulating the server platform, but SSR has never been run).
 - Whether the content state should survive the move from the automatic host layer to a placed one (currently the content components are created again).
-- The npm package name (provisionally `@mki-ng/components`).

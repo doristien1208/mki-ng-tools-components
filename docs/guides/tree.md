@@ -46,7 +46,7 @@ The range covers Angular 19. A later major version is added once the library has
 
 Components and directives are standalone; put the ones you use into the `imports` of your component.
 
-> The package name `@mki-ng/components` is provisional and not published to npm yet. Until it is, run `npm run build` in this repository and install the build output with `npm install <repository path>/dist/components`.
+> The package `@mki-ng/components` is not published to npm yet. Until it is, run `npm run build` in this repository and install the build output with `npm install <repository path>/dist/components`.
 
 ## 2. Adding the stylesheet
 
