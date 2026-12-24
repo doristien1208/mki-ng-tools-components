@@ -1,4 +1,5 @@
 import {
+  InjectionToken,
   InputSignalWithTransform,
   Injector,
   OutputRef,
@@ -120,6 +121,15 @@ export abstract class MkiWindowRef<C = unknown, R = unknown> {
    */
   abstract addCloseGuard(guard: MkiWindowCloseGuard): () => void;
 }
+
+/**
+ * @internal
+ * Bridges `MkiWindowHost` and `MkiWindowFrame` without a circular module import between
+ * `window-frame.ts` and `window-manager.ts`.
+ */
+export const MKI_WINDOW_HOST_MANAGER = new InjectionToken<MkiWindowManager>(
+  'MKI_WINDOW_HOST_MANAGER',
+);
 
 /** @internal The window reference the manager creates. */
 export class MkiWindowRefImpl<C = unknown, R = unknown> extends MkiWindowRef<C, R> {

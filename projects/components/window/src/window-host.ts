@@ -25,7 +25,7 @@ import {
 } from './window-dock';
 import { MkiWindowFrame } from './window-frame';
 import { MkiWindowManager } from './window-manager';
-import { MkiWindowRef } from './window-ref';
+import { MKI_WINDOW_HOST_MANAGER, MkiWindowRef } from './window-ref';
 
 interface Shortcut {
   readonly key: string;
@@ -63,6 +63,7 @@ function parseShortcut(text: string | null): Shortcut | null {
 @Component({
   selector: 'mki-window-host',
   imports: [MkiWindowFrame, MkiWindowDock, NgTemplateOutlet],
+  providers: [{ provide: MKI_WINDOW_HOST_MANAGER, useFactory: () => inject(MkiWindowManager) }],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @for (record of ordered(); track record.id) {

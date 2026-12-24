@@ -9,8 +9,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { MkiWindowDockPosition } from './config';
-import { MkiWindowManager } from './window-manager';
+import { MKI_WINDOW_CONFIG, MkiWindowDockPosition } from './config';
 import { MkiWindowRef } from './window-ref';
 
 export interface MkiWindowDockContext {
@@ -155,7 +154,7 @@ export class MkiWindowDock {
   /** Replaces the content of every row. */
   readonly itemTemplate = input<TemplateRef<MkiWindowDockItemContext> | undefined>();
 
-  protected readonly labels = inject(MkiWindowManager)._config.labels;
+  protected readonly labels = inject(MKI_WINDOW_CONFIG).labels;
   readonly #uid = ++nextDockId;
   protected readonly listId = `mki-window-dock-list-${this.#uid}`;
   /** Says why the close button of a pinned window does nothing. One text serves every row. */

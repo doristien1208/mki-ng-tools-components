@@ -20,8 +20,13 @@ import { constrainPosition, resizeRect } from './core/geometry';
 import { MkiWindowPoint, MkiWindowRect, MkiWindowResizeEdge } from './core/types';
 import { MKI_WINDOW_DRAG_TARGET, MkiWindowDragHandle, MkiWindowDragTarget } from './drag-handle';
 import { trackPointer } from './pointer';
-import { MkiWindowManager } from './window-manager';
-import { MkiWindowEntry, MkiWindowRef, MkiWindowRefImpl } from './window-ref';
+import type { MkiWindowManager } from './window-manager';
+import {
+  MKI_WINDOW_HOST_MANAGER,
+  MkiWindowEntry,
+  MkiWindowRef,
+  MkiWindowRefImpl,
+} from './window-ref';
 
 /** Attribute on the document root while a window is being resized. Its value is the edge. */
 const RESIZING_ATTRIBUTE = 'data-mki-window-resizing';
@@ -162,7 +167,7 @@ export class MkiWindowFrame implements MkiWindowDragTarget, OnInit, AfterViewChe
   /** Identifier of the window this frame shows. */
   readonly windowId = input.required<string>();
 
-  readonly #manager = inject(MkiWindowManager);
+  readonly #manager = inject(MKI_WINDOW_HOST_MANAGER);
   readonly #element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   readonly #injector = inject(Injector);
   readonly #document = inject(DOCUMENT);
