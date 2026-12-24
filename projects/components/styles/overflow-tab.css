@@ -1,0 +1,375 @@
+/*
+ * mki overflow tab: the strip of tabs that adapts to its width, with its edge buttons, its
+ * more control and the menu of the more control.
+ *
+ * The rules only read the classes and data-* attributes listed in the style contract.
+ * Every value that is a matter of taste is a custom property: --mki-overflow-tab-* for this
+ * component, falling back to the --mki-* theme tokens.
+ *
+ *   --mki-overflow-tab-height        height of the strip (default 2.25rem, small 1.75rem)
+ *   --mki-overflow-tab-gap           space between tabs
+ *   --mki-overflow-tab-padding       space inside a tab, before its first and after its last part
+ *   --mki-overflow-tab-part-gap      space between the parts of a tab
+ *   --mki-overflow-tab-fg / -muted / -accent / -hover-bg
+ *   --mki-overflow-tab-mark-size     thickness of the mark of the selected tab
+ *   --mki-overflow-tab-badge-bg / -badge-fg
+ *   --mki-overflow-tab-edge-size     width of the hint at an edge with more tabs
+ *   --mki-overflow-tab-duration      length of the animations
+ *   --mki-overflow-tab-menu-bg / -menu-min-width
+ *
+ * The layout plan is made from measured sizes. Three things must therefore stay true, here
+ * and in any replacement of this file:
+ *
+ *   - between the full form and the compact form of a tab only the label part changes size,
+ *     and the space between the icon and the label belongs to the label part;
+ *   - nothing is animated before data-ready is present;
+ *   - the label part hides its text by clipping and never takes it out of the layout.
+ */
+@import './theme.css';
+
+@layer mki {
+  /* ------------------------------------------------------------------ strip */
+
+  .mki-overflow-tab {
+    --_height: var(--mki-overflow-tab-height, 2.25rem);
+    --_gap: var(--mki-overflow-tab-gap, 0.125rem);
+    --_pad: var(--mki-overflow-tab-padding, 0.625rem);
+    --_part-gap: var(--mki-overflow-tab-part-gap, 0.375rem);
+    --_fg: var(--mki-overflow-tab-fg, var(--mki-color-on-surface));
+    --_muted: var(--mki-overflow-tab-muted, var(--mki-color-muted));
+    --_accent: var(--mki-overflow-tab-accent, var(--mki-color-accent));
+    --_hover: var(--mki-overflow-tab-hover-bg, var(--mki-color-hover));
+    --_mark: var(--mki-overflow-tab-mark-size, 2px);
+    --_edge: var(--mki-overflow-tab-edge-size, 1.75rem);
+    --_duration: var(--mki-overflow-tab-duration, var(--mki-duration));
+    /* The list takes the room; the more control takes what it needs once it is shown. */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
+    box-sizing: border-box;
+    min-width: 0;
+    height: var(--_height);
+    font: var(--mki-font-size) / 1.45 var(--mki-font);
+    color: var(--_fg);
+  }
+
+  .mki-overflow-tab-sm {
+    --_height: var(--mki-overflow-tab-height, 1.75rem);
+    --_pad: var(--mki-overflow-tab-padding, 0.5rem);
+    --_part-gap: var(--mki-overflow-tab-part-gap, 0.25rem);
+    font-size: 0.8125rem;
+  }
+
+  /* The box that slides. The component makes it one row that scrolls; the rest is here. */
+  .mki-overflow-tab-list {
+    --_fade-start: 0px;
+    --_fade-end: 0px;
+    grid-area: 1 / 1;
+    display: flex;
+    gap: var(--_gap);
+    min-width: 0;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    /* Sliding to an end of the strip must not go on to move the page sideways. */
+    overscroll-behavior-x: contain;
+  }
+
+  .mki-overflow-tab-list::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* The hint at an edge with more tabs: the tabs fade out towards it. */
+  .mki-overflow-tab[data-sliding] > .mki-overflow-tab-list {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--_fade-start),
+      #000 calc(100% - var(--_fade-end)),
+      transparent
+    );
+  }
+
+  .mki-overflow-tab[data-sliding] > .mki-overflow-tab-list:dir(rtl) {
+    mask-image: linear-gradient(
+      to left,
+      transparent,
+      #000 var(--_fade-start),
+      #000 calc(100% - var(--_fade-end)),
+      transparent
+    );
+  }
+
+  .mki-overflow-tab[data-overflow-start] > .mki-overflow-tab-list {
+    --_fade-start: var(--_edge);
+  }
+
+  .mki-overflow-tab[data-overflow-end] > .mki-overflow-tab-list {
+    --_fade-end: var(--_edge);
+  }
+
+  /* ------------------------------------------------------------------ tab */
+
+  .mki-overflow-tab-item {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    box-sizing: border-box;
+    min-width: 1.5rem;
+    min-height: 1.5rem;
+    margin: 0;
+    padding: 0 var(--_pad);
+    font: inherit;
+    color: var(--_muted);
+    white-space: nowrap;
+    background: transparent;
+    border: 0;
+    border-radius: var(--mki-radius-small);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mki-overflow-tab[data-ready] .mki-overflow-tab-item {
+    transition:
+      color var(--_duration) var(--mki-easing),
+      background-color var(--_duration) var(--mki-easing);
+  }
+
+  .mki-overflow-tab-item:hover {
+    color: var(--_fg);
+    background: var(--_hover);
+  }
+
+  .mki-overflow-tab-item[data-selected] {
+    color: var(--_fg);
+  }
+
+  /* The mark of the selected tab is drawn on the tab, so it moves and resizes with it. */
+  .mki-overflow-tab-item::after {
+    content: '';
+    position: absolute;
+    inset-inline: var(--_pad);
+    bottom: 0;
+    height: var(--_mark);
+    border-radius: var(--_mark) var(--_mark) 0 0;
+    background: transparent;
+  }
+
+  .mki-overflow-tab-item[data-selected]::after {
+    background: var(--_accent);
+  }
+
+  .mki-overflow-tab-item[data-disabled],
+  .mki-overflow-tab-item[data-disabled]:hover {
+    color: var(--_muted);
+    background: transparent;
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  /* The list scrolls and would cut off a ring drawn outside the tab. */
+  .mki-overflow-tab-item:focus-visible {
+    outline: 2px solid var(--_accent);
+    outline-offset: -2px;
+  }
+
+  .mki-overflow-tab-icon {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    min-width: 1rem;
+    line-height: 1;
+  }
+
+  /*
+   * The label part of a tab. Its one column holds the text and is a share of the room, not
+   * "auto", so it can be animated between the natural width of the text and nothing. The text
+   * is clipped, never removed: it stays in the document while the column is closed.
+   *
+   * The width of the label part is exactly what the label adds to the width of the tab, also
+   * in the middle of the animation. The layout plan relies on that.
+   */
+  .mki-overflow-tab-item > .mki-overflow-tab-label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    flex: none;
+    overflow: hidden;
+    text-align: start;
+  }
+
+  .mki-overflow-tab-item[data-compact] > .mki-overflow-tab-label {
+    grid-template-columns: minmax(0, 0fr);
+  }
+
+  .mki-overflow-tab[data-ready] .mki-overflow-tab-item > .mki-overflow-tab-label {
+    transition: grid-template-columns var(--_duration) var(--mki-easing);
+  }
+
+  /* The space after the icon is part of the label, so it closes together with it. */
+  .mki-overflow-tab-item > .mki-overflow-tab-icon + .mki-overflow-tab-label {
+    text-indent: var(--_part-gap);
+  }
+
+  /*
+   * A badge is also drawn in the menu, which is outside the strip. So this rule reads no value
+   * that only the strip defines.
+   */
+  .mki-overflow-tab-badge {
+    flex: none;
+    box-sizing: border-box;
+    min-width: 1.125rem;
+    padding: 0 0.3125rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.125rem;
+    text-align: center;
+    color: var(--mki-overflow-tab-badge-fg, var(--mki-color-on-accent));
+    background: var(--mki-overflow-tab-badge-bg, var(--mki-overflow-tab-accent, var(--mki-color-accent)));
+    border-radius: 999px;
+  }
+
+  .mki-overflow-tab-item > .mki-overflow-tab-badge {
+    margin-inline-start: var(--_part-gap);
+  }
+
+  /* ------------------------------------------------------------------ edge buttons */
+
+  /* Each one lies over its end of the list. The component keeps a tab it brings into view clear of them. */
+  .mki-overflow-tab-edge {
+    grid-area: 1 / 1;
+    z-index: 1;
+    align-self: center;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0 0.125rem;
+    padding: 0;
+    color: var(--_fg);
+    background: var(--mki-color-surface);
+    border: 1px solid var(--mki-color-border);
+    border-radius: 999px;
+    box-shadow: var(--mki-shadow);
+    cursor: pointer;
+  }
+
+  .mki-overflow-tab-edge[data-edge='start'] {
+    justify-self: start;
+  }
+
+  .mki-overflow-tab-edge[data-edge='end'] {
+    justify-self: end;
+  }
+
+  .mki-overflow-tab-edge:hover {
+    background: var(--mki-color-surface-muted);
+  }
+
+  /* ------------------------------------------------------------------ more control */
+
+  .mki-overflow-tab-more {
+    grid-area: 1 / 2;
+    align-self: center;
+    box-sizing: border-box;
+    min-width: 1.75rem;
+    min-height: 1.5rem;
+    margin: 0;
+    margin-inline-start: var(--_gap);
+    padding: 0 0.4375rem;
+    font: inherit;
+    font-size: 0.75rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--_muted);
+    background: transparent;
+    border: 1px solid var(--mki-color-border);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .mki-overflow-tab-more:hover,
+  .mki-overflow-tab-more[data-open] {
+    color: var(--_fg);
+    background: var(--_hover);
+  }
+
+  .mki-overflow-tab-edge:focus-visible,
+  .mki-overflow-tab-more:focus-visible,
+  .mki-overflow-tab-menu-item:focus-visible {
+    outline: 2px solid var(--_accent, var(--mki-color-accent));
+    outline-offset: 1px;
+  }
+
+  /* ------------------------------------------------------------------ menu */
+
+  .mki-overflow-tab-menu {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-width: var(--mki-overflow-tab-menu-min-width, 10rem);
+    max-height: min(24rem, 60vh);
+    overflow-y: auto;
+    padding: 0.25rem;
+    font: var(--mki-font-size) / 1.45 var(--mki-font);
+    color: var(--mki-color-on-surface);
+    background: var(--mki-overflow-tab-menu-bg, var(--mki-color-surface));
+    border: 1px solid var(--mki-color-border);
+    border-radius: var(--mki-radius);
+    box-shadow: var(--mki-shadow);
+    animation: mki-overflow-tab-in var(--mki-duration) var(--mki-easing);
+  }
+
+  .mki-overflow-tab-menu-item {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.375rem 0.625rem;
+    font: inherit;
+    color: inherit;
+    text-align: start;
+    white-space: nowrap;
+    background: transparent;
+    border: 0;
+    border-radius: var(--mki-radius-small);
+    cursor: pointer;
+  }
+
+  .mki-overflow-tab-menu-item > .mki-overflow-tab-label {
+    flex: 1 1 auto;
+  }
+
+  .mki-overflow-tab-menu-item:hover,
+  .mki-overflow-tab-menu-item:focus {
+    background: var(--mki-color-hover);
+  }
+
+  /* Disabled is a state, not only a look: the tab stays in the menu and cannot be chosen. */
+  .mki-overflow-tab-menu-item[aria-disabled='true'],
+  .mki-overflow-tab-menu-item[aria-disabled='true']:hover {
+    color: var(--mki-color-muted);
+    background: transparent;
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  @keyframes mki-overflow-tab-in {
+    from {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mki-overflow-tab[data-ready] .mki-overflow-tab-item,
+    .mki-overflow-tab[data-ready] .mki-overflow-tab-item > .mki-overflow-tab-label,
+    .mki-overflow-tab-menu {
+      transition: none;
+      animation: none;
+    }
+  }
+}

@@ -1,11 +1,12 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Injectable, inject, signal } from '@angular/core';
 
-export type DemoPage = 'window' | 'tree';
+export type DemoPage = 'window' | 'tree' | 'overflow-tab';
 
 const PAGES: readonly { readonly id: DemoPage; readonly label: string }[] = [
   { id: 'window', label: 'Window' },
   { id: 'tree', label: 'Tree' },
+  { id: 'overflow-tab', label: 'Overflow tab' },
 ];
 
 /** Which acceptance page is shown. Kept in the URL fragment, so a page can be linked to. */
@@ -13,7 +14,9 @@ const PAGES: readonly { readonly id: DemoPage; readonly label: string }[] = [
 export class DemoNavigation {
   private readonly view = inject(DOCUMENT).defaultView;
 
-  readonly page = signal<DemoPage>(this.view?.location.hash === '#tree' ? 'tree' : 'window');
+  readonly page = signal<DemoPage>(
+    PAGES.find((page) => `#${page.id}` === this.view?.location.hash)?.id ?? 'window',
+  );
 
   show(page: DemoPage): void {
     this.page.set(page);

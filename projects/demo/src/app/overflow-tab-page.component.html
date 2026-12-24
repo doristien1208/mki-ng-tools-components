@@ -1,0 +1,248 @@
+<aside class="panel">
+  <demo-page-switch />
+  <header class="panel-header">
+    <h1>Overflow tab acceptance page</h1>
+    <div class="theme" role="group" aria-label="Theme">
+      @for (option of ['system', 'light', 'dark']; track option) {
+        <button
+          type="button"
+          class="demo-button"
+          [attr.aria-pressed]="theme() === option"
+          (click)="setTheme($any(option))"
+        >
+          {{ option === 'system' ? 'System' : option === 'light' ? 'Light' : 'Dark' }}
+        </button>
+      }
+    </div>
+  </header>
+
+  <section>
+    <h2>Width of every frame</h2>
+    <div class="row">
+      <input
+        type="range"
+        class="width"
+        min="60"
+        max="760"
+        step="1"
+        aria-label="Width of every frame in pixels"
+        data-test="width"
+        [value]="width()"
+        (input)="width.set(+value($event))"
+      />
+      <output data-test="width-readout">{{ width() }} px</output>
+    </div>
+    <div class="row">
+      @for (preset of [760, 420, 260, 170, 110]; track preset) {
+        <button type="button" class="demo-button" [attr.data-test]="'width-' + preset" (click)="width.set(preset)">
+          {{ preset }}
+        </button>
+      }
+    </div>
+    <p class="hint">A frame can also be resized by dragging its lower corner.</p>
+  </section>
+
+  <section>
+    <h2>Settings of every strip</h2>
+    <div class="row">
+      <label>
+        Direction
+        <select data-test="direction" (change)="direction.set($any(value($event)))">
+          <option value="ltr" [selected]="direction() === 'ltr'">Left to right</option>
+          <option value="rtl" [selected]="direction() === 'rtl'">Right to left</option>
+        </select>
+      </label>
+      <label>
+        Edge buttons
+        <select data-test="edge-buttons" (change)="edgeButtons.set($any(value($event)))">
+          <option value="auto" [selected]="edgeButtons() === 'auto'">Automatic</option>
+          <option value="always" [selected]="edgeButtons() === 'always'">Always</option>
+          <option value="never" [selected]="edgeButtons() === 'never'">Never</option>
+        </select>
+      </label>
+    </div>
+    <div class="row">
+      <label>
+        Arrow keys
+        <select data-test="activation" (change)="activation.set($any(value($event)))">
+          <option value="auto" [selected]="activation() === 'auto'">Select at once</option>
+          <option value="manual" [selected]="activation() === 'manual'">Move the focus only</option>
+        </select>
+      </label>
+      <label>
+        <input type="checkbox" data-test="small" [checked]="small()" (change)="small.set(checked($event))" />
+        Small
+      </label>
+    </div>
+  </section>
+
+  <section>
+    <h2>Data (owned by the page)</h2>
+    <div class="row">
+      <button type="button" class="demo-button" data-test="badge" (click)="toggleBadge()">
+        Badge of "Changes": 25 or 1,250
+      </button>
+    </div>
+    <div class="row">
+      <button type="button" class="demo-button" data-test="add" (click)="addTab()">Add a tab</button>
+      <button type="button" class="demo-button" data-test="remove" (click)="removeSelected()">Remove the selected tab</button>
+      <button type="button" class="demo-button" data-test="disable" (click)="toggleDisabled()">Disable "History"</button>
+    </div>
+    <div class="row">
+      <label>
+        <input type="checkbox" data-test="pass-back" [checked]="passBack()" (change)="passBack.set(checked($event))" />
+        The page passes the requests of the first strip back
+      </label>
+    </div>
+    <div class="row">
+      <button type="button" class="demo-button" data-test="reset" (click)="reset()">Reset data</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Event log</h2>
+    <ul class="log" data-test="log">
+      @for (entry of log(); track $index) {
+        <li>{{ entry }}</li>
+      } @empty {
+        <li class="is-empty">No events yet</li>
+      }
+    </ul>
+  </section>
+
+  <section>
+    <h2>Acceptance scenarios</h2>
+    <ol class="scenarios">
+      <li>First strip at 420: both tabs show their labels. At 170: "Changes" keeps its icon and badge only, "Details" keeps its label, nothing is cut off.</li>
+      <li>At 110: both tabs are compact. At 60: the strip slides and both tabs can still be selected.</li>
+      <li>At 170, select the compact tab: it opens, the other one closes, and the mark of the selected tab moves with it.</li>
+      <li>Move the width slider one step back and forth around the point where a label closes: it closes once and does not flicker. It comes back only a few pixels later.</li>
+      <li>Press "Badge of Changes": the plan follows the new width of the badge at once, with no flash of the hidden label.</li>
+      <li>Reload the page with the hash kept and a narrow width preset chosen first in the code: the first drawing has no closing animation. (Covered by a test; here the strips start wide.)</li>
+      <li>Second strip, narrow: "No icon" always keeps its label; the others become compact; then the strip slides.</li>
+      <li>"Remove the selected tab" in the second strip: the next tab takes over, and the log shows the change. "Disable History" while it is selected: the previous tab takes over.</li>
+      <li>Slide strip: every tab keeps its label. Drag it with a finger or a trackpad, or turn a vertical wheel over it: it slides, and at its end the page scrolls instead. The tabs fade out at an edge with more tabs.</li>
+      <li>With a mouse the slide strip shows a round button at each edge that has more tabs; a press slides by about one strip width. "Edge buttons: Never" removes them, "Always" shows them on touch devices too.</li>
+      <li>Select a tab that is half cut off: it slides completely into view, clear of the edge button, and the page does not move.</li>
+      <li>Menu strip at 260: the tabs that do not fit are in the menu, the more control shows their number, and the selected tab is always in the strip. Choose a tab in the menu: it is selected, in the strip and focused.</li>
+      <li>Keyboard only: <kbd>Tab</kbd> reaches one tab of each strip; the arrow keys move and wrap around, <kbd>Home</kbd> and <kbd>End</kbd> jump. In the menu <kbd>Esc</kbd> closes it and the focus is back on the more control.</li>
+      <li>"Arrow keys: Move the focus only": the arrow keys no longer select; <kbd>Enter</kbd> or <kbd>Space</kbd> does.</li>
+      <li>Untick "passes the requests back": the first strip logs the request and keeps showing the tab the page provides.</li>
+      <li>"Direction: Right to left": the first tab is on the right, the left arrow key goes to the next tab, the fade and the edge buttons swap sides.</li>
+      <li>Last strip: its strategy puts the selected tab in the menu and forgets the last tab. The selected tab is in the strip all the same, and the last tab is shown.</li>
+      <li>With reduced motion requested in the system settings, labels close and the strip slides without animation.</li>
+    </ol>
+  </section>
+</aside>
+
+<main class="page" [attr.dir]="direction()">
+  <section class="card">
+    <h2>Compact strategy (the default): two tabs, selection controlled by the page</h2>
+    <p>Zero configuration apart from the tabs. The icons come from one template for the whole strip.</p>
+    <div class="frame" data-test="frame-pair" [style.width.px]="width()">
+      <mki-overflow-tab
+        #pairStrip="mkiOverflowTab"
+        label="Sections"
+        data-test="pair"
+        [class.mki-overflow-tab-sm]="small()"
+        [tabs]="pair()"
+        [selected]="pairView()"
+        [edgeButtons]="edgeButtons()"
+        [activation]="activation()"
+        (selectedChange)="onPairRequest($event)"
+      >
+        <ng-template mkiOverflowTabIcon let-tab>
+          <svg class="drawing" viewBox="0 0 16 16" width="16" height="16"><path [attr.d]="drawings[tab.icon]" /></svg>
+        </ng-template>
+      </mki-overflow-tab>
+      <div class="view" data-test="pair-view" [mkiOverflowTabPanel]="pairStrip">
+        The page shows the view of "{{ labelOf(pair(), pairView()) }}".
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Compact strategy: letters as icons, and one tab without an icon</h2>
+    <p>The strip manages the selection itself and reports it. The data buttons change this list.</p>
+    <div class="frame" data-test="frame-mixed" [style.width.px]="width()">
+      <mki-overflow-tab
+        label="Mail"
+        data-test="mixed"
+        [class.mki-overflow-tab-sm]="small()"
+        [tabs]="mixedTabs()"
+        [edgeButtons]="edgeButtons()"
+        [activation]="activation()"
+        (selectedChange)="onChange('mixed', $event)"
+      />
+      <div class="view" data-test="mixed-view">Selected: {{ labelOf(mixedTabs(), views()['mixed']) }}</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Slide strategy: ten tabs</h2>
+    <p>Every tab keeps its size. Made for touch first.</p>
+    <div class="frame" data-test="frame-slide" [style.width.px]="width()">
+      <mki-overflow-tab
+        label="Project"
+        data-test="slide"
+        [class.mki-overflow-tab-sm]="small()"
+        [tabs]="many"
+        [overflow]="strategies.slide"
+        [edgeButtons]="edgeButtons()"
+        [activation]="activation()"
+        (selectedChange)="onChange('slide', $event)"
+      >
+        <ng-template mkiOverflowTabIcon let-tab>
+          <svg class="drawing" viewBox="0 0 16 16" width="16" height="16"><path [attr.d]="drawings[tab.icon]" /></svg>
+        </ng-template>
+      </mki-overflow-tab>
+      <div class="view" data-test="slide-view">Selected: {{ labelOf(many, views()['slide']) }}</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Menu strategy: ten tabs</h2>
+    <p>The tabs that do not fit go to a menu. The selected tab stays in the strip.</p>
+    <div class="frame" data-test="frame-menu" [style.width.px]="width()">
+      <mki-overflow-tab
+        label="Project"
+        data-test="menu"
+        [class.mki-overflow-tab-sm]="small()"
+        [tabs]="many"
+        [overflow]="strategies.menu"
+        [edgeButtons]="edgeButtons()"
+        [activation]="activation()"
+        (selectedChange)="onChange('menu', $event)"
+      >
+        <ng-template mkiOverflowTabIcon let-tab>
+          <svg class="drawing" viewBox="0 0 16 16" width="16" height="16"><path [attr.d]="drawings[tab.icon]" /></svg>
+        </ng-template>
+      </mki-overflow-tab>
+      <div class="view" data-test="menu-view">Selected: {{ labelOf(many, views()['menu']) }}</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>A strategy of the page that is wrong on purpose</h2>
+    <p>It puts the selected tab in the menu and leaves out the last tab. The strip corrects both.</p>
+    <div class="frame" data-test="frame-careless" [style.width.px]="width()">
+      <mki-overflow-tab
+        label="Project"
+        data-test="careless"
+        [class.mki-overflow-tab-sm]="small()"
+        [tabs]="many"
+        [overflow]="strategies.careless"
+        [edgeButtons]="edgeButtons()"
+        [activation]="activation()"
+        (selectedChange)="onChange('careless', $event)"
+      >
+        <ng-template mkiOverflowTabIcon let-tab>
+          <svg class="drawing" viewBox="0 0 16 16" width="16" height="16"><path [attr.d]="drawings[tab.icon]" /></svg>
+        </ng-template>
+      </mki-overflow-tab>
+      <div class="view" data-test="careless-view">Selected: {{ labelOf(many, views()['careless']) }}</div>
+    </div>
+  </section>
+
+  <div class="filler" aria-hidden="true">The page is taller than the window, so a wheel movement that the strip does not take can be seen to scroll it.</div>
+</main>

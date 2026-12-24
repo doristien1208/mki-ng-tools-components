@@ -6,6 +6,7 @@ Utility UI components for Angular. Every component is designed and implemented a
 |---|---|---|---|
 | Window (floating window manager) | `@mki-ng/components/window` | Implemented, not published yet | [Usage guide](docs/guides/window.md), [specification](docs/specs/window.md) |
 | Tree (folder tree) | `@mki-ng/components/tree`, optional dialogs in `@mki-ng/components/tree/dialogs` | Implemented, not published yet | [Usage guide](docs/guides/tree.md), [specification](docs/specs/tree.md) |
+| Overflow tab (tab strip that adapts to its width) | `@mki-ng/components/overflow-tab` | Implemented, not published yet | [Usage guide](docs/guides/overflow-tab.md), [specification](docs/specs/overflow-tab.md) |
 
 > The package `@mki-ng/components` is not published to npm yet. The prefix of classes, CSS variables and selectors is always `mki`, whatever the package name.
 
@@ -40,7 +41,7 @@ Add one line to your global CSS (everything: theme variables and every component
 @import '@mki-ng/components/styles/mki.css';
 ```
 
-For one component only, add `node_modules/@mki-ng/components/styles/window.css` or `node_modules/@mki-ng/components/styles/tree.css` to `styles` in `angular.json` instead (each includes the theme variables).
+For one component only, add its file to `styles` in `angular.json` instead: `node_modules/@mki-ng/components/styles/window.css`, `tree.css` or `overflow-tab.css` in the same folder (each includes the theme variables).
 
 Every rule sits in `@layer mki`, so your own unlayered CSS always wins and overrides need no specificity tricks:
 
@@ -133,6 +134,37 @@ export class FilesComponent {
 
 This shows a navigator: one indented row per folder and item, every folder expanded, with keyboard navigation. Add `presentation="browser"` for folders with an item area. The tree never changes your data: it reports what the user does as events.
 
+### 5. Show your first tab strip
+
+Import `MkiOverflowTab`, give it tabs and bind the selected one. No provider or setting is needed.
+
+```ts
+import { Component, signal } from '@angular/core';
+import { MkiOverflowTab, MkiOverflowTabId, MkiOverflowTabItem } from '@mki-ng/components/overflow-tab';
+
+@Component({
+  selector: 'app-side-panel',
+  imports: [MkiOverflowTab],
+  template: `
+    <mki-overflow-tab label="Sections of the panel" [tabs]="tabs" [(selected)]="view" />
+
+    @switch (view()) {
+      @case ('details') { <p>The details.</p> }
+      @case ('changes') { <p>The changes.</p> }
+    }
+  `,
+})
+export class SidePanelComponent {
+  readonly tabs: MkiOverflowTabItem[] = [
+    { id: 'details', label: 'Details', icon: 'D' },
+    { id: 'changes', label: 'Changes', icon: 'C', badge: 25 },
+  ];
+  readonly view = signal<MkiOverflowTabId | null | undefined>(undefined);
+}
+```
+
+The strip selects the first tab and keeps `view` in step. When the panel gets too narrow for both tabs, the tab that is not selected gives up its label and keeps its icon and its badge; narrower still, both do; and when not even that fits, the strip slides. The strip draws the tabs only: showing the view of the selected tab is up to you.
+
 ### Next steps
 
 The [Window usage guide](docs/guides/window.md) covers everything about windows:
@@ -157,6 +189,18 @@ The [Tree usage guide](docs/guides/tree.md) covers everything about trees:
 - Settings for the application or a part of it with `provideMkiTreeConfig()`, including every displayed text
 - Styling: classes, `data-*` attributes, CSS variables, and the rules to add when the stylesheet is not loaded
 - Keyboard interaction and accessibility, supported scope and known limitations
+
+The [Overflow tab usage guide](docs/guides/overflow-tab.md) covers everything about tab strips:
+
+- The tabs as data: labels, icons, badges, disabled tabs
+- Selection that the strip manages or that you control, and the two-way binding
+- What happens when the tabs do not fit: the compact, slide and menu strategies, and how the layout is worked out from measured sizes
+- Sliding with a finger, a wheel and the edge buttons, and how the selected tab is kept in view
+- Writing your own strategy
+- Icons as text or templates, and tying the view of the selected tab to the strip
+- Settings for the application or a part of it with `provideMkiOverflowTabConfig()`, including every displayed text
+- Styling: classes, `data-*` attributes, CSS variables, the rules a replacement stylesheet must keep
+- Keyboard interaction and accessibility, right-to-left, supported scope and known limitations
 
 ## Development
 

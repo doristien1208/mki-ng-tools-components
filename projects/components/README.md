@@ -6,6 +6,7 @@ Utility UI components for Angular. The components handle behavior and accessibil
 |---|---|
 | Window (floating window manager) | `@mki-ng/components/window` |
 | Tree (folder tree) | `@mki-ng/components/tree`, optional dialogs in `@mki-ng/components/tree/dialogs` |
+| Overflow tab (tab strip that adapts to its width) | `@mki-ng/components/overflow-tab` |
 
 > The package is not published to npm yet.
 
@@ -80,12 +81,36 @@ export class FilesComponent {
 
 The tree never changes your data: it reports what the user does as events. `presentation="browser"` shows folders with an item area instead of the compact navigator.
 
+Show a tab strip. Import `MkiOverflowTab`, give it tabs and bind the selected one:
+
+```ts
+import { Component, signal } from '@angular/core';
+import { MkiOverflowTab, MkiOverflowTabId, MkiOverflowTabItem } from '@mki-ng/components/overflow-tab';
+
+@Component({
+  selector: 'app-side-panel',
+  imports: [MkiOverflowTab],
+  template: `<mki-overflow-tab label="Sections of the panel" [tabs]="tabs" [(selected)]="view" />`,
+})
+export class SidePanelComponent {
+  readonly tabs: MkiOverflowTabItem[] = [
+    { id: 'details', label: 'Details', icon: 'D' },
+    { id: 'changes', label: 'Changes', icon: 'C', badge: 25 },
+  ];
+  readonly view = signal<MkiOverflowTabId | null | undefined>(undefined);
+}
+```
+
+When the tabs do not fit, they give up their labels in steps and keep their icons, and a strip that is still too narrow slides. `slideOverflow()` and `menuOverflow()` are the other built-in strategies. The strip draws the tabs only: showing the view of the selected tab is up to you.
+
 ## Documentation
 
 - [Window usage guide](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/guides/window.md)
 - [Window behavior specification](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/specs/window.md)
 - [Tree usage guide](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/guides/tree.md)
 - [Tree behavior specification](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/specs/tree.md)
+- [Overflow tab usage guide](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/guides/overflow-tab.md)
+- [Overflow tab behavior specification](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/specs/overflow-tab.md)
 - [Source code and all documentation](https://github.com/doristien1208/mki-ng-tools-components)
 
 ## License

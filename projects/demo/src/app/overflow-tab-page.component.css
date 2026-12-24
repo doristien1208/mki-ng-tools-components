@@ -1,0 +1,56 @@
+/* The page layout comes from window-page.component.css; these rules are for the overflow tab page. */
+.panel label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.width {
+  flex: 1;
+  min-width: 0;
+}
+
+.hint {
+  margin: 0;
+  color: var(--mki-color-muted);
+}
+
+/* Stands for a side panel or a phone screen. Its width is what the strip adapts to. */
+.frame {
+  box-sizing: border-box;
+  min-width: 3rem;
+  max-width: 100%;
+  overflow: hidden;
+  resize: horizontal;
+  background: var(--mki-color-surface);
+  border: 1px solid var(--mki-color-border);
+  border-radius: 6px;
+}
+
+.frame mki-overflow-tab {
+  padding: 0 0.25rem;
+  border-bottom: 1px solid var(--mki-color-border);
+}
+
+.view {
+  min-height: 3rem;
+  padding: 0.75rem;
+  overflow: hidden;
+  color: var(--mki-color-muted);
+}
+
+/* The icon template of the page. */
+.drawing {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.filler {
+  height: 60vh;
+  padding: 1rem;
+  color: var(--mki-color-muted);
+}
