@@ -1,4 +1,4 @@
-import { Directive, DoCheck, ElementRef, OnDestroy, inject, input } from '@angular/core';
+import { Directive, ElementRef, OnChanges, OnDestroy, inject, input } from '@angular/core';
 
 import { MkiOverflowTab } from './overflow-tab';
 
@@ -25,7 +25,7 @@ let nextPanelId = 0;
     '[attr.aria-labelledby]': 'strip()._selectedElementId()',
   },
 })
-export class MkiOverflowTabPanel implements DoCheck, OnDestroy {
+export class MkiOverflowTabPanel implements OnChanges, OnDestroy {
   /** The strip this element belongs to. */
   readonly strip = input.required<MkiOverflowTab>({ alias: 'mkiOverflowTabPanel' });
 
@@ -35,8 +35,10 @@ export class MkiOverflowTabPanel implements DoCheck, OnDestroy {
 
   #tied: MkiOverflowTab | null = null;
 
-  ngDoCheck(): void {
-    // Before the strip is rendered in this pass, so the selected tab can refer to the element.
+  ngOnChanges(): void {
+    // The strip is the only input, so this runs when the element is tied to a strip and when it
+    // is given another one, and not on every change detection pass. It runs before the strip is
+    // rendered in this pass, so the selected tab can refer to the element.
     const strip = this.strip();
     if (strip !== this.#tied) {
       this.#tied?._setPanel(this.id, false);

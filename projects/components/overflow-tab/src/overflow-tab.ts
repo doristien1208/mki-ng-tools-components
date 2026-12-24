@@ -228,6 +228,7 @@ function sameMeasure(a: StripMeasure, b: StripMeasure): boolean {
       [attr.aria-expanded]="menuOpen()"
       [attr.aria-label]="labels.more(menuCount())"
       [attr.aria-hidden]="menuCount() ? null : 'true'"
+      [attr.tabindex]="menuCount() ? null : -1"
       [attr.data-open]="menuOpen() ? '' : null"
       [style.position]="menuCount() ? null : 'fixed'"
       [style.visibility]="menuCount() ? null : 'hidden'"
@@ -595,34 +596,32 @@ export class MkiOverflowTab implements AfterContentChecked, AfterViewInit, After
 
   /** @internal */
   protected onMenuKeydown(event: KeyboardEvent): void {
-    const items = this.#menuItems();
-    const current = items.indexOf(event.target as HTMLElement);
-    let next = current;
-    switch (event.key) {
-      case 'ArrowDown':
-        next = (current + 1) % items.length;
-        break;
-      case 'ArrowUp':
-        next = (current - 1 + items.length) % items.length;
-        break;
-      case 'Home':
-        next = 0;
-        break;
-      case 'End':
-        next = items.length - 1;
-        break;
-      case 'Escape':
-      case 'Tab':
-        this.#closeMenu(true);
-        break;
-      default:
-        return;
+    // The keys that move between the entries. Escape and Tab belong to the overlay: see #openMenu.
+    const key = event.key;
+    if (key !== 'ArrowDown' && key !== 'ArrowUp' && key !== 'Home' && key !== 'End') {
+      return;
     }
     event.preventDefault();
     event.stopPropagation();
-    if (this.#menuRef) {
-      items[next]?.focus();
+    const items = this.#menuItems();
+    if (!items.length) {
+      // No entry can be chosen, so there is nowhere to move to.
+      return;
     }
+    const last = items.length - 1;
+    // -1 when the key comes from an entry that cannot be chosen, or from the menu itself.
+    const current = items.indexOf(event.target as HTMLElement);
+    let next: number;
+    if (key === 'Home') {
+      next = 0;
+    } else if (key === 'End') {
+      next = last;
+    } else if (key === 'ArrowDown') {
+      next = current < 0 || current === last ? 0 : current + 1;
+    } else {
+      next = current <= 0 ? last : current - 1;
+    }
+    items[next].focus();
   }
 
   /** @internal */
@@ -698,7 +697,9 @@ export class MkiOverflowTab implements AfterContentChecked, AfterViewInit, After
         // change its own state in the handler.
         const reported = next;
         void Promise.resolve().then(() => {
-          if (!this.#destroyed) {
+          // Out of date by then when the strip is gone, the application took the selection
+          // over, or the selection moved on: a report of it would undo what happened since.
+          if (!this.#destroyed && this.selected() === undefined && this.#selectedId() === reported) {
             this.selectedChange.emit(reported);
           }
         });
@@ -1216,9 +1217,23 @@ export class MkiOverflowTab implements AfterContentChecked, AfterViewInit, After
     });
     this.#menuRef = ref;
     ref.backdropClick().subscribe(() => this.#closeMenu(true));
-    // The menu is drawn outside the strip, so it would miss a theme set on an ancestor.
-    const theme = this.#element.closest('[data-mki-theme]')?.getAttribute('data-mki-theme');
-    if (theme) {
+    // Escape and Tab are taken from the overlay, not from the menu element: the focus stays on
+    // the more control when no entry of the menu can be chosen, and the keys must close it then too.
+    ref.keydownEvents().subscribe((event) => {
+      if (event.key === 'Escape' || event.key === 'Tab') {
+        event.preventDefault();
+        // The key is used up: a handler of the application for the whole document does not act on it too.
+        event.stopPropagation();
+        this.#closeMenu(true);
+      }
+    });
+    // The menu is drawn outside the strip, so it would miss a theme set on an ancestor of the
+    // strip. An ancestor that holds the menu too (the root element, say) reaches it already.
+    // Repeating its attribute on the menu would declare every theme variable again there, and
+    // hide the values an application sets on that ancestor.
+    const themeHost = this.#element.closest('[data-mki-theme]');
+    const theme = themeHost?.getAttribute('data-mki-theme');
+    if (themeHost && theme && !themeHost.contains(ref.overlayElement)) {
       ref.overlayElement.setAttribute('data-mki-theme', theme);
     }
     this.menuOpen.set(true);

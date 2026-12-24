@@ -27,7 +27,7 @@
 |---|---|---|---|
 | Window | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/window`; not published to npm yet | Each of the 81 `W-xx` requirements has a test, 178 tests in total, plus the public API snapshot check |
 | Tree | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/tree`, default dialogs in `projects/components/tree/dialogs`; not published to npm yet | Each of the 66 `T-xx` requirements has a test, 214 tests in total, plus the public API snapshot check for each entry point |
-| Overflow tab | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/overflow-tab`; not published to npm yet | Each of the 56 `OT-xx` requirements has a test, 145 tests in total, plus the public API snapshot check |
+| Overflow tab | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/overflow-tab`; not published to npm yet | Each of the 56 `OT-xx` requirements has a test, 156 tests in total, plus the public API snapshot check |
 
 ## Project structure
 

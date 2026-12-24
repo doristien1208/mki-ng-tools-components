@@ -248,7 +248,7 @@ request(id: MkiOverflowTabId | null): void {
 
 Selecting the tab that is already selected reports nothing. A disabled tab cannot be selected by the user: not with a pointer, not with the keyboard, not from the menu.
 
-Changes the strip makes by itself (the first selection, a take-over) are reported right after the change detection pass that caused them, so a handler can change the state of your component.
+Changes the strip makes by itself (the first selection, a take-over) are reported right after the change detection pass that caused them, so a handler can change the state of your component. A report that is out of date by then is not sent: you started to control the selection, or the selection changed again in the meantime.
 
 ## 6. Inputs and events
 
@@ -544,11 +544,11 @@ Set them on the strip or on any ancestor.
 | `--mki-overflow-tab-menu-bg` | `--mki-color-surface` | Background of the menu |
 | `--mki-overflow-tab-menu-min-width` | `10rem` | Smallest width of the menu |
 
-The menu is drawn outside the strip, so a variable set on the strip or on one of its ancestors does not reach it. Set the variables the menu reads on `:root` or on `.mki-overflow-tab-menu-pane`: the two menu variables, and `--mki-overflow-tab-accent`, `--mki-overflow-tab-badge-bg` and `--mki-overflow-tab-badge-fg` for the badges in it.
+The menu is drawn outside the strip, so a variable set on the strip, or on an ancestor that does not hold the menu too, does not reach it. Set the variables the menu reads on `:root` or on `.mki-overflow-tab-menu-pane`: the two menu variables, and `--mki-overflow-tab-accent`, `--mki-overflow-tab-badge-bg` and `--mki-overflow-tab-badge-fg` for the badges in it.
 
 ### Light and dark themes
 
-By default the theme follows the system (`prefers-color-scheme`). To fix one, set `data-mki-theme` to `light` or `dark` on any ancestor of the strip. The strip copies the theme of its nearest ancestor with `data-mki-theme` onto the menu.
+By default the theme follows the system (`prefers-color-scheme`). To fix one, set `data-mki-theme` to `light` or `dark` on any ancestor of the strip. The strip copies the theme of its nearest ancestor with `data-mki-theme` onto the menu. It does not when that ancestor holds the menu too, as `<html>` and `<body>` do: the menu inherits the theme from there, together with the `--mki-*` variables you set on that element.
 
 ### Overriding with your own CSS
 
@@ -598,7 +598,7 @@ The strip follows the WAI-ARIA tabs pattern: the list has the `tablist` role and
 
 With `activation` at `'auto'` the arrow keys select the tab they move to. With `'manual'` they only move the focus. Disabled tabs and tabs that are in the menu are passed over.
 
-The more control is a button with its own place in the Tab order. Its name says how many tabs it holds, and it states that it opens a menu and whether the menu is open. In the menu: `↓` / `↑` move and wrap around, `Home` / `End` go to the ends, `Enter` or `Space` chooses, `Escape` and `Tab` close. Closing without a choice returns the focus to the more control.
+The more control is a button with its own place in the Tab order. Its name says how many tabs it holds, and it states that it opens a menu and whether the menu is open. In the menu: `↓` / `↑` move and wrap around, `Home` / `End` go to the ends, `Enter` or `Space` chooses, `Escape` and `Tab` close. Closing without a choice returns the focus to the more control. The entries of disabled tabs are passed over. When every entry is disabled, the focus stays on the more control, and `Escape` and `Tab` close the menu all the same.
 
 - Give the strip an accessible name with `label`.
 - The accessible name of a tab is its label followed by its badge, or `ariaLabel` when you set it. It is the same in the full form and in the compact form.

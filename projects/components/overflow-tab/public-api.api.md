@@ -124,10 +124,10 @@ export interface MkiOverflowTabLayoutContext {
 }
 
 // MkiOverflowTabPanel
-export declare class MkiOverflowTabPanel implements DoCheck, OnDestroy {
+export declare class MkiOverflowTabPanel implements OnChanges, OnDestroy {
     #private;
     readonly strip: import("@angular/core").InputSignal<MkiOverflowTab>;
-    ngDoCheck(): void;
+    ngOnChanges(): void;
     ngOnDestroy(): void;
     static ɵfac: i0.ɵɵFactoryDeclaration<MkiOverflowTabPanel, never>;
     static ɵdir: i0.ɵɵDirectiveDeclaration<MkiOverflowTabPanel, "[mkiOverflowTabPanel]", never, {

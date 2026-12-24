@@ -2,6 +2,7 @@ import { MediaMatcher } from '@angular/cdk/layout';
 import {
   Component,
   EnvironmentProviders,
+  ErrorHandler,
   NgZone,
   PLATFORM_ID,
   Provider,
@@ -184,6 +185,28 @@ class Host {
 class TwoWayHost {
   readonly tabs = pair();
   readonly view = signal<MkiOverflowTabId | null | undefined>(undefined);
+}
+
+/** One element for the view, tied to one of two strips. */
+@Component({
+  imports: [MkiOverflowTab, MkiOverflowTabPanel],
+  template: `
+    <mki-overflow-tab #one="mkiOverflowTab" class="one" label="One" [tabs]="tabs" />
+    <mki-overflow-tab #two="mkiOverflowTab" class="two" label="Two" [tabs]="tabs" />
+    <div class="view" [mkiOverflowTabPanel]="second() ? two : one">view</div>
+    <span class="checks">{{ check() }}</span>
+  `,
+})
+class TwoStripsHost {
+  readonly tabs = pair();
+  readonly second = signal(false);
+  /** How often change detection ran over this component. */
+  checks = 0;
+
+  check(): string {
+    this.checks++;
+    return '';
+  }
 }
 
 const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
@@ -648,6 +671,82 @@ describe('MkiOverflowTab', () => {
       await render();
       expect(selected()).toEqual(['Alpha']);
       expect(host.changes).toEqual([null, 'a']);
+    });
+
+    describe('a selection the strip made itself, before its report went out', () => {
+      /** A strip after its first pass: it selected Alpha, and the report waits for the end of the pass. */
+      function firstPass(): { fixture: ComponentFixture<Host>; host: Host; tab: (label: string) => HTMLElement } {
+        TestBed.configureTestingModule({ providers: [{ provide: MediaMatcher, useValue: new FakeMedia() }] });
+        const fixture = TestBed.createComponent(Host);
+        const host = fixture.componentInstance;
+        host.tabs.set(many(3));
+        fixture.detectChanges();
+        const tabs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.mki-overflow-tab-item'));
+        expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false']);
+        expect(host.changes).withContext('nothing is reported during the pass').toEqual([]);
+        return { fixture, host, tab: (label) => tabs.find((tab) => labelOf(tab).textContent === label)! };
+      }
+      const selectedOf = (fixture: ComponentFixture<Host>): (string | null)[] =>
+        Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.mki-overflow-tab-item[aria-selected="true"]')).map(
+          (tab) => labelOf(tab).textContent,
+        );
+
+      it('OT-11, OT-12: is not reported once the application has taken the selection over', async () => {
+        const { fixture, host } = firstPass();
+
+        // In the same task, as an application does that restores the tab it showed last.
+        host.selected.set('c');
+        fixture.detectChanges();
+        await settle(fixture);
+
+        // A report of Alpha now would be passed back, and undo the choice of the application.
+        expect(host.changes).toEqual([]);
+        expect(host.selected()).toBe('c');
+        expect(selectedOf(fixture)).toEqual(['Charlie']);
+      });
+
+      it('OT-11, OT-13: is not reported when the application provides the same tab: a controlled strip reports requests of the user only', async () => {
+        const { fixture, host } = firstPass();
+
+        host.selected.set('a');
+        fixture.detectChanges();
+        await settle(fixture);
+
+        expect(host.changes).toEqual([]);
+        expect(selectedOf(fixture)).toEqual(['Alpha']);
+      });
+
+      it('OT-12: is not reported after a selection of the user that came first', async () => {
+        const { fixture, host, tab } = firstPass();
+
+        tab('Bravo').click();
+        fixture.detectChanges();
+        await settle(fixture);
+
+        // Alpha after Bravo would leave the application on a view the strip does not show.
+        expect(host.changes).toEqual(['b']);
+        expect(selectedOf(fixture)).toEqual(['Bravo']);
+      });
+
+      it('OT-12: is not reported once another tab has taken over', async () => {
+        const { fixture, host } = firstPass();
+
+        host.tabs.set(many(3).slice(1));
+        fixture.detectChanges();
+        await settle(fixture);
+
+        expect(host.changes).toEqual(['b']);
+        expect(selectedOf(fixture)).toEqual(['Bravo']);
+      });
+
+      it('OT-12: is reported when nothing happened in between', async () => {
+        const { fixture, host } = firstPass();
+
+        await settle(fixture);
+
+        expect(host.changes).toEqual(['a']);
+        expect(selectedOf(fixture)).toEqual(['Alpha']);
+      });
     });
 
     it('OT-13: a controlled strip reports a request and changes only when the application passes it back', async () => {
@@ -1605,6 +1704,9 @@ describe('MkiOverflowTab', () => {
 
       expect(isShown(more())).toBeTrue();
       expect(more().hasAttribute('aria-hidden')).toBeFalse();
+      // A button in the Tab order, after the tabs.
+      expect(more().hasAttribute('tabindex')).toBeFalse();
+      expect(more().tabIndex).toBe(0);
       expect(more().getBoundingClientRect().right).toBeLessThanOrEqual(strip.getBoundingClientRect().right + 0.5);
       expect(list.getBoundingClientRect().right).toBeLessThanOrEqual(more().getBoundingClientRect().left + 0.5);
       // Three tabs and the more control fit exactly. Two pixels less, and the third tab goes.
@@ -1616,6 +1718,8 @@ describe('MkiOverflowTab', () => {
       expect(forms()).toBe('full full full full full full');
       expect(isShown(more())).toBeFalse();
       expect(more().getAttribute('aria-hidden')).toBe('true');
+      // Hidden from assistive technology, so out of the Tab order by itself too, whatever a stylesheet shows.
+      expect(more().getAttribute('tabindex')).toBe('-1');
       expect(width(list)).toBeCloseTo(2000, 0);
     });
 
@@ -1688,6 +1792,48 @@ describe('MkiOverflowTab', () => {
       const pane = document.querySelector('.mki-overflow-tab-menu-pane')!;
       expect(pane.contains(menu())).toBeTrue();
       expect(pane.getAttribute('data-mki-theme')).toBe('dark');
+    });
+
+    it('OT-64: a theme set on an element that holds the menu too is not repeated on the menu, so variables set there apply', async () => {
+      const root = document.documentElement;
+      const style = document.createElement('style');
+      // Not in a layer, as the override of an application: it wins over the theme rules for the root element.
+      style.textContent = ':root { --mki-color-surface: rgb(1, 2, 3); }';
+      document.head.appendChild(style);
+      root.setAttribute('data-mki-theme', 'dark');
+      try {
+        const { strip, more, render } = await menuStrip(3);
+        expect(getComputedStyle(strip).getPropertyValue('--mki-color-surface').trim()).toBe('rgb(1, 2, 3)');
+
+        more().click();
+        await render();
+
+        const pane = document.querySelector<HTMLElement>('.mki-overflow-tab-menu-pane')!;
+        expect(root.contains(pane)).toBeTrue();
+        // The attribute on the menu would match the theme rule there, and declare the variable again.
+        expect(pane.hasAttribute('data-mki-theme')).toBeFalse();
+        expect(getComputedStyle(pane).getPropertyValue('--mki-color-surface').trim()).toBe('rgb(1, 2, 3)');
+        expect(getComputedStyle(menu()!).backgroundColor).toBe('rgb(1, 2, 3)');
+      } finally {
+        root.removeAttribute('data-mki-theme');
+        style.remove();
+      }
+    });
+
+    it('OT-64: a theme set between the root element and the strip is still taken over when the root element has one', async () => {
+      const root = document.documentElement;
+      root.setAttribute('data-mki-theme', 'dark');
+      try {
+        const { more, render } = await menuStrip(3, (host) => host.theme.set('light'));
+
+        more().click();
+        await render();
+
+        // The nearest element with a theme does not hold the menu, so the menu would get the theme of the root element.
+        expect(document.querySelector('.mki-overflow-tab-menu-pane')!.getAttribute('data-mki-theme')).toBe('light');
+      } finally {
+        root.removeAttribute('data-mki-theme');
+      }
     });
 
     it('OT-65: choosing a tab in the menu selects it, closes the menu and moves the focus to it in the strip', async () => {
@@ -1774,6 +1920,107 @@ describe('MkiOverflowTab', () => {
       await setWidth(host.width() - 60);
       closed('a new plan');
       expect(host.changes).toEqual([]);
+    });
+
+    it('OT-66: Escape and Tab close a menu in which no entry can be chosen', async () => {
+      // An error in a handler of the strip does not stop the test by itself, so it is collected here.
+      const errors: unknown[] = [];
+      const { host, more, render } = await menuStrip(
+        3,
+        (strip) => strip.tabs.set(many(6).map((entry, index) => (index > 2 ? { ...entry, disabled: true } : entry))),
+        [{ provide: ErrorHandler, useValue: { handleError: (error: unknown) => errors.push(error) } }],
+      );
+      const open = async (): Promise<void> => {
+        more().focus();
+        more().click();
+        await render();
+        expect(menu()).not.toBeNull();
+        expect(menuItems().map((item) => item.getAttribute('aria-disabled'))).toEqual(['true', 'true', 'true']);
+        // No entry can take the focus, so it stays on the more control.
+        expect(document.activeElement).toBe(more());
+      };
+      host.changes.length = 0;
+
+      for (const name of ['Escape', 'Tab']) {
+        await open();
+        const event = key(more(), name);
+        await render();
+        expect(menu()).withContext(name).toBeNull();
+        expect(more().getAttribute('aria-expanded')).withContext(name).toBe('false');
+        expect(event.defaultPrevented).withContext(name).toBeTrue();
+        expect(document.activeElement).withContext(name).toBe(more());
+      }
+
+      // The keys that move between the entries have nowhere to go, and fail on nothing.
+      await open();
+      for (const name of ['ArrowDown', 'ArrowUp', 'Home', 'End']) {
+        expect(key(menu()!, name).defaultPrevented).withContext(name).toBeTrue();
+        expect(key(menuItems()[0], name).defaultPrevented).withContext(name).toBeTrue();
+      }
+      expect(menu()).not.toBeNull();
+      expect(document.activeElement).toBe(more());
+      expect(host.changes).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+
+    it('OT-66: Escape and Tab close the menu wherever the focus is, and no handler for the whole document acts on the key too', async () => {
+      const { root, more, render } = await menuStrip(3);
+      const before = root.querySelector<HTMLElement>('.before')!;
+      const heard: string[] = [];
+      const listener = (event: KeyboardEvent): void => void heard.push(event.key);
+      document.addEventListener('keydown', listener);
+      try {
+        for (const name of ['Escape', 'Tab']) {
+          more().click();
+          await render();
+          before.focus();
+          expect(menu()).withContext(name).not.toBeNull();
+
+          const event = key(before, name);
+          await render();
+
+          expect(menu()).withContext(name).toBeNull();
+          expect(event.defaultPrevented).withContext(name).toBeTrue();
+          expect(document.activeElement).withContext(name).toBe(more());
+        }
+        expect(heard).toEqual([]);
+
+        // With the menu closed the keys are not the strip's.
+        const event = key(before, 'Escape');
+        expect(event.defaultPrevented).toBeFalse();
+        expect(heard).toEqual(['Escape']);
+      } finally {
+        document.removeEventListener('keydown', listener);
+      }
+    });
+
+    it('OT-64: the arrow keys move between the entries that can be chosen, from an entry that cannot too', async () => {
+      const { more, render } = await menuStrip(3, (strip) =>
+        strip.tabs.set(many(6).map((entry, index) => (index === 4 ? { ...entry, disabled: true } : entry))),
+      );
+      more().click();
+      await render();
+      const [delta, echo, foxtrot] = menuItems();
+      expect(document.activeElement).toBe(delta);
+
+      key(delta, 'ArrowDown');
+      expect(document.activeElement).withContext('the disabled entry is passed over').toBe(foxtrot);
+      key(foxtrot, 'ArrowDown');
+      expect(document.activeElement).withContext('wraps around').toBe(delta);
+      key(delta, 'ArrowUp');
+      expect(document.activeElement).toBe(foxtrot);
+      key(foxtrot, 'Home');
+      expect(document.activeElement).toBe(delta);
+      key(delta, 'End');
+      expect(document.activeElement).toBe(foxtrot);
+
+      // A pointer press can put the focus on the entry that cannot be chosen.
+      echo.focus();
+      key(echo, 'ArrowUp');
+      expect(document.activeElement).withContext('up from outside the entries').toBe(foxtrot);
+      echo.focus();
+      key(echo, 'ArrowDown');
+      expect(document.activeElement).withContext('down from outside the entries').toBe(delta);
     });
 
     it('OT-67: when the selected tab and the more control alone do not fit, both stay and the strip slides', async () => {
@@ -1976,6 +2223,38 @@ describe('MkiOverflowTab', () => {
       host.panel.set(false);
       await render();
       expect(tabs().some((element) => element.hasAttribute('aria-controls'))).toBeFalse();
+    });
+
+    it('OT-81: an element that is given another strip is tied to that strip, and the first one lets go of it', async () => {
+      TestBed.configureTestingModule({ providers: [{ provide: MediaMatcher, useValue: new FakeMedia() }] });
+      const fixture = TestBed.createComponent(TwoStripsHost);
+      fixture.detectChanges();
+      await settle(fixture);
+      const root = fixture.nativeElement as HTMLElement;
+      const view = root.querySelector<HTMLElement>('.view')!;
+      const selectedOf = (strip: string): HTMLElement => root.querySelector<HTMLElement>(`.${strip} [aria-selected="true"]`)!;
+      const controls = (strip: string): (string | null)[] =>
+        Array.from(root.querySelectorAll(`.${strip} .mki-overflow-tab-item`)).map((tab) => tab.getAttribute('aria-controls'));
+
+      expect(view.getAttribute('aria-labelledby')).toBe(selectedOf('one').id);
+      expect(controls('one')).toEqual([view.id, null]);
+      expect(controls('two')).toEqual([null, null]);
+
+      fixture.componentInstance.second.set(true);
+      fixture.detectChanges();
+      await settle(fixture);
+
+      expect(view.getAttribute('aria-labelledby')).toBe(selectedOf('two').id);
+      expect(controls('one')).toEqual([null, null]);
+      expect(controls('two')).toEqual([view.id, null]);
+
+      // Passes in which the strip of the element stays the same change nothing.
+      const checks = fixture.componentInstance.checks;
+      fixture.detectChanges();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.checks).toBeGreaterThan(checks);
+      expect(controls('two')).toEqual([view.id, null]);
+      expect(controls('one')).toEqual([null, null]);
     });
 
     it('OT-81: the element keeps an identifier of its own', async () => {
