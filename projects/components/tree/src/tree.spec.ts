@@ -1208,6 +1208,118 @@ describe('MkiTree', () => {
       expect(host.of('action')).toEqual([]);
     });
 
+    it('T-52, T-53: a menu in which no action can be chosen takes the focus itself, and Escape and Tab close it', () => {
+      const { fixture, host, root } = setupTree((host) =>
+        host.actions.set([
+          { key: 'a', label: 'First', when: () => 'disabled' },
+          { key: 'b', label: 'Second', when: () => 'disabled' },
+        ]),
+      );
+      const row = nodeRow(root, 'Guides');
+      const button = row.querySelector<HTMLElement>('.mki-tree-actions-button')!;
+      const menu = (): HTMLElement | null => document.querySelector<HTMLElement>('.mki-tree-menu');
+      // What holds the tree, a window that closes on Escape for example, must not hear the keys of the menu.
+      const heard: string[] = [];
+      root.addEventListener('keydown', (event) => heard.push(event.key));
+
+      for (const name of ['Escape', 'Tab']) {
+        button.focus();
+        button.click();
+        fixture.detectChanges();
+        expect(menuItems().map((item) => item.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
+        expect(document.activeElement).withContext(`the menu has the focus before ${name}`).toBe(menu());
+
+        const event = press(document.activeElement!, name);
+        fixture.detectChanges();
+        expect(menu()).withContext(name).toBeNull();
+        expect(event.defaultPrevented).withContext(name).toBeTrue();
+        expect(document.activeElement).withContext(name).toBe(button);
+        expect(heard).withContext(name).toEqual([]);
+      }
+
+      // Opened from the row with the keyboard: the keys that move do not move the row below the menu.
+      row.focus();
+      press(row, 'F10', { shiftKey: true });
+      fixture.detectChanges();
+      heard.length = 0;
+      for (const name of ['ArrowDown', 'ArrowUp', 'Home', 'End']) {
+        press(document.activeElement!, name);
+        fixture.detectChanges();
+        expect(document.activeElement).withContext(name).toBe(menu());
+      }
+      press(document.activeElement!, 'Escape');
+      fixture.detectChanges();
+      expect(menu()).toBeNull();
+      expect(document.activeElement).toBe(row);
+      expect(heard).toEqual([]);
+      expect(host.of('action')).toEqual([]);
+    });
+
+    it('T-52: the arrow keys pass over a disabled action, and start from it or from the menu itself at the ends', () => {
+      const { fixture, root } = setupTree((host) =>
+        host.actions.set([
+          { key: 'a', label: 'First' },
+          { key: 'b', label: 'Second' },
+          { key: 'c', label: 'Third', when: () => 'disabled' },
+          { key: 'd', label: 'Fourth' },
+        ]),
+      );
+      nodeRow(root, 'Guides').querySelector<HTMLElement>('.mki-tree-actions-button')!.click();
+      fixture.detectChanges();
+      const [first, second, disabled, fourth] = menuItems();
+      const menu = document.querySelector<HTMLElement>('.mki-tree-menu')!;
+      const from = (element: HTMLElement, name: string): Element | null => {
+        element.focus();
+        expect(document.activeElement).toBe(element);
+        press(element, name);
+        return document.activeElement;
+      };
+
+      expect(document.activeElement).toBe(first);
+      expect(from(first, 'ArrowDown')).toBe(second);
+      expect(from(second, 'ArrowDown')).withContext('passes over the disabled one').toBe(fourth);
+      expect(from(fourth, 'ArrowDown')).withContext('wraps around').toBe(first);
+      expect(from(first, 'ArrowUp')).withContext('wraps around').toBe(fourth);
+      expect(from(fourth, 'ArrowUp')).toBe(second);
+      // A press with a pointer can leave the focus on the disabled entry, or on the menu around the entries.
+      for (const outside of [disabled, menu]) {
+        expect(from(outside, 'ArrowDown')).toBe(first);
+        expect(from(outside, 'ArrowUp')).toBe(fourth);
+      }
+    });
+
+    it('the action menu carries the theme of the tree, although it is drawn outside it', () => {
+      const { fixture, root } = setupTree((host) => host.actions.set(ACTIONS));
+      root.setAttribute('data-mki-theme', 'dark');
+
+      nodeRow(root, 'Guides').querySelector<HTMLElement>('.mki-tree-actions-button')!.click();
+      fixture.detectChanges();
+
+      const pane = document.querySelector<HTMLElement>('.mki-tree-menu-pane')!;
+      expect(root.contains(pane)).toBeFalse();
+      expect(pane.getAttribute('data-mki-theme')).toBe('dark');
+    });
+
+    it('a theme set on an element that holds the action menu too is not repeated on the menu, so variables set there apply', () => {
+      const style = document.createElement('style');
+      // Not in a layer, as the override of an application: it wins over the theme rules for the root element.
+      style.textContent = ':root { --mki-color-surface: rgb(1, 2, 3); }';
+      document.head.appendChild(style);
+      document.documentElement.setAttribute('data-mki-theme', 'dark');
+      try {
+        const { fixture, root } = setupTree((host) => host.actions.set(ACTIONS));
+        nodeRow(root, 'Guides').querySelector<HTMLElement>('.mki-tree-actions-button')!.click();
+        fixture.detectChanges();
+
+        // The attribute on the menu would match the theme rule there, and declare the variable again.
+        expect(document.querySelector('.mki-tree-menu-pane')!.hasAttribute('data-mki-theme')).toBeFalse();
+        expect(getComputedStyle(document.querySelector('.mki-tree-menu')!).backgroundColor).toBe('rgb(1, 2, 3)');
+      } finally {
+        document.documentElement.removeAttribute('data-mki-theme');
+        style.remove();
+      }
+    });
+
     it('T-54: a folder without an available action has no action entry point', () => {
       const { fixture, host, root } = setupTree((host) =>
         host.actions.set([{ key: 'share', label: 'Share', when: ({ level }) => level === 0 }]),

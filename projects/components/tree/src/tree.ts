@@ -164,6 +164,7 @@ const NO_KEYS: ReadonlySet<string> = new Set();
         <div
           class="mki-tree-menu"
           role="menu"
+          tabindex="-1"
           [attr.aria-label]="labels.actions(open.node.name)"
           (keydown)="onMenuKeydown($event)"
         >
@@ -733,7 +734,9 @@ export class MkiTree implements AfterContentChecked, AfterViewChecked, OnDestroy
       }
     }
     ref.attach(new TemplatePortal(this.menuTemplate(), this.#viewContainer));
-    this.#menuItems()[0]?.focus();
+    // Without an entry that can be chosen the menu itself takes the focus. Left where it was, the
+    // focus would send every key to the row below the menu, and Escape to whatever holds the tree.
+    (this.#menuItems()[0] ?? ref.overlayElement.querySelector<HTMLElement>('[role="menu"]'))?.focus();
   }
 
   /** @internal */
@@ -956,6 +959,7 @@ export class MkiTree implements AfterContentChecked, AfterViewChecked, OnDestroy
   /** @internal */
   protected onMenuKeydown(event: KeyboardEvent): void {
     const items = this.#menuItems();
+    // -1 when the focus is on the menu itself, or on an entry that cannot be chosen.
     const current = items.indexOf(this.#document.activeElement as HTMLElement);
     let next = -1;
     switch (event.key) {
@@ -963,7 +967,7 @@ export class MkiTree implements AfterContentChecked, AfterViewChecked, OnDestroy
         next = (current + 1) % items.length;
         break;
       case 'ArrowUp':
-        next = (current - 1 + items.length) % items.length;
+        next = current <= 0 ? items.length - 1 : current - 1;
         break;
       case 'Home':
         next = 0;

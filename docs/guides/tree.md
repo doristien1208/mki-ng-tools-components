@@ -1089,7 +1089,7 @@ By default the theme follows the system (`prefers-color-scheme`). To fix one, se
 <html data-mki-theme="dark">
 ```
 
-The action menu and the dialogs are drawn outside the tree; the tree copies the theme of its nearest ancestor with `data-mki-theme` onto them.
+The action menu and the dialogs are drawn outside the tree; the tree copies the theme of its nearest ancestor with `data-mki-theme` onto them. It does not when that ancestor holds them too, as `<html>` and `<body>` do: they inherit the theme from there, together with the `--mki-*` variables you set on that element.
 
 ### Overriding with your own CSS
 
@@ -1134,7 +1134,7 @@ The tree follows the WAI-ARIA tree pattern: the list has the `tree` role, every 
 | `Tab` on a browser header | Moves into the item area of that folder |
 | `Escape` inside an item area | Moves back to the header of that folder |
 
-In the action menu: `↓` / `↑` / `Home` / `End` move, `Enter` chooses, `Escape` and `Tab` close. Focus returns to the row or the button that opened the menu.
+In the action menu: `↓` / `↑` / `Home` / `End` move, `Enter` chooses, `Escape` and `Tab` close. Focus returns to the row or the button that opened the menu. Disabled actions are passed over. When every action is disabled, the menu itself has the focus, and `Escape` and `Tab` close it all the same.
 
 - Give the tree an accessible name with `label`.
 - Loading, a failed load and the end of a paged list are announced through a polite live region.

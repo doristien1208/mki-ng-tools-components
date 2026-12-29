@@ -356,6 +356,26 @@ describe('MkiTreeDialogs', () => {
     expect(dialog()!.closest('[data-mki-theme]')!.getAttribute('data-mki-theme')).toBe('dark');
   });
 
+  it('a theme set on an element that holds the dialog too is not repeated on the dialog, so variables set there apply', () => {
+    const style = document.createElement('style');
+    // Not in a layer, as the override of an application: it wins over the theme rules for the root element.
+    style.textContent = ':root { --mki-color-surface: rgb(1, 2, 3); }';
+    document.head.appendChild(style);
+    document.documentElement.setAttribute('data-mki-theme', 'dark');
+    try {
+      setup();
+      choose('Docs', 'add');
+
+      const pane = document.querySelector<HTMLElement>('.mki-tree-dialog-pane')!;
+      // The attribute on the dialog would match the theme rule there, and declare the variable again.
+      expect(pane.hasAttribute('data-mki-theme')).toBeFalse();
+      expect(getComputedStyle(pane).getPropertyValue('--mki-color-surface').trim()).toBe('rgb(1, 2, 3)');
+    } finally {
+      document.documentElement.removeAttribute('data-mki-theme');
+      style.remove();
+    }
+  });
+
   it('the texts of the dialog come from the labels of the tree config', () => {
     setup([
       provideMkiTreeConfig({
