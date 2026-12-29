@@ -1922,28 +1922,30 @@ describe('MkiOverflowTab', () => {
       expect(host.changes).toEqual([]);
     });
 
-    it('OT-66: Escape and Tab close a menu in which no entry can be chosen', async () => {
+    it('OT-66: a menu in which no entry can be chosen takes the focus itself, and Escape and Tab close it', async () => {
       // An error in a handler of the strip does not stop the test by itself, so it is collected here.
       const errors: unknown[] = [];
-      const { host, more, render } = await menuStrip(
+      const { host, root, more, render } = await menuStrip(
         3,
         (strip) => strip.tabs.set(many(6).map((entry, index) => (index > 2 ? { ...entry, disabled: true } : entry))),
         [{ provide: ErrorHandler, useValue: { handleError: (error: unknown) => errors.push(error) } }],
       );
+      // What holds the strip, a window that closes on Escape for example, must not hear the keys of the menu.
+      const heard: string[] = [];
+      root.addEventListener('keydown', (event) => heard.push(event.key));
       const open = async (): Promise<void> => {
         more().focus();
         more().click();
         await render();
         expect(menu()).not.toBeNull();
         expect(menuItems().map((item) => item.getAttribute('aria-disabled'))).toEqual(['true', 'true', 'true']);
-        // No entry can take the focus, so it stays on the more control.
-        expect(document.activeElement).toBe(more());
+        expect(document.activeElement).withContext('no entry can take the focus').toBe(menu());
       };
       host.changes.length = 0;
 
       for (const name of ['Escape', 'Tab']) {
         await open();
-        const event = key(more(), name);
+        const event = key(document.activeElement!, name);
         await render();
         expect(menu()).withContext(name).toBeNull();
         expect(more().getAttribute('aria-expanded')).withContext(name).toBe('false');
@@ -1958,7 +1960,8 @@ describe('MkiOverflowTab', () => {
         expect(key(menuItems()[0], name).defaultPrevented).withContext(name).toBeTrue();
       }
       expect(menu()).not.toBeNull();
-      expect(document.activeElement).toBe(more());
+      expect(document.activeElement).toBe(menu());
+      expect(heard).toEqual([]);
       expect(host.changes).toEqual([]);
       expect(errors).toEqual([]);
     });

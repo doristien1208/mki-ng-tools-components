@@ -237,7 +237,7 @@ function sameMeasure(a: StripMeasure, b: StripMeasure): boolean {
       <span class="mki-overflow-tab-more-count" aria-hidden="true"><bdi>{{ labels.moreCount(menuCount()) }}</bdi></span>
     </button>
     <ng-template #menuTemplate>
-      <div class="mki-overflow-tab-menu" role="menu" [attr.aria-label]="labels.menu" (keydown)="onMenuKeydown($event)">
+      <div class="mki-overflow-tab-menu" role="menu" tabindex="-1" [attr.aria-label]="labels.menu" (keydown)="onMenuKeydown($event)">
         @for (view of menuViews(); track view.tab.id) {
           <button
             type="button"
@@ -1217,8 +1217,8 @@ export class MkiOverflowTab implements AfterContentChecked, AfterViewInit, After
     });
     this.#menuRef = ref;
     ref.backdropClick().subscribe(() => this.#closeMenu(true));
-    // Escape and Tab are taken from the overlay, not from the menu element: the focus stays on
-    // the more control when no entry of the menu can be chosen, and the keys must close it then too.
+    // Escape and Tab are taken from the overlay, not from the menu element: they close the menu
+    // also when the focus has left it.
     ref.keydownEvents().subscribe((event) => {
       if (event.key === 'Escape' || event.key === 'Tab') {
         event.preventDefault();
@@ -1238,7 +1238,10 @@ export class MkiOverflowTab implements AfterContentChecked, AfterViewInit, After
     }
     this.menuOpen.set(true);
     ref.attach(new TemplatePortal(this.menuTemplate(), this.#viewContainer));
-    this.#menuItems()[0]?.focus();
+    // Without an entry that can be chosen the menu itself takes the focus. Left on the more
+    // control, the focus would send the keys to whatever holds the strip as well: a window that
+    // closes on Escape would close together with the menu.
+    (this.#menuItems()[0] ?? ref.overlayElement.querySelector<HTMLElement>('[role="menu"]'))?.focus();
   }
 
   #menuItems(): HTMLElement[] {

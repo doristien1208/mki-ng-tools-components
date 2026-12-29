@@ -598,7 +598,7 @@ The strip follows the WAI-ARIA tabs pattern: the list has the `tablist` role and
 
 With `activation` at `'auto'` the arrow keys select the tab they move to. With `'manual'` they only move the focus. Disabled tabs and tabs that are in the menu are passed over.
 
-The more control is a button with its own place in the Tab order. Its name says how many tabs it holds, and it states that it opens a menu and whether the menu is open. In the menu: `↓` / `↑` move and wrap around, `Home` / `End` go to the ends, `Enter` or `Space` chooses, `Escape` and `Tab` close. Closing without a choice returns the focus to the more control. The entries of disabled tabs are passed over. When every entry is disabled, the focus stays on the more control, and `Escape` and `Tab` close the menu all the same.
+The more control is a button with its own place in the Tab order. Its name says how many tabs it holds, and it states that it opens a menu and whether the menu is open. In the menu: `↓` / `↑` move and wrap around, `Home` / `End` go to the ends, `Enter` or `Space` chooses, `Escape` and `Tab` close. Closing without a choice returns the focus to the more control. The entries of disabled tabs are passed over. When every entry is disabled, the menu itself has the focus, and `Escape` and `Tab` close it all the same.
 
 - Give the strip an accessible name with `label`.
 - The accessible name of a tab is its label followed by its badge, or `ariaLabel` when you set it. It is the same in the full form and in the compact form.

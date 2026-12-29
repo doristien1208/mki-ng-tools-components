@@ -298,6 +298,7 @@
 
   .mki-overflow-tab-edge:focus-visible,
   .mki-overflow-tab-more:focus-visible,
+  .mki-overflow-tab-menu:focus-visible,
   .mki-overflow-tab-menu-item:focus-visible {
     outline: 2px solid var(--_accent, var(--mki-color-accent));
     outline-offset: 1px;
