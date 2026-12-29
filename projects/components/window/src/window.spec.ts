@@ -225,6 +225,28 @@ class ScopedPageComponent {
 @Component({ selector: 'test-other-page', template: 'other' })
 class OtherPageComponent {}
 
+/** A scope with a text of its own. */
+@Component({
+  selector: 'test-scope-texts',
+  imports: [MkiWindowHost],
+  providers: [provideMkiWindowScope({ labels: { close: 'Shut' } })],
+  template: `<mki-window-host />`,
+})
+class ScopeTextsComponent {
+  readonly manager = inject(MkiWindowManager);
+}
+
+/** Settings around the host layer of the global manager. They belong to no manager, so they apply to none. */
+@Component({
+  selector: 'test-stray-texts',
+  imports: [MkiWindowHost],
+  providers: [provideMkiWindowConfig({ labels: { close: 'Shut' } })],
+  template: `<mki-window-host />`,
+})
+class StrayTextsComponent {
+  readonly manager = inject(MkiWindowManager);
+}
+
 function setupRoutes(): Promise<RouterTestingHarness> {
   TestBed.configureTestingModule({
     providers: [
@@ -1283,6 +1305,27 @@ describe('Window (rendered)', () => {
 
       expect(manager.windows().map((record) => record.title)).toEqual(['Pinned']);
       expect(pinned.state()).toBe('minimized');
+    });
+
+    it('config: the dock shows the texts of the manager whose windows it lists, as the title bars do (W-04, W-77)', () => {
+      const closeTexts = (component: Type<{ readonly manager: MkiWindowManager }>): (string | null)[] => {
+        const fixture = setup(component);
+        const { manager } = fixture.componentInstance;
+        manager.open(NoteComponent, { title: 'Open' });
+        manager.open(NoteComponent, { title: 'Minimized' })!.minimize();
+        fixture.detectChanges();
+        const root = fixture.nativeElement as HTMLElement;
+        const texts = [
+          controlOf(frameOf(root, 'Open'), 'close').getAttribute('title'),
+          root.querySelector('.mki-window-dock-close')!.getAttribute('title'),
+        ];
+        TestBed.resetTestingModule();
+        return texts;
+      };
+
+      expect(closeTexts(ScopeTextsComponent)).withContext('the settings of a scope').toEqual(['Shut', 'Shut']);
+      // Settings are read by a manager. Around the host layer alone they change neither text, and never only one.
+      expect(closeTexts(StrayTextsComponent)).withContext('settings without a scope').toEqual(['Close', 'Close']);
     });
 
     it('W-62, W-77: the dock close button of a pinned window explains why it does nothing', () => {

@@ -9,8 +9,8 @@ import {
   signal,
 } from '@angular/core';
 
-import { MKI_WINDOW_CONFIG, MkiWindowDockPosition } from './config';
-import { MkiWindowRef } from './window-ref';
+import { MkiWindowDockPosition } from './config';
+import { MKI_WINDOW_HOST_MANAGER, MkiWindowRef } from './window-ref';
 
 export interface MkiWindowDockContext {
   /** The minimized windows. */
@@ -154,7 +154,8 @@ export class MkiWindowDock {
   /** Replaces the content of every row. */
   readonly itemTemplate = input<TemplateRef<MkiWindowDockItemContext> | undefined>();
 
-  protected readonly labels = inject(MKI_WINDOW_CONFIG).labels;
+  /** From the manager of the host layer, as in the title bars: settings nearer to the host layer do not count. */
+  protected readonly labels = inject(MKI_WINDOW_HOST_MANAGER)._config.labels;
   readonly #uid = ++nextDockId;
   protected readonly listId = `mki-window-dock-list-${this.#uid}`;
   /** Says why the close button of a pinned window does nothing. One text serves every row. */
