@@ -3169,6 +3169,29 @@ describe('MkiLinkMapper', () => {
       style.remove();
     });
 
+    it('LM-51: a partner is filled like the selected item, also when it is disabled or under the pointer (scenario 8)', async () => {
+      const { mapper, row, press } = await setup((host) => {
+        host.linksPerSource.set('unlimited');
+        host.targets.set(named(TARGETS).map((item) => (item.id === 'y' ? { ...item, disabled: true } : item)));
+        host.links.set(links('a-x a-y'));
+      });
+      mapper.style.setProperty('--mki-link-mapper-duration', '0s');
+      const fill = (id: string) => getComputedStyle(row(id)).backgroundColor;
+      const plain = fill('x');
+
+      await press('a');
+      expect(fill('a')).not.toBe(plain);
+      expect(['x', 'y', 'z'].map(fill)).toEqual([fill('a'), fill('a'), plain]);
+
+      // No test can move the pointer. The two rules weigh the same, so the later one wins.
+      const filling = allRules()
+        .filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule && !!rule.style.background)
+        .map((rule) => rule.selectorText);
+      const [hover, partner] = [':hover', '[data-partner]'].map((state) => filling.indexOf(`.mki-link-mapper-item${state}`));
+      expect(hover).toBeGreaterThanOrEqual(0);
+      expect(partner).toBeGreaterThan(hover);
+    });
+
     it('LM-52: with reduced motion the stylesheet animates nothing', () => {
       const reduced = allRules()
         .filter((rule): rule is CSSMediaRule => rule instanceof CSSMediaRule)

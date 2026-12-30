@@ -278,7 +278,7 @@ The lines have a plain look of their own through SVG presentation attributes. Ev
 5. Both limits at 1, with the links A-X and B-Y: link A with Y. Only A-Y is left, and the report has one added and two removed links.
 6. A limit of 2 for target items, one of them with two links: select a third source item. The full target item is marked, and pressing it changes nothing.
 7. `canLink` refuses a pair: the target item is marked while the source item is selected, and neither a press nor a drag links the two. The same pair provided by the application is drawn.
-8. A disabled item with a link: its line is drawn, the item cannot be selected, and the link cannot be removed or replaced from either end. Press the line: it is selected and has no remove control.
+8. A disabled item with a link: its line is drawn, the item cannot be selected, and the link cannot be removed or replaced from either end. Press the line: it is selected and has no remove control. Select the item at the other end: the line and the disabled item are marked.
 9. Press both ends of an existing link: no link changes, and its line is selected. `Delete` removes it.
 10. Press a line: the line and its two items are marked. Use the remove control on the line: the link is gone. With two lines 8 px apart, the one closer to the pointer is taken.
 11. Scroll until the middle of the selected line leaves the visible part of the gutter while a part of the line is still in it: the remove control stands on that part.

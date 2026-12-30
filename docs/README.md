@@ -30,7 +30,7 @@
 | Window | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/window`; not published to npm yet | Each of the 81 `W-xx` requirements has a test, 179 tests in total, plus the public API snapshot check |
 | Tree | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/tree`, default dialogs in `projects/components/tree/dialogs`; not published to npm yet | Each of the 66 `T-xx` requirements has a test, 219 tests in total, plus the public API snapshot check for each entry point |
 | Overflow tab | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/overflow-tab`; not published to npm yet | Each of the 56 `OT-xx` requirements has a test, 156 tests in total, plus the public API snapshot check |
-| Link mapper | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/link-mapper`; not published to npm yet | Each of the 70 `LM-xx` requirements has a test, 157 tests in total, plus the public API snapshot check |
+| Link mapper | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/link-mapper`; not published to npm yet | Each of the 70 `LM-xx` requirements has a test, 158 tests in total, plus the public API snapshot check |
 
 ## Project structure
 

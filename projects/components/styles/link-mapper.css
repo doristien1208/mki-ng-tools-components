@@ -241,25 +241,10 @@
     border-radius: 999px;
   }
 
-  .mki-link-mapper-item[data-partner] {
-    background: color-mix(in srgb, var(--_accent) 8%, transparent);
-  }
-
   @media (hover: hover) {
     .mki-link-mapper-item:hover {
       background: var(--_hover);
     }
-  }
-
-  .mki-link-mapper-item[data-selected] {
-    background: var(--_selected);
-    box-shadow: inset 0 0 0 1px var(--_accent);
-  }
-
-  /* A release would link this item. */
-  .mki-link-mapper-item[data-drop] {
-    background: var(--_selected);
-    box-shadow: inset 0 0 0 2px var(--_accent);
   }
 
   .mki-link-mapper-item[data-disabled],
@@ -271,6 +256,22 @@
   .mki-link-mapper-item[data-disabled] > .mki-link-mapper-content,
   .mki-link-mapper-item[data-unavailable] > :is(.mki-link-mapper-content, .mki-link-mapper-anchor) {
     opacity: 0.45;
+  }
+
+  /* The marks come after the rules above: a partner keeps its fill under the pointer and while disabled. */
+  .mki-link-mapper-item[data-partner] {
+    background: var(--_selected);
+  }
+
+  .mki-link-mapper-item[data-selected] {
+    background: var(--_selected);
+    box-shadow: inset 0 0 0 1px var(--_accent);
+  }
+
+  /* A release would link this item. */
+  .mki-link-mapper-item[data-drop] {
+    background: var(--_selected);
+    box-shadow: inset 0 0 0 2px var(--_accent);
   }
 
   /* ------------------------------------------------------------------ anchor */

@@ -607,7 +607,7 @@ Set them on the component or on any ancestor.
 | `--mki-link-mapper-muted` | `--mki-color-muted` | Text of less weight |
 | `--mki-link-mapper-accent` | `--mki-color-accent` | The selected item, marked lines, the focus |
 | `--mki-link-mapper-hover-bg` | `--mki-color-hover` | Background of an item under the pointer |
-| `--mki-link-mapper-selected-bg` | The accent color at 16% | Background of the selected item |
+| `--mki-link-mapper-selected-bg` | The accent color at 16% | Background of the selected item and of its partners, and of both ends of a selected link |
 | `--mki-link-mapper-border` | `--mki-color-border` | Border of the lists |
 | `--mki-link-mapper-anchor-size` | `0.625rem` (small: `0.5rem`) | Size of the mark the lines end at |
 | `--mki-link-mapper-linked` | `--mki-link-mapper-accent` | The mark of an item with a link |
