@@ -8,6 +8,7 @@ Utility UI components for Angular. The components handle behavior and accessibil
 | Tree (folder tree) | `@mki-ng/components/tree`, optional dialogs in `@mki-ng/components/tree/dialogs` |
 | Overflow tab (tab strip that adapts to its width) | `@mki-ng/components/overflow-tab` |
 | Link mapper (two lists whose items are linked with lines) | `@mki-ng/components/link-mapper` |
+| Facet filter (groups of options that narrow each other) | `@mki-ng/components/facet-filter` |
 
 > The package is not published to npm yet.
 
@@ -133,6 +134,48 @@ export class ImportComponent {
 
 The user presses two items or drags a line between them. A source item has one link and a target item any number of them; `linksPerSource` and `linksPerTarget` change that. The component only reports: saving the links is up to you.
 
+Filter a list by the properties of its items. Import `MkiFacetFilter`, give it the items and say which properties to filter by:
+
+```ts
+import { Component } from '@angular/core';
+import { MkiFacetFilter, MkiFacetFilterFacet } from '@mki-ng/components/facet-filter';
+
+interface Book {
+  id: number;
+  title: string;
+  genre: string;
+  language: string;
+}
+
+@Component({
+  selector: 'app-books',
+  imports: [MkiFacetFilter],
+  template: `
+    <mki-facet-filter #filter="mkiFacetFilter" [items]="books" [facets]="facets" />
+
+    <p>{{ filter.matches().length }} books</p>
+    <ul>
+      @for (book of filter.matches(); track book.id) {
+        <li>{{ book.title }}</li>
+      }
+    </ul>
+  `,
+})
+export class BooksComponent {
+  readonly books: Book[] = [
+    { id: 1, title: 'Cold Harbor Road', genre: 'Crime', language: 'English' },
+    { id: 2, title: 'Nebel im Hafen', genre: 'Crime', language: 'German' },
+    { id: 3, title: 'Feldwege', genre: 'Poetry', language: 'German' },
+  ];
+  readonly facets: MkiFacetFilterFacet<Book>[] = [
+    { id: 'genre', label: 'Genre', value: (book) => book.genre },
+    { id: 'language', label: 'Language', value: (book) => book.language },
+  ];
+}
+```
+
+The component finds the options in the items and shows how many items each of them leads to. The groups narrow each other, whichever the user starts with. `matches()` holds the items that match the choices: showing them is up to you.
+
 ## Documentation
 
 - [Window usage guide](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/guides/window.md)
@@ -143,6 +186,8 @@ The user presses two items or drags a line between them. A source item has one l
 - [Overflow tab behavior specification](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/specs/overflow-tab.md)
 - [Link mapper usage guide](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/guides/link-mapper.md)
 - [Link mapper behavior specification](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/specs/link-mapper.md)
+- [Facet filter usage guide](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/guides/facet-filter.md)
+- [Facet filter behavior specification](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/specs/facet-filter.md)
 - [Source code and all documentation](https://github.com/doristien1208/mki-ng-tools-components)
 
 ## License

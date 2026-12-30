@@ -31,6 +31,11 @@ const PAGES: readonly DemoPage[] = [
     label: 'Link mapper',
     load: () => import('./link-mapper-page.component').then((m) => m.LinkMapperPageComponent),
   },
+  {
+    id: 'facet-filter',
+    label: 'Facet filter',
+    load: () => import('./facet-filter-page.component').then((m) => m.FacetFilterPageComponent),
+  },
 ];
 
 /** Which acceptance page is shown. Kept in the URL fragment, so a page can be linked to. */
@@ -70,6 +75,7 @@ export class DemoNavigation {
   styles: `
     :host {
       display: flex;
+      flex-wrap: wrap;
       gap: 2px;
       margin-bottom: 0.9rem;
       padding: 2px;
@@ -78,7 +84,7 @@ export class DemoNavigation {
       border-radius: 8px;
     }
     button {
-      flex: 1;
+      flex: auto;
       padding: 0.3rem 0.65rem;
       color: var(--mki-color-muted);
       background: transparent;

@@ -1,0 +1,351 @@
+/*
+ * mki facet filter: groups of options with checkboxes, the control that removes every choice,
+ * and the toggle that opens and closes them where room is short.
+ *
+ * The rules only read the classes and data-* attributes listed in the style contract.
+ * Every value that is a matter of taste is a custom property: --mki-facet-filter-* for this
+ * component, falling back to the --mki-* theme tokens.
+ *
+ *   --mki-facet-filter-gap             space between the facets (default 1.25rem, small 0.875rem)
+ *   --mki-facet-filter-option-height   least height of an option (default 2rem, small 1.625rem)
+ *   --mki-facet-filter-checkbox-size   width and height of a checkbox (default 1rem, small 0.875rem)
+ *   --mki-facet-filter-fg / -muted / -accent / -hover-bg / -border
+ *   --mki-facet-filter-duration        length of the animations
+ *
+ * The component measures the facets, so they can have any height, and any space between them.
+ * Four things must stay true, here and in any replacement of this file:
+ *
+ *   - chosen, not chosen and not available differ in more than color;
+ *   - an option and a button are at least 24 by 24 pixels;
+ *   - a closed panel stays hidden: "display" must not win over the "hidden" attribute;
+ *   - inside a limited height it is the facets that scroll, so the clear control stays in view.
+ */
+@import './theme.css';
+
+@layer mki {
+  /* ------------------------------------------------------------------ component */
+
+  .mki-facet-filter {
+    --_gap: var(--mki-facet-filter-gap, 1.25rem);
+    --_option-height: var(--mki-facet-filter-option-height, 2rem);
+    --_checkbox: var(--mki-facet-filter-checkbox-size, 1rem);
+    --_pad: 0.5rem;
+    --_fg: var(--mki-facet-filter-fg, var(--mki-color-on-surface));
+    --_muted: var(--mki-facet-filter-muted, var(--mki-color-muted));
+    --_accent: var(--mki-facet-filter-accent, var(--mki-color-accent));
+    --_hover: var(--mki-facet-filter-hover-bg, var(--mki-color-hover));
+    --_border: var(--mki-facet-filter-border, var(--mki-color-border));
+    --_duration: var(--mki-facet-filter-duration, var(--mki-duration));
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    box-sizing: border-box;
+    min-width: 0;
+    font: var(--mki-font-size) / 1.45 var(--mki-font);
+    color: var(--_fg);
+  }
+
+  .mki-facet-filter-sm {
+    --_gap: var(--mki-facet-filter-gap, 0.875rem);
+    --_option-height: var(--mki-facet-filter-option-height, 1.625rem);
+    --_checkbox: var(--mki-facet-filter-checkbox-size, 0.875rem);
+    --_pad: 0.375rem;
+    font-size: 0.8125rem;
+  }
+
+  .mki-facet-filter[hidden] {
+    display: none;
+  }
+
+  /* ------------------------------------------------------------------ toggle */
+
+  .mki-facet-filter-toggle {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 2.25rem;
+    margin: 0;
+    padding: 0.25rem 0.75rem;
+    font: inherit;
+    font-weight: 600;
+    text-align: start;
+    color: var(--_fg);
+    background: var(--mki-color-surface);
+    border: 1px solid var(--_border);
+    border-radius: var(--mki-radius-small);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .mki-facet-filter-toggle-count {
+    min-width: 1.375rem;
+    box-sizing: border-box;
+    padding: 0 0.375rem;
+    font-size: 0.75rem;
+    line-height: 1.375rem;
+    text-align: center;
+    color: var(--mki-color-on-accent);
+    background: var(--_accent);
+    border-radius: 1rem;
+  }
+
+  /* An arrow that points down, and up while the panel is open. */
+  .mki-facet-filter-toggle::after {
+    content: '';
+    flex: none;
+    width: 0.4375rem;
+    height: 0.4375rem;
+    margin-block: -0.25rem 0;
+    margin-inline: auto 0.125rem;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+    transition: transform var(--_duration) var(--mki-easing);
+  }
+
+  .mki-facet-filter[data-open] > .mki-facet-filter-toggle::after {
+    margin-block: 0.25rem 0;
+    transform: rotate(225deg);
+  }
+
+  /* ------------------------------------------------------------------ panel */
+
+  /* Given a height, the facets take what the toggle and the clear control leave over. */
+  .mki-facet-filter-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .mki-facet-filter-panel[hidden] {
+    display: none;
+  }
+
+  .mki-facet-filter-facets {
+    display: flex;
+    flex-direction: column;
+    gap: var(--_gap);
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .mki-facet-filter-clear {
+    flex: none;
+    align-self: flex-start;
+    box-sizing: border-box;
+    min-width: 1.5rem;
+    min-height: 1.75rem;
+    margin: 0;
+    padding: 0 0.75rem;
+    font: inherit;
+    color: var(--_fg);
+    background: transparent;
+    border: 1px solid var(--_border);
+    border-radius: var(--mki-radius-small);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  /* ------------------------------------------------------------------ facet */
+
+  .mki-facet-filter-facet {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  /*
+   * The component writes both ends of a change of height, and this animates it. The heights it
+   * measures must not be on their way to somewhere, so "auto" stays out of it.
+   */
+  .mki-facet-filter-facet,
+  .mki-facet-filter-room {
+    interpolate-size: numeric-only;
+    transition: height var(--_duration) var(--mki-easing);
+  }
+
+  /* The place of a facet that has nothing left to show, until it has closed. The gap goes with it. */
+  .mki-facet-filter-room {
+    flex: none;
+    margin-block-end: calc(-1 * var(--_gap));
+  }
+
+  .mki-facet-filter-heading {
+    margin-block-end: 0.25rem;
+    padding-inline: var(--_pad);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .mki-facet-filter-options {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mki-facet-filter-more {
+    flex: none;
+    align-self: flex-start;
+    box-sizing: border-box;
+    min-width: 1.5rem;
+    min-height: max(1.5rem, var(--_option-height));
+    margin: 0;
+    padding: 0 var(--_pad);
+    font: inherit;
+    text-align: start;
+    color: var(--_accent);
+    background: transparent;
+    border: 0;
+    border-radius: var(--mki-radius-small);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  /* ------------------------------------------------------------------ option */
+
+  /* The checkbox and the number stand in the first line of a label that takes several. */
+  .mki-facet-filter-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    box-sizing: border-box;
+    min-height: var(--_option-height);
+    padding-block: calc((var(--_option-height) - 1lh) / 2);
+    padding-inline: var(--_pad);
+    border-radius: var(--mki-radius-small);
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+  }
+
+  .mki-facet-filter-checkbox {
+    appearance: none;
+    display: grid;
+    flex: none;
+    place-content: center;
+    box-sizing: border-box;
+    width: var(--_checkbox);
+    height: var(--_checkbox);
+    /* As tall as a line, whatever its size. */
+    margin: calc((1lh - var(--_checkbox)) / 2) 0;
+    font: inherit;
+    color: var(--mki-color-on-accent);
+    background: var(--mki-color-surface);
+    border: 1px solid var(--_muted);
+    border-radius: calc(var(--_checkbox) / 4);
+    cursor: inherit;
+  }
+
+  .mki-facet-filter-checkbox::before {
+    content: '';
+    width: calc(var(--_checkbox) * 0.625);
+    height: calc(var(--_checkbox) * 0.625);
+    background: currentColor;
+    clip-path: polygon(14% 46%, 1% 61%, 41% 96%, 99% 21%, 84% 8%, 39% 67%);
+    visibility: hidden;
+  }
+
+  .mki-facet-filter-checkbox:checked {
+    background: var(--_accent);
+    border-color: var(--_accent);
+  }
+
+  .mki-facet-filter-checkbox:checked::before {
+    visibility: visible;
+  }
+
+  .mki-facet-filter-content {
+    display: flex;
+    flex: 1 1 0;
+    align-items: baseline;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .mki-facet-filter-label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .mki-facet-filter-count {
+    flex: none;
+    margin-inline-start: auto;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--_muted);
+  }
+
+  /* It leads to no item: a broken outline, and no filled box even if it is chosen. */
+  .mki-facet-filter-option[data-unavailable] {
+    color: var(--_muted);
+  }
+
+  .mki-facet-filter-option[data-unavailable] > .mki-facet-filter-checkbox {
+    color: var(--_accent);
+    background: transparent;
+    border-style: dashed;
+  }
+
+  .mki-facet-filter-option:has(> .mki-facet-filter-checkbox:disabled) {
+    cursor: default;
+  }
+
+  /* ------------------------------------------------------------------ pointer, focus and motion */
+
+  /* A finger leaves the last thing it touched in this state. */
+  @media (hover: hover) {
+    .mki-facet-filter-option:hover:not(:has(> .mki-facet-filter-checkbox:disabled)),
+    .mki-facet-filter-more:hover,
+    .mki-facet-filter-clear:hover {
+      background: var(--_hover);
+    }
+
+    .mki-facet-filter-toggle:hover {
+      background: linear-gradient(var(--_hover), var(--_hover)) var(--mki-color-surface);
+    }
+  }
+
+  .mki-facet-filter:focus-visible,
+  .mki-facet-filter-toggle:focus-visible,
+  .mki-facet-filter-clear:focus-visible,
+  .mki-facet-filter-checkbox:focus-visible {
+    outline: 2px solid var(--_accent);
+    outline-offset: 2px;
+  }
+
+  /* On the inside: the element that scrolls cuts off what is outside of it. */
+  .mki-facet-filter-more:focus-visible {
+    outline: 2px solid var(--_accent);
+    outline-offset: -2px;
+  }
+
+  /* The colors of the system leave nothing of a mark that is a background. */
+  @media (forced-colors: active) {
+    .mki-facet-filter-checkbox {
+      appearance: auto;
+    }
+
+    .mki-facet-filter-checkbox::before {
+      content: none;
+    }
+
+    .mki-facet-filter-option[data-unavailable] {
+      color: GrayText;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mki-facet-filter-facet,
+    .mki-facet-filter-room,
+    .mki-facet-filter-toggle::after {
+      transition: none;
+    }
+  }
+}

@@ -1,0 +1,293 @@
+<aside class="panel">
+  <demo-page-switch />
+  <header class="panel-header">
+    <h1>Facet filter acceptance page</h1>
+    <div class="theme" role="group" aria-label="Theme">
+      @for (option of ['system', 'light', 'dark']; track option) {
+        <button
+          type="button"
+          class="demo-button"
+          [attr.aria-pressed]="theme() === option"
+          (click)="setTheme($any(option))"
+        >
+          {{ option === 'system' ? 'System' : option === 'light' ? 'Light' : 'Dark' }}
+        </button>
+      }
+    </div>
+  </header>
+
+  <section>
+    <h2>Settings of every component</h2>
+    <div class="row">
+      <label>
+        Direction
+        <select data-test="direction" (change)="direction.set($any(value($event)))">
+          <option value="ltr" [selected]="direction() === 'ltr'">Left to right</option>
+          <option value="rtl" [selected]="direction() === 'rtl'">Right to left</option>
+        </select>
+      </label>
+      <label>
+        <input type="checkbox" data-test="small" [checked]="small()" (change)="small.set(isChecked($event))" />
+        Small
+      </label>
+    </div>
+  </section>
+
+  <section>
+    <h2>Settings of the first component</h2>
+    <div class="row">
+      <label>
+        <input type="checkbox" data-test="counts" [checked]="counts()" (change)="counts.set(isChecked($event))" />
+        Numbers
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          data-test="clear-control"
+          [checked]="clearControl()"
+          (change)="clearControl.set(isChecked($event))"
+        />
+        Clear control
+      </label>
+    </div>
+    <div class="row">
+      <label>
+        Options that lead nowhere
+        <select data-test="unavailable" (change)="unavailable.set($any(value($event)))">
+          <option value="hide" [selected]="unavailable() === 'hide'">Left out</option>
+          <option value="disable" [selected]="unavailable() === 'disable'">Disabled</option>
+        </select>
+      </label>
+    </div>
+    <div class="row">
+      <label>
+        Options at first
+        <select data-test="limit" (change)="setLimit($event)">
+          @for (preset of [3, 8, 'unlimited']; track preset) {
+            <option [value]="preset" [selected]="limit() === preset">{{ preset === 'unlimited' ? 'All' : preset }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    <div class="row">
+      <label>
+        Can be closed
+        <select data-test="collapsible" (change)="setCollapsible($event)">
+          <option value="never" [selected]="collapsible() === false">Never</option>
+          <option value="always" [selected]="collapsible() === true">Always</option>
+          <option value="narrow" [selected]="collapsible() === narrow">In a window up to 60rem wide</option>
+        </select>
+      </label>
+    </div>
+    <div class="row">
+      Width
+      <input
+        type="range"
+        class="width"
+        min="150"
+        max="420"
+        step="1"
+        aria-label="Width of the first component in pixels"
+        data-test="width"
+        [value]="width()"
+        (input)="width.set(+value($event))"
+      />
+      <output>{{ width() }}px</output>
+    </div>
+    <div class="row">
+      Greatest height
+      @for (preset of [null, 420]; track preset) {
+        <button
+          type="button"
+          class="demo-button"
+          [attr.data-test]="'height-' + (preset ?? 'auto')"
+          [attr.aria-pressed]="height() === preset"
+          (click)="height.set(preset)"
+        >
+          {{ preset ?? 'None' }}
+        </button>
+      }
+    </div>
+  </section>
+
+  <section>
+    <h2>Data (owned by the page)</h2>
+    <div class="row">
+      <label>
+        <input type="checkbox" data-test="pass-back" [checked]="passBack()" (change)="passBack.set(isChecked($event))" />
+        The page passes the changes of the first component back
+      </label>
+    </div>
+    <div class="row">
+      <button type="button" class="demo-button" data-test="old-link" (click)="openOldLink()">Open an old link</button>
+      <button type="button" class="demo-button" data-test="reload" (click)="reload()">Load the books again</button>
+      <button type="button" class="demo-button" data-test="recent" (click)="toggleRecent()">All books, or those since 2020</button>
+      <button type="button" class="demo-button" data-test="reset" (click)="reset()">Reset data</button>
+    </div>
+    <div class="row">Checks of this page: <output #checks data-test="checks"></output></div>
+  </section>
+
+  <section>
+    <h2>Event log</h2>
+    <ul class="log" data-test="log">
+      @for (entry of log(); track $index) {
+        <li>{{ entry }}</li>
+      } @empty {
+        <li class="is-empty">No events yet</li>
+      }
+    </ul>
+  </section>
+
+  <section>
+    <h2>Acceptance scenarios</h2>
+    <ol class="scenarios">
+      <li>First component: choose "Poetry". The other facets offer only what poetry books have. Choose "German": the genres offer only what German books have. Start with "German" instead: the same result.</li>
+      <li>Choose a second genre: more books match, and the languages offer more.</li>
+      <li>With the mouse, choose a language that leaves few genres: the option stays under the pointer, and the genres keep their room. Move the pointer away from the filter: the room closes.</li>
+      <li>Remove that choice with the mouse: the option stays under the pointer again, and the genres are cut off. Move up to them: they get the room they need.</li>
+      <li>"Crime" and "Travel", then "French", then remove "Travel" and choose "Italian" instead of "French" where it is offered. Choices that do not go together stay, with a dashed box and the number 0.</li>
+      <li>Author: 8 options and a button for the others. Show all, choose one far down, show fewer: the chosen one stays, and the button counts one less.</li>
+      <li>"Greatest height: 420": the facets scroll, and "Clear all" stays in view.</li>
+      <li>"Clear all" removes every choice in one change. It keeps its place, so nothing moves when it comes and goes.</li>
+      <li>"Options that lead nowhere: Disabled": they stay in their place, and nothing moves at all.</li>
+      <li>"Open an old link": "Cooking" is shown although no book has it, and the years are found although they came as text. Choose something: the log still shows "shelf", which the component does not have.</li>
+      <li>"Load the books again": no option is shown for a moment, and the choices are back with the books.</li>
+      <li>Untick "passes the changes back": the log shows the request, and no checkbox stays ticked.</li>
+      <li>Second component: a template draws the options. Pressing the dot chooses the color.</li>
+      <li>Third component: the panel can be closed. It stays open while options are chosen, and the button above it shows how many there are.</li>
+      <li>Fourth component: 5,000 items. A choice reads no value again, so the number below the list does not count up.</li>
+      <li>Keyboard only: <kbd>Tab</kbd> goes through the options and buttons, <kbd>Space</kbd> chooses. Remove a choice that leads nowhere: it keeps the focus until <kbd>Tab</kbd>.</li>
+      <li>"Direction: Right to left": the checkboxes are on the right, and the numbers on the left.</li>
+      <li>"Checks of this page" does not count up while the pointer moves over a filter.</li>
+    </ol>
+  </section>
+</aside>
+
+<main class="page" [attr.dir]="direction()">
+  <section class="card">
+    <h2>Books of a library: the page keeps the choices</h2>
+    <div class="shelf">
+      <mki-facet-filter
+        #filter="mkiFacetFilter"
+        label="Filter the books"
+        data-test="books"
+        [class.mki-facet-filter-sm]="small()"
+        [style.width.px]="width()"
+        [style.max-height.px]="height()"
+        [items]="books()"
+        [facets]="facets"
+        [selection]="selection()"
+        [unavailable]="unavailable()"
+        [limit]="limit()"
+        [counts]="counts()"
+        [clearControl]="clearControl()"
+        [collapsible]="collapsible()"
+        (selectionChange)="onSelection($event)"
+        (openChange)="record('books, open', $event)"
+      />
+      <div class="results" data-test="books-result">
+        <p>
+          @if (books(); as all) {
+            {{ filter.matches().length }} of {{ all.length }} books, {{ filter.choiceCount() }} chosen
+          } @else {
+            Loading the books ...
+          }
+        </p>
+        <ul>
+          @for (book of filter.matches(); track book.title) {
+            <li>
+              {{ book.title }}
+              <small>{{ book.authors.join(', ') }}, {{ book.year }}</small>
+              <small>{{ book.genre }}{{ book.language ? ', ' + book.language : '' }}</small>
+            </li>
+          }
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Paints: a template draws the options, and the component keeps the choices</h2>
+    <div class="shelf">
+      <mki-facet-filter
+        #paintFilter="mkiFacetFilter"
+        label="Filter the paints"
+        unavailable="disable"
+        data-test="paints"
+        [class.mki-facet-filter-sm]="small()"
+        [style.width.px]="220"
+        [items]="paints"
+        [facets]="paintFacets"
+        (selectionChange)="record('paints', $event)"
+      >
+        <ng-template mkiFacetFilterOption let-value let-label="label" let-count="count" let-facet="facet">
+          @if (facet.id === 'color') {
+            <span class="dot" [style.background]="value"></span>
+          }
+          <span class="option">{{ label }}</span>
+          <span class="option-count">{{ count }}</span>
+        </ng-template>
+      </mki-facet-filter>
+      <div class="results" data-test="paints-result">
+        <p>{{ paintFilter.matches().length }} of {{ paints.length }} paints</p>
+        <ul>
+          @for (paint of paintFilter.matches(); track paint) {
+            <li>
+              {{ paint.name }}
+              <small>{{ paint.color }}, {{ paint.finish }}, {{ paint.liters }} l</small>
+            </li>
+          }
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>As on a phone: the panel can be closed</h2>
+    <div class="phone">
+      <mki-facet-filter
+        #phoneFilter="mkiFacetFilter"
+        collapsible
+        data-test="phone"
+        [class.mki-facet-filter-sm]="small()"
+        [items]="books()"
+        [facets]="facets"
+        (selectionChange)="record('phone', $event)"
+        (openChange)="record('phone, open', $event)"
+      />
+      <div class="results" data-test="phone-result">{{ phoneFilter.matches().length }} books</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Parts of a warehouse: 5,000 items</h2>
+    <div class="shelf">
+      <mki-facet-filter
+        #partFilter="mkiFacetFilter"
+        label="Filter the parts"
+        data-test="parts"
+        [class.mki-facet-filter-sm]="small()"
+        [style.width.px]="220"
+        [items]="parts"
+        [facets]="partFacets"
+        (selectionChange)="record('parts', $event)"
+      />
+      <div class="results" data-test="parts-result">
+        <p>{{ partFilter.matches().length }} of {{ parts.length }} parts. The first 24:</p>
+        <ul>
+          @for (part of partFilter.matches().slice(0, 24); track part.id) {
+            <li>
+              {{ part.category }} {{ part.id }}
+              <small>{{ part.material }}, {{ part.supplier }}</small>
+            </li>
+          }
+        </ul>
+        <p>Values read from the items so far: <output #reads data-test="reads"></output></p>
+      </div>
+    </div>
+  </section>
+
+  <div class="filler" aria-hidden="true">
+    The page is taller than the window, so it can be seen that showing fewer options scrolls no further than it has to.
+  </div>
+</main>

@@ -1,0 +1,90 @@
+/* The page layout comes from window-page.component.css; these rules are for the facet filter page. */
+.panel label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.width {
+  flex: 1;
+  min-width: 0;
+}
+
+.page,
+.card {
+  min-width: 0;
+}
+
+/* The filter next to what it leaves. */
+.shelf {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.5rem;
+}
+
+.shelf > mki-facet-filter {
+  flex: none;
+  max-width: 100%;
+}
+
+.results {
+  flex: 1;
+  min-width: 0;
+}
+
+.results ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.results li {
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--mki-color-border);
+  border-radius: 6px;
+}
+
+.results small {
+  display: block;
+  color: var(--mki-color-muted);
+}
+
+/* The same page on a phone: the filter comes first and takes the whole width. */
+.phone {
+  display: grid;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  width: 340px;
+  max-width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--mki-color-border);
+  border-radius: 12px;
+}
+
+/* The content the option template of the page draws. */
+.dot {
+  flex: none;
+  align-self: center;
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 1px solid rgb(0 0 0 / 0.25);
+  border-radius: 50%;
+}
+
+.option {
+  flex: 1;
+  min-width: 0;
+}
+
+.option-count {
+  color: var(--mki-color-muted);
+}
+
+.filler {
+  height: 50vh;
+  padding: 1rem;
+  color: var(--mki-color-muted);
+}

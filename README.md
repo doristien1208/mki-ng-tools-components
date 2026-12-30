@@ -8,6 +8,7 @@ Utility UI components for Angular. Every component is designed and implemented a
 | Tree (folder tree) | `@mki-ng/components/tree`, optional dialogs in `@mki-ng/components/tree/dialogs` | Implemented, not published yet | [Usage guide](docs/guides/tree.md), [specification](docs/specs/tree.md) |
 | Overflow tab (tab strip that adapts to its width) | `@mki-ng/components/overflow-tab` | Implemented, not published yet | [Usage guide](docs/guides/overflow-tab.md), [specification](docs/specs/overflow-tab.md) |
 | Link mapper (two lists whose items are linked with lines) | `@mki-ng/components/link-mapper` | Implemented, not published yet | [Usage guide](docs/guides/link-mapper.md), [specification](docs/specs/link-mapper.md) |
+| Facet filter (groups of options that narrow each other) | `@mki-ng/components/facet-filter` | Implemented, not published yet | [Usage guide](docs/guides/facet-filter.md), [specification](docs/specs/facet-filter.md) |
 
 > The package `@mki-ng/components` is not published to npm yet. The prefix of classes, CSS variables and selectors is always `mki`, whatever the package name.
 
@@ -42,7 +43,7 @@ Add one line to your global CSS (everything: theme variables and every component
 @import '@mki-ng/components/styles/mki.css';
 ```
 
-For one component only, add its file to `styles` in `angular.json` instead: `node_modules/@mki-ng/components/styles/window.css`, `tree.css`, `overflow-tab.css` or `link-mapper.css` in the same folder (each includes the theme variables).
+For one component only, add its file to `styles` in `angular.json` instead: `node_modules/@mki-ng/components/styles/window.css`, `tree.css`, `overflow-tab.css`, `link-mapper.css` or `facet-filter.css` in the same folder (each includes the theme variables).
 
 Every rule sits in `@layer mki`, so your own unlayered CSS always wins and overrides need no specificity tricks:
 
@@ -197,6 +198,50 @@ export class ImportComponent {
 
 The user presses a column and then a field, or drags a line from one to the other, and `links` holds the new list. A column has one link and a field any number of them; `linksPerSource` and `linksPerTarget` change that. The component only reports: saving the links is up to you.
 
+### 7. Filter a list by its properties
+
+Import `MkiFacetFilter`, give it the items and say which properties to filter by. No provider or setting is needed.
+
+```ts
+import { Component } from '@angular/core';
+import { MkiFacetFilter, MkiFacetFilterFacet } from '@mki-ng/components/facet-filter';
+
+interface Book {
+  id: number;
+  title: string;
+  genre: string;
+  language: string;
+}
+
+@Component({
+  selector: 'app-books',
+  imports: [MkiFacetFilter],
+  template: `
+    <mki-facet-filter #filter="mkiFacetFilter" [items]="books" [facets]="facets" />
+
+    <p>{{ filter.matches().length }} books</p>
+    <ul>
+      @for (book of filter.matches(); track book.id) {
+        <li>{{ book.title }}</li>
+      }
+    </ul>
+  `,
+})
+export class BooksComponent {
+  readonly books: Book[] = [
+    { id: 1, title: 'Cold Harbor Road', genre: 'Crime', language: 'English' },
+    { id: 2, title: 'Nebel im Hafen', genre: 'Crime', language: 'German' },
+    { id: 3, title: 'Feldwege', genre: 'Poetry', language: 'German' },
+  ];
+  readonly facets: MkiFacetFilterFacet<Book>[] = [
+    { id: 'genre', label: 'Genre', value: (book) => book.genre },
+    { id: 'language', label: 'Language', value: (book) => book.language },
+  ];
+}
+```
+
+The component finds the options in the books and shows how many books each of them leads to. The groups narrow each other: after "Poetry", only the languages of the poetry books are left, and the user can start with either group. `filter.matches()` holds the books that match the choices. Showing them is up to you.
+
 ### Next steps
 
 The [Window usage guide](docs/guides/window.md) covers everything about windows:
@@ -243,6 +288,18 @@ The [Link mapper usage guide](docs/guides/link-mapper.md) covers everything abou
 - The filter for items without a link, the selection, and read-only use
 - Template slots for the content of an item and for an empty list
 - Settings for the application or a part of it with `provideMkiLinkMapperConfig()`, including every displayed text
+- Styling: classes, `data-*` attributes, CSS variables, the rules a replacement stylesheet must keep
+- Keyboard interaction and accessibility, right-to-left, supported scope and known limitations
+
+The [Facet filter usage guide](docs/guides/facet-filter.md) covers everything about filtering a list:
+
+- Items and the properties to filter by, items with several values, your own order and texts for the options
+- Choices that the component manages or that you control, and keeping them in the address of the page
+- How the groups narrow each other, and what happens to options that lead to no item
+- What stays under the pointer while the groups change their height
+- Long groups, a limited height, and a panel that can be closed on narrow screens
+- A template slot for the content of an option
+- Settings for the application or a part of it with `provideMkiFacetFilterConfig()`, including every displayed text
 - Styling: classes, `data-*` attributes, CSS variables, the rules a replacement stylesheet must keep
 - Keyboard interaction and accessibility, right-to-left, supported scope and known limitations
 
