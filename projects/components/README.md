@@ -7,6 +7,7 @@ Utility UI components for Angular. The components handle behavior and accessibil
 | Window (floating window manager) | `@mki-ng/components/window` |
 | Tree (folder tree) | `@mki-ng/components/tree`, optional dialogs in `@mki-ng/components/tree/dialogs` |
 | Overflow tab (tab strip that adapts to its width) | `@mki-ng/components/overflow-tab` |
+| Link mapper (two lists whose items are linked with lines) | `@mki-ng/components/link-mapper` |
 
 > The package is not published to npm yet.
 
@@ -103,6 +104,35 @@ export class SidePanelComponent {
 
 When the tabs do not fit, they give up their labels in steps and keep their icons, and a strip that is still too narrow slides. `slideOverflow()` and `menuOverflow()` are the other built-in strategies. The strip draws the tabs only: showing the view of the selected tab is up to you.
 
+Link the items of two lists. Import `MkiLinkMapper`, give it the lists and bind the links:
+
+```ts
+import { Component, signal } from '@angular/core';
+import { MkiLinkMapper, MkiLinkMapperItem, MkiLinkMapperLink } from '@mki-ng/components/link-mapper';
+
+@Component({
+  selector: 'app-import',
+  imports: [MkiLinkMapper],
+  template: `
+    <mki-link-mapper label="Columns and fields" [sources]="columns" [targets]="fields" [(links)]="links" />
+  `,
+})
+export class ImportComponent {
+  readonly columns: MkiLinkMapperItem[] = [
+    { id: 1, label: 'Full name', detail: 'Anna Meyer' },
+    { id: 2, label: 'Phone', detail: '+49 30 5550100' },
+    { id: 3, label: 'Mobile', detail: '+49 170 5550101' },
+  ];
+  readonly fields: MkiLinkMapperItem[] = [
+    { id: 'name', label: 'Name' },
+    { id: 'phone', label: 'Phone numbers' },
+  ];
+  readonly links = signal<readonly MkiLinkMapperLink[]>([{ source: 1, target: 'name' }]);
+}
+```
+
+The user presses two items or drags a line between them. A source item has one link and a target item any number of them; `linksPerSource` and `linksPerTarget` change that. The component only reports: saving the links is up to you.
+
 ## Documentation
 
 - [Window usage guide](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/guides/window.md)
@@ -111,6 +141,8 @@ When the tabs do not fit, they give up their labels in steps and keep their icon
 - [Tree behavior specification](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/specs/tree.md)
 - [Overflow tab usage guide](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/guides/overflow-tab.md)
 - [Overflow tab behavior specification](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/specs/overflow-tab.md)
+- [Link mapper usage guide](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/guides/link-mapper.md)
+- [Link mapper behavior specification](https://github.com/doristien1208/mki-ng-tools-components/blob/main/docs/specs/link-mapper.md)
 - [Source code and all documentation](https://github.com/doristien1208/mki-ng-tools-components)
 
 ## License

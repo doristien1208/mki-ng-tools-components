@@ -1,0 +1,68 @@
+/* The page layout comes from window-page.component.css; these rules are for the link mapper page. */
+.panel label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.width {
+  flex: 1;
+  min-width: 0;
+}
+
+.page {
+  min-width: 0;
+}
+
+.card {
+  min-width: 0;
+}
+
+.frame {
+  max-width: 100%;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.7rem;
+}
+
+/* The content the item template of the page draws. */
+.typed {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.typed > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.typed small {
+  color: var(--mki-color-muted);
+}
+
+.star {
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.star:focus-visible {
+  outline: 2px solid var(--mki-color-accent);
+}
+
+.filler {
+  height: 50vh;
+  padding: 1rem;
+  color: var(--mki-color-muted);
+}

@@ -1,0 +1,413 @@
+/*
+ * mki link mapper: two lists whose items are linked with lines, with their headings, the hint
+ * line, the control for the filter and the remove controls.
+ *
+ * The rules only read the classes and data-* attributes listed in the style contract.
+ * Every value that is a matter of taste is a custom property: --mki-link-mapper-* for this
+ * component, falling back to the --mki-* theme tokens.
+ *
+ *   --mki-link-mapper-gutter         width of the space between the lists (default 6rem)
+ *   --mki-link-mapper-item-height    least height of an item (default 2.25rem, small 1.75rem)
+ *   --mki-link-mapper-padding        space at both ends of an item
+ *   --mki-link-mapper-gap            space between the parts of an item
+ *   --mki-link-mapper-fg / -muted / -accent / -hover-bg / -selected-bg / -border
+ *   --mki-link-mapper-anchor-size    size of the mark the lines end at
+ *   --mki-link-mapper-linked / -unlinked / -changed   colors of the three states of an item
+ *   --mki-link-mapper-line / -line-size               color and thickness of a line
+ *   --mki-link-mapper-remove-bg / -remove-fg          the remove control on a line
+ *   --mki-link-mapper-duration       length of the animations
+ *
+ * The component measures where the anchors are drawn, so an anchor can be anywhere in its item
+ * and have any size. Three things must stay true, here and in any replacement of this file:
+ *
+ *   - a remove control of an item that is out of sight is out of reach too: it is hidden with
+ *     "visibility", and it is visible while the focus is in its row;
+ *   - linked, not linked and changed differ in more than color;
+ *   - an item, a remove control and a button of the filter are at least 24 by 24 pixels.
+ */
+@import './theme.css';
+
+@layer mki {
+  /* ------------------------------------------------------------------ component */
+
+  .mki-link-mapper {
+    --_item-height: var(--mki-link-mapper-item-height, 2.25rem);
+    --_pad: var(--mki-link-mapper-padding, 0.625rem);
+    --_gap: var(--mki-link-mapper-gap, 0.5rem);
+    --_fg: var(--mki-link-mapper-fg, var(--mki-color-on-surface));
+    --_muted: var(--mki-link-mapper-muted, var(--mki-color-muted));
+    --_accent: var(--mki-link-mapper-accent, var(--mki-color-accent));
+    --_hover: var(--mki-link-mapper-hover-bg, var(--mki-color-hover));
+    --_selected: var(--mki-link-mapper-selected-bg, color-mix(in srgb, var(--_accent) 16%, transparent));
+    --_border: var(--mki-link-mapper-border, var(--mki-color-border));
+    --_anchor: var(--mki-link-mapper-anchor-size, 0.625rem);
+    --_linked: var(--mki-link-mapper-linked, var(--_accent));
+    --_unlinked: var(--mki-link-mapper-unlinked, var(--_muted));
+    /* Between the two colors around the hue circle: as strong as they are, and like neither. */
+    --_changed: var(--mki-link-mapper-changed, color-mix(in oklch, var(--mki-color-danger), var(--_accent)));
+    --_line: var(--mki-link-mapper-line, var(--_muted));
+    --_line-size: var(--mki-link-mapper-line-size, 1.5px);
+    --_duration: var(--mki-link-mapper-duration, var(--mki-duration));
+    /* Given a height, the lists take what the bar leaves over. */
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    box-sizing: border-box;
+    min-width: 0;
+    font: var(--mki-font-size) / 1.45 var(--mki-font);
+    color: var(--_fg);
+  }
+
+  .mki-link-mapper-sm {
+    --_item-height: var(--mki-link-mapper-item-height, 1.75rem);
+    --_pad: var(--mki-link-mapper-padding, 0.5rem);
+    --_gap: var(--mki-link-mapper-gap, 0.375rem);
+    --_anchor: var(--mki-link-mapper-anchor-size, 0.5rem);
+    font-size: 0.8125rem;
+  }
+
+  .mki-link-mapper[hidden] {
+    display: none;
+  }
+
+  /* ------------------------------------------------------------------ bar */
+
+  .mki-link-mapper-bar {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 1rem;
+    min-width: 0;
+  }
+
+  /* One line whatever it says: the lists must not move while the user aims at an item. */
+  .mki-link-mapper-hint {
+    flex: 1 1 14rem;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--_muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mki-link-mapper-filter {
+    display: flex;
+    flex: none;
+    gap: 0.125rem;
+    margin-inline-start: auto;
+    padding: 0.125rem;
+    background: var(--mki-color-surface-muted);
+    border-radius: var(--mki-radius-small);
+  }
+
+  .mki-link-mapper-filter-option {
+    box-sizing: border-box;
+    min-width: 1.5rem;
+    min-height: 1.5rem;
+    margin: 0;
+    padding: 0 0.625rem;
+    font: inherit;
+    font-size: 0.8125rem;
+    color: var(--_muted);
+    white-space: nowrap;
+    background: transparent;
+    border: 0;
+    border-radius: calc(var(--mki-radius-small) - 1px);
+    cursor: pointer;
+  }
+
+  .mki-link-mapper-filter-option:hover {
+    color: var(--_fg);
+  }
+
+  .mki-link-mapper-filter-option[aria-pressed='true'] {
+    color: var(--_fg);
+    font-weight: 600;
+    background: var(--mki-color-surface);
+    box-shadow: 0 0 0 1px var(--_border);
+  }
+
+  /* ------------------------------------------------------------------ lists */
+
+  .mki-link-mapper-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 0.75rem;
+    min-width: 0;
+    padding: 0 var(--_pad) 0.375rem;
+  }
+
+  .mki-link-mapper-title {
+    min-width: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .mki-link-mapper-count {
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--_muted);
+  }
+
+  .mki-link-mapper-list {
+    box-sizing: border-box;
+    min-width: 0;
+    background: var(--mki-color-surface);
+    border: 1px solid var(--_border);
+    border-radius: var(--mki-radius);
+  }
+
+  /*
+   * A scroll bar is at the end of a line of text, which is between the source items and their
+   * lines. Turning the direction of the source list alone moves it to the outer side.
+   */
+  .mki-link-mapper:dir(ltr) > .mki-link-mapper-body > .mki-link-mapper-list[data-side='source'] {
+    direction: rtl;
+  }
+
+  .mki-link-mapper:dir(ltr) > .mki-link-mapper-body > .mki-link-mapper-list[data-side='source'] > * {
+    direction: ltr;
+  }
+
+  .mki-link-mapper:dir(rtl) > .mki-link-mapper-body > .mki-link-mapper-list[data-side='source'] {
+    direction: ltr;
+  }
+
+  .mki-link-mapper:dir(rtl) > .mki-link-mapper-body > .mki-link-mapper-list[data-side='source'] > * {
+    direction: rtl;
+  }
+
+  .mki-link-mapper-empty {
+    padding: 1.5rem 1rem;
+    color: var(--_muted);
+    text-align: center;
+  }
+
+  /* ------------------------------------------------------------------ item */
+
+  .mki-link-mapper-item {
+    display: flex;
+    align-items: center;
+    gap: var(--_gap);
+    box-sizing: border-box;
+    min-height: var(--_item-height);
+    padding: 0.25rem var(--_pad);
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--_duration) var(--mki-easing);
+  }
+
+  .mki-link-mapper-item :is(input, textarea, [contenteditable]) {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .mki-link-mapper-content {
+    flex: 1 1 auto;
+    min-width: 0;
+    border-radius: 2px;
+  }
+
+  .mki-link-mapper-label,
+  .mki-link-mapper-detail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mki-link-mapper-detail {
+    font-size: 0.75rem;
+    line-height: 1.35;
+    color: var(--_muted);
+  }
+
+  .mki-link-mapper-link-count {
+    flex: none;
+    box-sizing: border-box;
+    min-width: 1.125rem;
+    padding: 0 0.3125rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.125rem;
+    text-align: center;
+    color: var(--_muted);
+    background: var(--mki-color-surface-muted);
+    border-radius: 999px;
+  }
+
+  .mki-link-mapper-item[data-partner] {
+    background: color-mix(in srgb, var(--_accent) 8%, transparent);
+  }
+
+  @media (hover: hover) {
+    .mki-link-mapper-item:hover {
+      background: var(--_hover);
+    }
+  }
+
+  .mki-link-mapper-item[data-selected] {
+    background: var(--_selected);
+    box-shadow: inset 0 0 0 1px var(--_accent);
+  }
+
+  /* A release would link this item. */
+  .mki-link-mapper-item[data-drop] {
+    background: var(--_selected);
+    box-shadow: inset 0 0 0 2px var(--_accent);
+  }
+
+  .mki-link-mapper-item[data-disabled],
+  .mki-link-mapper-item[data-unavailable] {
+    background: transparent;
+    cursor: not-allowed;
+  }
+
+  .mki-link-mapper-item[data-disabled] > .mki-link-mapper-content,
+  .mki-link-mapper-item[data-unavailable] > :is(.mki-link-mapper-content, .mki-link-mapper-anchor) {
+    opacity: 0.45;
+  }
+
+  /* ------------------------------------------------------------------ anchor */
+
+  /*
+   * Hollow: not linked. Filled: linked. Standing on its corner: changed. All of it is drawn with
+   * the border, which stays visible where the browser replaces the background colors.
+   */
+  .mki-link-mapper-anchor {
+    flex: none;
+    box-sizing: border-box;
+    width: var(--_anchor);
+    height: var(--_anchor);
+    border: 2px solid var(--_unlinked);
+    border-radius: 50%;
+  }
+
+  .mki-link-mapper-item[data-side='target'] > .mki-link-mapper-anchor {
+    order: -1;
+  }
+
+  .mki-link-mapper-item[data-linked] > .mki-link-mapper-anchor {
+    border-width: calc(var(--_anchor) / 2);
+    border-color: var(--_linked);
+  }
+
+  .mki-link-mapper-item[data-changed] > .mki-link-mapper-anchor {
+    border-color: var(--_changed);
+    border-radius: 1px;
+    rotate: 45deg;
+  }
+
+  /* ------------------------------------------------------------------ remove controls */
+
+  .mki-link-mapper-item-remove,
+  .mki-link-mapper-line-remove {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+  }
+
+  /*
+   * Hidden, not only transparent: nothing hovers on a touch screen, and a tap on a part of the
+   * item that looks empty would remove its links.
+   */
+  .mki-link-mapper-item-remove {
+    visibility: hidden;
+    /* Reaches into the space above and below, so an item does not grow with its first link. */
+    margin: -0.25rem 0;
+    color: var(--_muted);
+    background: transparent;
+    border-radius: var(--mki-radius-small);
+  }
+
+  .mki-link-mapper-item[data-selected] .mki-link-mapper-item-remove,
+  .mki-link-mapper-item:focus-within .mki-link-mapper-item-remove {
+    visibility: visible;
+  }
+
+  @media (hover: hover) {
+    .mki-link-mapper-item:hover .mki-link-mapper-item-remove {
+      visibility: visible;
+    }
+  }
+
+  .mki-link-mapper-item-remove:hover {
+    color: var(--mki-color-danger);
+    background: var(--_hover);
+  }
+
+  .mki-link-mapper-line-remove {
+    color: var(--mki-link-mapper-remove-fg, var(--mki-color-on-danger));
+    background: var(--mki-link-mapper-remove-bg, var(--mki-color-danger));
+    border-radius: 999px;
+    box-shadow: 0 0 0 2px var(--mki-color-surface), var(--mki-shadow);
+  }
+
+  /* ------------------------------------------------------------------ lines */
+
+  .mki-link-mapper-line {
+    fill: none;
+    stroke: var(--_line);
+    stroke-width: var(--_line-size);
+    transition:
+      stroke var(--_duration) var(--mki-easing),
+      opacity var(--_duration) var(--mki-easing);
+  }
+
+  .mki-link-mapper-line[data-changed] {
+    stroke: var(--_changed);
+    stroke-dasharray: 6 4;
+  }
+
+  .mki-link-mapper-line:is([data-selected], [data-partner], [data-near], [data-temporary]) {
+    stroke: var(--_accent);
+    stroke-width: calc(var(--_line-size) + 1px);
+  }
+
+  /* The other lines step back while something is selected. */
+  .mki-link-mapper-lines:has([data-selected], [data-partner])
+    .mki-link-mapper-line:not([data-selected], [data-partner], [data-near], [data-temporary]) {
+    opacity: 0.35;
+  }
+
+  .mki-link-mapper-gutter:has([data-near]) {
+    cursor: pointer;
+  }
+
+  .mki-link-mapper[data-dragging] :is(.mki-link-mapper-body, .mki-link-mapper-item) {
+    cursor: grabbing;
+  }
+
+  /* ------------------------------------------------------------------ focus and motion */
+
+  .mki-link-mapper:focus-visible,
+  .mki-link-mapper-content:focus-visible,
+  .mki-link-mapper-filter-option:focus-visible,
+  .mki-link-mapper-item-remove:focus-visible {
+    outline: 2px solid var(--_accent);
+    outline-offset: 1px;
+  }
+
+  .mki-link-mapper-line-remove:focus-visible {
+    outline: 2px solid var(--_accent);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mki-link-mapper-item,
+    .mki-link-mapper-line {
+      transition: none;
+    }
+  }
+}

@@ -1,7 +1,7 @@
 {
   "name": "@mki-ng/components",
   "version": "0.0.1",
-  "description": "Utility UI components for Angular: a floating window manager, a folder tree and a tab strip that adapts to its width. The components handle behavior and accessibility; the appearance is an optional plain CSS stylesheet.",
+  "description": "Utility UI components for Angular: a floating window manager, a folder tree, a tab strip that adapts to its width and a link mapper for two lists. The components handle behavior and accessibility; the appearance is an optional plain CSS stylesheet.",
   "keywords": [
     "angular",
     "components",
@@ -19,6 +19,10 @@
     "tab-strip",
     "overflow",
     "responsive",
+    "link-mapper",
+    "field-mapping",
+    "matching",
+    "drag-and-drop",
     "accessibility",
     "css-variables"
   ],

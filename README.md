@@ -7,6 +7,7 @@ Utility UI components for Angular. Every component is designed and implemented a
 | Window (floating window manager) | `@mki-ng/components/window` | Implemented, not published yet | [Usage guide](docs/guides/window.md), [specification](docs/specs/window.md) |
 | Tree (folder tree) | `@mki-ng/components/tree`, optional dialogs in `@mki-ng/components/tree/dialogs` | Implemented, not published yet | [Usage guide](docs/guides/tree.md), [specification](docs/specs/tree.md) |
 | Overflow tab (tab strip that adapts to its width) | `@mki-ng/components/overflow-tab` | Implemented, not published yet | [Usage guide](docs/guides/overflow-tab.md), [specification](docs/specs/overflow-tab.md) |
+| Link mapper (two lists whose items are linked with lines) | `@mki-ng/components/link-mapper` | Implemented, not published yet | [Usage guide](docs/guides/link-mapper.md), [specification](docs/specs/link-mapper.md) |
 
 > The package `@mki-ng/components` is not published to npm yet. The prefix of classes, CSS variables and selectors is always `mki`, whatever the package name.
 
@@ -41,7 +42,7 @@ Add one line to your global CSS (everything: theme variables and every component
 @import '@mki-ng/components/styles/mki.css';
 ```
 
-For one component only, add its file to `styles` in `angular.json` instead: `node_modules/@mki-ng/components/styles/window.css`, `tree.css` or `overflow-tab.css` in the same folder (each includes the theme variables).
+For one component only, add its file to `styles` in `angular.json` instead: `node_modules/@mki-ng/components/styles/window.css`, `tree.css`, `overflow-tab.css` or `link-mapper.css` in the same folder (each includes the theme variables).
 
 Every rule sits in `@layer mki`, so your own unlayered CSS always wins and overrides need no specificity tricks:
 
@@ -165,6 +166,37 @@ export class SidePanelComponent {
 
 The strip selects the first tab and keeps `view` in step. When the panel gets too narrow for both tabs, the tab that is not selected gives up its label and keeps its icon and its badge; narrower still, both do; and when not even that fits, the strip slides. The strip draws the tabs only: showing the view of the selected tab is up to you.
 
+### 6. Link the items of two lists
+
+Import `MkiLinkMapper`, give it two lists and bind the links. No provider or setting is needed.
+
+```ts
+import { Component, signal } from '@angular/core';
+import { MkiLinkMapper, MkiLinkMapperItem, MkiLinkMapperLink } from '@mki-ng/components/link-mapper';
+
+@Component({
+  selector: 'app-import',
+  imports: [MkiLinkMapper],
+  template: `
+    <mki-link-mapper label="Columns and fields" [sources]="columns" [targets]="fields" [(links)]="links" />
+  `,
+})
+export class ImportComponent {
+  readonly columns: MkiLinkMapperItem[] = [
+    { id: 1, label: 'Full name', detail: 'Anna Meyer' },
+    { id: 2, label: 'Phone', detail: '+49 30 5550100' },
+    { id: 3, label: 'Mobile', detail: '+49 170 5550101' },
+  ];
+  readonly fields: MkiLinkMapperItem[] = [
+    { id: 'name', label: 'Name' },
+    { id: 'phone', label: 'Phone numbers' },
+  ];
+  readonly links = signal<readonly MkiLinkMapperLink[]>([{ source: 1, target: 'name' }]);
+}
+```
+
+The user presses a column and then a field, or drags a line from one to the other, and `links` holds the new list. A column has one link and a field any number of them; `linksPerSource` and `linksPerTarget` change that. The component only reports: saving the links is up to you.
+
 ### Next steps
 
 The [Window usage guide](docs/guides/window.md) covers everything about windows:
@@ -199,6 +231,18 @@ The [Overflow tab usage guide](docs/guides/overflow-tab.md) covers everything ab
 - Writing your own strategy
 - Icons as text or templates, and tying the view of the selected tab to the strip
 - Settings for the application or a part of it with `provideMkiOverflowTabConfig()`, including every displayed text
+- Styling: classes, `data-*` attributes, CSS variables, the rules a replacement stylesheet must keep
+- Keyboard interaction and accessibility, right-to-left, supported scope and known limitations
+
+The [Link mapper usage guide](docs/guides/link-mapper.md) covers everything about linking two lists:
+
+- Items and links as data, your own fields, and links that the component manages or that you control
+- Making and removing links by pressing, by dragging and with the keyboard
+- Which links are possible: limits for each list, your own rule, disabled items
+- Marking what differs from the saved links, and saving or discarding the changes
+- The filter for items without a link, the selection, and read-only use
+- Template slots for the content of an item and for an empty list
+- Settings for the application or a part of it with `provideMkiLinkMapperConfig()`, including every displayed text
 - Styling: classes, `data-*` attributes, CSS variables, the rules a replacement stylesheet must keep
 - Keyboard interaction and accessibility, right-to-left, supported scope and known limitations
 

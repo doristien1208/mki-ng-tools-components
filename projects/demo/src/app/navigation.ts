@@ -1,12 +1,13 @@
 import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Injectable, inject, signal } from '@angular/core';
 
-export type DemoPage = 'window' | 'tree' | 'overflow-tab';
+export type DemoPage = 'window' | 'tree' | 'overflow-tab' | 'link-mapper';
 
 const PAGES: readonly { readonly id: DemoPage; readonly label: string }[] = [
   { id: 'window', label: 'Window' },
   { id: 'tree', label: 'Tree' },
   { id: 'overflow-tab', label: 'Overflow tab' },
+  { id: 'link-mapper', label: 'Link mapper' },
 ];
 
 /** Which acceptance page is shown. Kept in the URL fragment, so a page can be linked to. */

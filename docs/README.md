@@ -6,9 +6,11 @@
 | [guides/window.md](guides/window.md) | Window usage guide: installation, API, settings, styling, recipes |
 | [guides/tree.md](guides/tree.md) | Tree usage guide: data, the two presentations, API, settings, styling |
 | [guides/overflow-tab.md](guides/overflow-tab.md) | Overflow tab usage guide: tabs, selection, the three strategies, sliding, your own strategy, styling |
+| [guides/link-mapper.md](guides/link-mapper.md) | Link mapper usage guide: items, links, limits, saving changes, the filter, templates, styling |
 | [specs/window.md](specs/window.md) | Behavior specification of the floating window manager |
 | [specs/tree.md](specs/tree.md) | Behavior specification of the folder tree |
 | [specs/overflow-tab.md](specs/overflow-tab.md) | Behavior specification of the tab strip that adapts to its width |
+| [specs/link-mapper.md](specs/link-mapper.md) | Behavior specification of the link mapper: two lists whose items are linked with lines |
 | [specs/_template.md](specs/_template.md) | Template for the specification of a new component |
 
 ## Adding a component
@@ -28,6 +30,7 @@
 | Window | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/window`; not published to npm yet | Each of the 81 `W-xx` requirements has a test, 179 tests in total, plus the public API snapshot check |
 | Tree | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/tree`, default dialogs in `projects/components/tree/dialogs`; not published to npm yet | Each of the 66 `T-xx` requirements has a test, 219 tests in total, plus the public API snapshot check for each entry point |
 | Overflow tab | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/overflow-tab`; not published to npm yet | Each of the 56 `OT-xx` requirements has a test, 156 tests in total, plus the public API snapshot check |
+| Link mapper | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/link-mapper`; not published to npm yet | Each of the 70 `LM-xx` requirements has a test, 157 tests in total, plus the public API snapshot check |
 
 ## Project structure
 
@@ -40,11 +43,12 @@
 | `projects/components/tree` | Secondary entry point of Tree, built the same way: `public-api.ts`, its two snapshots, and the internal state core in `src/core` |
 | `projects/components/tree/dialogs` | Entry point of its own for the optional default dialogs of Tree (`@mki-ng/components/tree/dialogs`). It uses `@angular/cdk/dialog` and only the public API of the tree; the tree does not depend on it |
 | `projects/components/overflow-tab` | Secondary entry point of Overflow tab, built the same way. `src/core` is the layout core that does not depend on Angular: reading the tabs, the three strategies and the choice of a plan (internal apart from the strategies and their types) |
+| `projects/components/link-mapper` | Secondary entry point of Link mapper, built the same way. `src/core` is the core that does not depend on Angular: reading the items and the links, the rules for a new link, and the geometry of the lines (internal apart from the public types) |
 | `scripts/check-public-api.mjs` | Compares the public API of the built package with the snapshots and checks that its type declarations hold the public symbols only. It finds the entry points in the build output, so a new one is covered without a change. `npm test` builds the library and runs it first |
-| `projects/components/styles` | The style layer: `theme.css` (theme variables), `window.css` (Window only), `tree.css` (Tree only), `overflow-tab.css` (Overflow tab only), `mki.css` (everything) |
+| `projects/components/styles` | The style layer: `theme.css` (theme variables), `window.css` (Window only), `tree.css` (Tree only), `overflow-tab.css` (Overflow tab only), `link-mapper.css` (Link mapper only), `mki.css` (everything) |
 | `projects/components/README.md` | Text of the npm package page, packaged into `dist/components` by the build |
 | `projects/components/LICENSE` | Copy of the root `LICENSE`. ng-packagr can only copy files from the library folder, so the two copies must stay the same |
-| `projects/demo` | Demo app, which is also the manual acceptance page: one page per component (Window, Tree, Overflow tab; a page opens directly at `#tree` or `#overflow-tab`), each with the scenarios of section 8 of its specification |
+| `projects/demo` | Demo app, which is also the manual acceptance page: one page per component (Window, Tree, Overflow tab, Link mapper; a page opens directly at `#tree`, `#overflow-tab` or `#link-mapper`), each with the scenarios of section 8 of its specification |
 | `projects/site` | Showcase and documentation site (`npm run start:site`, `npm run build:site`), built on the library components with a pixel-art theme over `@layer mki` |
 
 ## Renaming the package

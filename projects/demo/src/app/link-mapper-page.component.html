@@ -1,0 +1,262 @@
+<aside class="panel">
+  <demo-page-switch />
+  <header class="panel-header">
+    <h1>Link mapper acceptance page</h1>
+    <div class="theme" role="group" aria-label="Theme">
+      @for (option of ['system', 'light', 'dark']; track option) {
+        <button
+          type="button"
+          class="demo-button"
+          [attr.aria-pressed]="theme() === option"
+          (click)="setTheme($any(option))"
+        >
+          {{ option === 'system' ? 'System' : option === 'light' ? 'Light' : 'Dark' }}
+        </button>
+      }
+    </div>
+  </header>
+
+  <section>
+    <h2>Settings of every component</h2>
+    <div class="row">
+      <label>
+        Direction
+        <select data-test="direction" (change)="direction.set($any(value($event)))">
+          <option value="ltr" [selected]="direction() === 'ltr'">Left to right</option>
+          <option value="rtl" [selected]="direction() === 'rtl'">Right to left</option>
+        </select>
+      </label>
+      <label>
+        <input type="checkbox" data-test="small" [checked]="small()" (change)="small.set(isChecked($event))" />
+        Small
+      </label>
+      <label>
+        <input type="checkbox" data-test="readonly" [checked]="readonly()" (change)="readonly.set(isChecked($event))" />
+        Read-only
+      </label>
+    </div>
+    <div class="row">
+      <label>
+        <input type="checkbox" data-test="hint" [checked]="hint()" (change)="hint.set(isChecked($event))" />
+        Hint line
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          data-test="filter-control"
+          [checked]="filterControl()"
+          (change)="filterControl.set(isChecked($event))"
+        />
+        Filter control
+      </label>
+    </div>
+    <div class="row">
+      Width
+      <input
+        type="range"
+        class="width"
+        min="30"
+        max="100"
+        step="1"
+        aria-label="Width of every component in percent"
+        data-test="width"
+        [value]="width()"
+        (input)="width.set(+value($event))"
+      />
+      <output>{{ width() }}%</output>
+    </div>
+    <div class="row">
+      Height of the first
+      @for (preset of [null, 340, 220]; track preset) {
+        <button
+          type="button"
+          class="demo-button"
+          [attr.data-test]="'height-' + (preset ?? 'auto')"
+          [attr.aria-pressed]="height() === preset"
+          (click)="height.set(preset)"
+        >
+          {{ preset ?? 'Auto' }}
+        </button>
+      }
+    </div>
+  </section>
+
+  <section>
+    <h2>Data (owned by the page)</h2>
+    <div class="row">
+      <label>
+        <input type="checkbox" data-test="pass-back" [checked]="passBack()" (change)="passBack.set(isChecked($event))" />
+        The page passes the changes of the first component back
+      </label>
+    </div>
+    <div class="row">
+      <button type="button" class="demo-button" data-test="toggle-remarks" (click)="toggleRemarks()">
+        Remove or add the column "Remarks"
+      </button>
+      <button type="button" class="demo-button" data-test="reset" (click)="reset()">Reset data</button>
+    </div>
+    <div class="row">Checks of this page: <output #checks data-test="checks"></output></div>
+  </section>
+
+  <section>
+    <h2>Event log</h2>
+    <ul class="log" data-test="log">
+      @for (entry of log(); track $index) {
+        <li>{{ entry }}</li>
+      } @empty {
+        <li class="is-empty">No events yet</li>
+      }
+    </ul>
+  </section>
+
+  <section>
+    <h2>Acceptance scenarios</h2>
+    <ol class="scenarios">
+      <li>First component: press "Phone (mobile)", then "Phone numbers". A line connects them, the field shows the number 2, and nothing is selected any more. The same in the other order gives the same link.</li>
+      <li>Drag a line from an item to an item of the other list, in both directions: over an item it can be linked with, the line ends at the anchor of that item. Release it next to the lists, or press <kbd>Esc</kbd> on the way: nothing changes.</li>
+      <li>Link "City" with "Name": its old line is gone, and the log shows one added and one removed link. The line, "City", "Address" and "Name" are marked as changed.</li>
+      <li>Link it back: nothing is marked as changed. "Save" makes the current links the original ones.</li>
+      <li>Press both ends of a link: its line is selected, with a remove control in the middle. <kbd>Delete</kbd> removes it. Scroll a list: the control stays on the visible part of the line.</li>
+      <li>Move the pointer through the space between the lists: the line a press would take is highlighted. Press it.</li>
+      <li>"Imported on" and "Created on" are disabled: neither can be selected, their line can, and it has no remove control.</li>
+      <li>"Not linked": only the columns and fields without a link are shown. Link two of them: both stay, with their line.</li>
+      <li>Drag a line to the lower edge of the field list and hold the pointer still: the list scrolls on, and the marked field changes.</li>
+      <li>Second component: every country has one capital and every capital one country. A new link replaces the old links of both. The component manages its links itself.</li>
+      <li>Third component: only values of the same type can be linked, and an axis takes two at most. The others are dimmed while an item is selected. The star is a control of its own.</li>
+      <li>Fourth component: 500 items on each side with 500 links. The lines follow the scrolling, and "Checks of this page" does not count up while scrolling or dragging.</li>
+      <li>Keyboard only: <kbd>Tab</kbd> goes to the filter, the first list, the second list and the remove control of a selected line. Up, Down, <kbd>Home</kbd>, <kbd>End</kbd> and typing move inside a list; <kbd>Enter</kbd> or <kbd>Space</kbd> presses an item; Right goes to its remove control.</li>
+      <li>"Direction: Right to left": the first list is on the right and the lines still end at the anchors.</li>
+      <li>"Read-only": items can be selected and show what they are linked with. No control removes a link.</li>
+      <li>Untick "passes the changes back": the log shows the request, and the lines stay as they are.</li>
+      <li>With a finger: moving along a list scrolls it, moving towards the other list draws a line, a tap selects.</li>
+    </ol>
+  </section>
+</aside>
+
+<main class="page" [attr.dir]="direction()">
+  <section class="card">
+    <h2>Columns of a file and the fields of a contact: links controlled and saved by the page</h2>
+    <p>Several columns can fill one field. The saved links are the original ones, so every change is marked.</p>
+    <div class="frame" [style.width.%]="width()">
+      <mki-link-mapper
+        #mapping="mkiLinkMapper"
+        label="Columns and fields"
+        sourcesLabel="Columns of the file"
+        targetsLabel="Fields of a contact"
+        data-test="mapping"
+        [class.mki-link-mapper-sm]="small()"
+        [style.height.px]="height()"
+        [sources]="columns()"
+        [targets]="fields"
+        [links]="links()"
+        [original]="saved()"
+        [(filter)]="filter"
+        [readonly]="readonly()"
+        [hint]="hint()"
+        [filterControl]="filterControl()"
+        (linksChange)="onLinks($event)"
+        (edit)="onEdit('columns', $event)"
+        (selectionChange)="onSelection('columns', $event)"
+      />
+      <div class="actions">
+        <button
+          type="button"
+          class="demo-button"
+          data-test="save"
+          [disabled]="!mapping.difference().added.length && !mapping.difference().removed.length"
+          (click)="save()"
+        >
+          Save
+        </button>
+        <button type="button" class="demo-button" data-test="revert" (click)="revert()">Revert</button>
+        <span data-test="difference">
+          {{ countOfLinks() }} links, {{ mapping.difference().added.length }} added and
+          {{ mapping.difference().removed.length }} removed since the last save
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Pairs: one link for each item, managed by the component</h2>
+    <div class="frame" [style.width.%]="width()">
+      <mki-link-mapper
+        label="Countries and capitals"
+        sourcesLabel="Countries"
+        targetsLabel="Capitals"
+        data-test="pairs"
+        [class.mki-link-mapper-sm]="small()"
+        [sources]="countries"
+        [targets]="capitals"
+        [linksPerTarget]="1"
+        [readonly]="readonly()"
+        [hint]="hint()"
+        [filterControl]="filterControl()"
+        (edit)="onEdit('pairs', $event)"
+        (selectionChange)="onSelection('pairs', $event)"
+      />
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Rules: only equal types, two links for each target, and a template with a control</h2>
+    <div class="frame" [style.width.%]="width()">
+      <mki-link-mapper
+        label="Measured values and axes"
+        sourcesLabel="Measured values"
+        targetsLabel="Parts of the chart"
+        data-test="rules"
+        [class.mki-link-mapper-sm]="small()"
+        [sources]="sensors"
+        [targets]="axes"
+        [linksPerTarget]="2"
+        [canLink]="sameType"
+        [readonly]="readonly()"
+        [hint]="hint()"
+        [filterControl]="filterControl()"
+        (edit)="onEdit('rules', $event)"
+        (selectionChange)="onSelection('rules', $event)"
+      >
+        <ng-template mkiLinkMapperItem let-item let-side="side">
+          <div class="typed">
+            <span>{{ item.label }} <small>{{ item.type }}</small></span>
+            @if (side === 'source') {
+              <button
+                type="button"
+                class="star"
+                [attr.aria-label]="'Star ' + item.label"
+                [attr.aria-pressed]="starred().has(item.id)"
+                (click)="star(item.id)"
+              >
+                {{ starred().has(item.id) ? '&#9733;' : '&#9734;' }}
+              </button>
+            }
+          </div>
+        </ng-template>
+      </mki-link-mapper>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Long lists: 500 items on each side, 500 links</h2>
+    <div class="frame" [style.width.%]="width()">
+      <mki-link-mapper
+        label="Long lists"
+        data-test="long"
+        [class.mki-link-mapper-sm]="small()"
+        [style.height.px]="360"
+        [sources]="longSources"
+        [targets]="longTargets"
+        [(links)]="longLinks"
+        [readonly]="readonly()"
+        [hint]="hint()"
+        [filterControl]="filterControl()"
+        (edit)="onEdit('long', $event)"
+      />
+    </div>
+  </section>
+
+  <div class="filler" aria-hidden="true">
+    The page is taller than the window, so it can be seen that bringing an item into view moves its list only.
+  </div>
+</main>
