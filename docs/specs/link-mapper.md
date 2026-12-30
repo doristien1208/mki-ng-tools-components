@@ -73,7 +73,7 @@ It fits two flat lists of up to a few hundred items each. It does not fit diagra
 - **LM-42** A drag ends without a change when the pointer is released anywhere else, when `Escape` is pressed, when the browser takes the pointer away, and when the item the drag started from is no longer shown.
 - **LM-43** A drag clears the selection when it starts, and it never ends in a press.
 - **LM-44** While the pointer is held over the other list near its top or bottom edge, that list scrolls as long as it can. The marked item follows the scrolling, also when the pointer rests.
-- **LM-45** Mouse, touch and pen are supported. With a finger, a movement along a list scrolls that list, and a movement towards the other list draws a line.
+- **LM-45** Mouse, touch and pen are supported. With a finger, a movement along a list scrolls that list, and a movement towards the other list draws a line. While a line is drawn the finger does not scroll, whatever direction it goes on in. Two fingers zoom the page.
 - **LM-46** Moving the pointer during a drag does not make the application check for changes. The temporary line and the marks still follow at once.
 
 ### 3.6 Selection
@@ -250,6 +250,7 @@ The lines have a plain look of their own through SVG presentation attributes. Ev
 - **Screen distances in a scaled ancestor**: inside a scaled container, screen distances differ from the coordinates of the drawing. Measure the anchors in the coordinates of the drawing and convert the position of the pointer into them.
 - **Taking a press from pointer events only**: assistive technologies activate an element with a click that has no pointer events before it, and the item does not react. Take the press from the click, and drop the click that follows a drag.
 - **Blocking every touch gesture on the items**: a line can then be drawn with a finger, but the list can no longer be scrolled with one. Leave the gesture along the list to the browser and take the one across. When the browser takes a gesture over it cancels the pointer: that is the end of a drag, not a release.
+- **Relying on `touch-action` alone**: iOS Safari starts to scroll once the finger has moved about 10 pixels along the list, however far it has gone across, and even when a line is already being drawn. It cancels the pointer then, and every line at a slant is lost. Prevent the default of `touchmove` as well, but only while a line is drawn. The listener must not be passive, and it must be there before the finger goes down: WebKit ignores one that is added during the gesture. With more than one finger down leave the event alone, or the page can no longer be zoomed.
 - **The target of a pointer event during a drag**: with touch, every event of a gesture goes to the element it started on, and the temporary line lies under the pointer. Look up the item at the position of the pointer, and let the temporary line ignore the pointer.
 - **A list that scrolls under a resting pointer**: no pointer event arrives, and the marked item is out of date. Look it up again after every step of the scrolling.
 - **A transparent control that can still be pressed**: nothing hovers on a touch screen, so a tap on a part of an item that looks empty removes its link. Hide the control for presses too.
@@ -292,7 +293,7 @@ The lines have a plain look of their own through SVG presentation attributes. Ev
 19. A link names an item that is not in its list: nothing fails and no line is drawn. Link two other items: the reported list still contains that link.
 20. Keyboard only: go to the source list with `Tab`, to an item with Down, press `Enter`, go to the target list with `Tab`, to an item, press `Enter`: the two are linked. Remove the link with `Delete`.
 21. The component inside a window that closes on `Escape`, with an item selected: the first `Escape` clears the selection and the window stays, the second one closes the window.
-22. A touch screen: a finger that moves along the source list scrolls it. A finger that moves towards the target list draws a line. A tap selects.
+22. A touch screen: a finger that moves along the source list scrolls it. A finger that moves towards the target list draws a line, also at a slant, and no list scrolls with it. Two fingers on the items zoom the page. A tap selects.
 23. Drag a line to the bottom edge of a long target list and hold the pointer still: the list scrolls on, and the marked item changes while the pointer rests.
 24. An assistive technology activates an item with a click alone: the item is selected.
 25. Uncontrolled, with original links that arrive later: the links start as these. Change one, then provide original links with other pairs: the links start again from the new ones.
@@ -340,7 +341,7 @@ Decisions made during implementation:
 - **Order of the events (LM-13, LM-54)**: `linksChange`, then `edit`, then `selectionChange`. Values that the component hands out are frozen; the items and links of the application are not.
 - **Compared by reference (LM-07)**: a new list is a new array. An item is the same item while its identifier stays, and a link while its two ends stay.
 - **Distances and times**: 5 px until a press becomes a drag (LM-40), 12 px around a line (LM-53), 48 px at the edges of a list for scrolling during a drag, at up to 900 px per second (LM-44), and 0.7 seconds between two typed characters that belong together (LM-110). They are fixed values inside the component.
-- **When a finger or a pen draws (LM-45)**: when it moves more across than along the list, or once it has left the list at the side. A mouse draws in every direction.
+- **When a finger or a pen draws (LM-45)**: when it moves more across than along the list, or once it has left the list at the side. A mouse draws in every direction. While a line is drawn the component prevents the default of `touchmove`, so that the browser does not start to scroll. For this both lists have a `touchmove` listener that is not passive.
 - **Measuring (LM-70, LM-71)**: the places of the anchors are read once and kept until the items or a size change. Scrolling moves the drawing and reads the scroll positions only.
 - **Change detection (LM-46, LM-74)**: scrolling, hovering and the moves of a drag are listened to outside the Angular zone and write to the document directly. The start and the end of a drag, and every change of the links or the selection, are handled inside it.
 - **Announcements (LM-12)**: a change the application does not pass back is never announced. The next change replaces an announcement that is still waiting.
@@ -349,4 +350,4 @@ Decisions made during implementation:
 
 ### 10.2 Not decided yet
 
-- Drawing a line with a finger (LM-45) has to be checked on a real touch device. So far it has been tested with simulated input only. Should it turn out to be unreliable, a line can start only at the anchor, or only after a long press.
+- Drawing a line with a finger (LM-45) has to be checked on a real touch device. So far it works in Safari in the iOS 26 simulator: lines across and at a slant link, the lists scroll, and two fingers zoom. Browsers on Android have not been tried. Should it turn out to be unreliable, a line can start only at the anchor, or only after a long press.

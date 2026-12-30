@@ -304,7 +304,7 @@ Every action of the user is reported once. Linking two items can remove other li
 
 - **Link by pressing.** Press an item, then an item of the other list. Either list can come first. The first press selects the item; pressing it again clears the selection.
 - **Link by dragging.** Drag from anywhere on an item to an item of the other list, in either direction. When a release would link the item under the pointer, that item is highlighted and the line ends at its anchor. While the pointer is held near the top or the bottom of the other list, that list scrolls. Releasing anywhere else, or `Escape`, changes nothing.
-- **With a finger**, a movement along a list scrolls it, and a movement towards the other list draws a line.
+- **With a finger**, a movement along a list scrolls it, and a movement towards the other list draws a line. Once a line has started, it follows the finger in every direction. Two fingers zoom the page.
 - **Select a link** by pressing its line, or both of its ends one after the other. A press within 12 px of a line is enough, and the closest line is taken.
 - **Remove links.** A selected line has a remove control in its middle; `Delete` and `Backspace` do the same. An item has a remove control for all of its links at once. It appears while the pointer is over the item, while the item is selected, and while the focus is in its row.
 
@@ -713,5 +713,5 @@ The public API has snapshot tests: `npm test` first compares the exported names 
 - **No search, no undo history, and no automatic matching**, for example by equal names. The application can do all of these with the links it provides and the changes it receives.
 - **The selection cannot be set by the application.**
 - **Server-side rendering (SSR) is not verified yet**: the code does not access the global `window` / `document` directly, and outside a browser the lists are rendered with the state of every item and without lines, but SSR has never been run.
-- **Touch is verified with simulated input only**: drawing a line with a finger has not been tried on a real device.
+- **Touch has not been tried on a real device**: drawing a line, scrolling and zooming with fingers are checked in Safari in the iOS 26 simulator. Browsers on Android have not been tried.
 - **Screen readers have not been tried**: the roles, names, states and announcements are tested, not what a screen reader makes of them.

@@ -678,8 +678,11 @@ export class MkiLinkMapper<
       this.#element.addEventListener('pointerdown', this.#onPointerDown);
       gutter.addEventListener('pointermove', this.#onHover);
       gutter.addEventListener('pointerleave', this.#onHoverEnd);
-      source.addEventListener('scroll', this.#onScroll, { passive: true });
-      target.addEventListener('scroll', this.#onScroll, { passive: true });
+      for (const list of [source, target]) {
+        list.addEventListener('scroll', this.#onScroll, { passive: true });
+        // Added now and not when a drag starts: WebKit ignores one that is added during the gesture.
+        list.addEventListener('touchmove', this.#onTouchMove, { passive: false });
+      }
       if (view?.ResizeObserver) {
         this.#resizeObserver = new view.ResizeObserver(this.#onResize);
         this.#resizeObserver.observe(gutter);
@@ -1447,6 +1450,17 @@ export class MkiLinkMapper<
         setTimeout(() => (this.#skipClick = false));
       },
     });
+  };
+
+  /**
+   * Keeps the gesture while a finger draws a line. `touch-action` alone does not: iOS Safari starts
+   * to scroll as soon as the finger has moved a little along the list, however far it has gone
+   * across, and cancels the pointer. Two fingers still zoom the page.
+   */
+  readonly #onTouchMove = (event: TouchEvent): void => {
+    if (this.#session?.dragging && event.touches.length === 1 && event.cancelable) {
+      event.preventDefault();
+    }
   };
 
   #endDrag(): void {

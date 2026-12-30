@@ -307,6 +307,29 @@ function click(at: At, target?: Element | null): void {
   (target ?? document.elementFromPoint(at.x, at.y) ?? document.body).dispatchEvent(event);
 }
 
+/**
+ * Sends a step of a touch gesture the way a browser does: to the element the first finger started
+ * on. Any other finger is somewhere else on the page.
+ */
+function touchMove(target: Element, fingers = 1, cancelable = true): TouchEvent {
+  const { x: clientX, y: clientY } = centerOf(target);
+  const touches = Array.from(
+    { length: fingers },
+    (_, identifier) => new Touch({ identifier, target: identifier ? document.body : target, clientX, clientY }),
+  );
+  const own = touches.slice(0, 1);
+  const event = new TouchEvent('touchmove', {
+    bubbles: true,
+    cancelable,
+    composed: true,
+    touches,
+    targetTouches: own,
+    changedTouches: own,
+  });
+  target.dispatchEvent(event);
+  return event;
+}
+
 /** Presses an element, or a place in the window, with a mouse. */
 function pressAt(where: Element | At): void {
   const [at, target] = where instanceof Element ? [centerOf(where), where] : [where, null];
@@ -1539,6 +1562,47 @@ describe('MkiLinkMapper', () => {
       host.readonly.set(true);
       await render();
       expect(getComputedStyle(row('a')).touchAction).toBe('auto');
+    });
+
+    it('LM-45: the browser cannot take the gesture over once a finger draws a line, at whatever slant (scenario 22)', async () => {
+      const { cell, loose, lines, render } = await setup((host) => host.links.set([]));
+      const prevented = (item: string, fingers?: number): boolean => touchMove(cell(item), fingers).defaultPrevented;
+      const added = spyOn(EventTarget.prototype, 'addEventListener').and.callThrough();
+      const prevent = spyOn(Event.prototype, 'preventDefault').and.callThrough();
+
+      // From either list, because every event of the gesture goes to the item it started on.
+      for (const [from, to, way] of [['a', 'x', 1], ['y', 'b', -1]] as const) {
+        const init = { pointerType: 'touch', pointerId: 5 };
+        const start = centerOf(cell(from));
+
+        // Not a line yet: the browser may still scroll the list.
+        pointer('pointerdown', start, init, cell(from));
+        expect(prevented(from)).withContext(`${from}, resting`).toBeFalse();
+        pointer('pointermove', { x: start.x + 2 * way, y: start.y + 9 }, init);
+        expect(loose()).toBeNull();
+        expect(prevented(from)).withContext(`${from}, along the list`).toBeFalse();
+
+        pointer('pointermove', { x: start.x + 20 * way, y: start.y + 12 }, init);
+        expect(loose()).not.toBeNull();
+        expect(prevented(from)).withContext(`${from}, across`).toBeTrue();
+        // The line goes on along the list.
+        pointer('pointermove', { x: start.x + 24 * way, y: start.y + 70 }, init);
+        expect(prevented(from)).withContext(`${from}, at a slant`).toBeTrue();
+
+        // Two fingers zoom the page, wherever the second one is.
+        expect(prevented(from, 2)).withContext(`${from}, two fingers`).toBeFalse();
+        // A gesture that the browser has already taken over cannot be stopped, and trying to is an error in the console.
+        prevent.calls.reset();
+        touchMove(cell(from), 1, false);
+        expect(prevent).not.toHaveBeenCalled();
+
+        pointer('pointerup', centerOf(cell(to)), init);
+        await render();
+        expect(prevented(from)).withContext(`${from}, released`).toBeFalse();
+      }
+      expect(lines()).toBe('a-x b-y');
+      // WebKit ignores a listener that is added while the finger is down.
+      expect(added.calls.allArgs().map(([type]) => type)).not.toContain('touchmove');
     });
   });
 
@@ -3385,6 +3449,7 @@ describe('MkiLinkMapper', () => {
         const box = marked?.getBoundingClientRect();
         expect(!box || (box.top <= y && box.bottom >= y)).toBeTrue();
       }
+      expect(touchMove(contentOf(start)).defaultPrevented).toBeTrue();
       // The list scrolls under the resting pointer.
       pointer('pointermove', { x: target.left + 40, y: target.bottom - 3 });
       await waitFor(() => list('target').scrollTop > 200);
