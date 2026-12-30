@@ -32,6 +32,7 @@ import {
   LinkTable,
   SIDES,
   compareLinks,
+  haveSameLabels,
   limitOf,
   otherSide,
   pairKey,
@@ -614,8 +615,11 @@ export class MkiLinkMapper<
   });
   /** @internal The latest announcement. Another `id` makes it a new element, which is announced even with the same text. */
   protected readonly messages = signal<readonly { readonly id: number; readonly text: string }[]>([]);
-  /** The announcement of a change that is not shown yet. */
-  #pending: { readonly edit: MkiLinkMapperEdit; readonly text: string } | null = null;
+  /**
+   * The announcement of a change that is not shown yet. `asked` is what the change was asked for
+   * with: the items and links the application had provided. `null`: nobody had to be asked.
+   */
+  #pending: { readonly edit: MkiLinkMapperEdit; readonly text: string; readonly asked: LinkTable | null } | null = null;
 
   // ---------------------------------------------------------------- the document
 
@@ -965,15 +969,17 @@ export class MkiLinkMapper<
 
   /** Makes a change of the user, or asks the application for it. */
   #change(added: MkiLinkMapperLink | null, removed: readonly MkiLinkMapperLink[], announcement: string): void {
-    const links = this.#table().change(added, removed);
+    const table = this.#table();
+    const links = table.change(added, removed);
     const edit: MkiLinkMapperEdit = Object.freeze({
       added: added ? Object.freeze([added]) : NO_LINKS,
       removed: Object.freeze([...removed]),
       links,
     });
     this.#kept.update((kept) => withEnds([...edit.added, ...edit.removed], kept));
-    this.#pending = { edit, text: announcement };
-    if (this.links() === undefined) {
+    const isOwn = this.links() === undefined;
+    this.#pending = { edit, text: announcement, asked: isOwn ? null : table };
+    if (isOwn) {
       this.#own.update(({ pairs }) => ({ links, pairs: this.#originals()?.pairs ?? pairs }));
     }
     this.linksChange.emit(links);
@@ -1032,15 +1038,24 @@ export class MkiLinkMapper<
     this.messages.update(([last]) => [{ id: (last?.id ?? 0) + 1, text }]);
   }
 
-  /** Announces a change once it is shown: with controlled links the application can refuse it. */
+  /**
+   * Announces a change once it is shown: with controlled links the application can refuse it. Other
+   * items or links end the wait: a link the user wanted to remove can be missing in them anyway.
+   */
   #announcePending(): void {
     if (!this.#pending) {
       return;
     }
-    const { edit, text } = this.#pending;
-    const keys = new Set(this.#links().map(keyOf));
-    if (edit.added.every((link) => keys.has(keyOf(link))) && !edit.removed.some((link) => keys.has(keyOf(link)))) {
-      this.#pending = null;
+    const { edit, text, asked } = this.#pending;
+    const table = this.#table();
+    const sameItems = !asked || SIDES.every((side) => haveSameLabels(table.itemsOf(side), asked.itemsOf(side)));
+    const pairs = pairsOf(table.links);
+    if (asked && sameItems && pairs === pairsOf(asked.links)) {
+      // No answer yet. The arrays can be new ones with the same content.
+      return;
+    }
+    this.#pending = null;
+    if (sameItems && pairs === pairsOf(edit.links)) {
       this.#announce(text);
     }
   }

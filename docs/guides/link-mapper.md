@@ -670,7 +670,7 @@ The component is a group with the name you give with `label`. Each list follows 
 - **Inside a window or a dialog that closes on `Escape`**, the first `Escape` only drops the line or clears the selection. A key the component has acted on goes no further.
 - The description of an item says what it is linked with, or that it has no link, and whether that is a change. While another item is selected, it also says when the two cannot be linked. The lines themselves are hidden from assistive technology.
 - The arrow keys also reach disabled items, so that they can be read.
-- A polite live region announces what was selected and what to do next, a new link and the links it replaced, removed links, and two items that cannot be linked. With links that you control, a change is announced once you have passed it back.
+- A polite live region announces what was selected and what to do next, a new link and the links it replaced, removed links, and two items that cannot be linked. With links that you control, a change is announced once you have passed it back. It is not announced when other links, or items with other identifiers or labels, arrive instead of it or together with it.
 - When what has the focus goes away, the focus moves to the closest place that makes sense: from a remove control to its item, from an item to the closest one that is still shown.
 - Dragging is never the only way: two presses do the same.
 - With `prefers-reduced-motion: reduce` nothing is animated.

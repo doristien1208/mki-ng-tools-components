@@ -3134,6 +3134,111 @@ describe('MkiLinkMapper', () => {
       await render();
       expect(live()).toBe('Linked "Bravo" and "Yankee".');
     });
+
+    /** The latest announcement as long as the user has only asked for `a-x` to be removed. */
+    const asked = 'Link between "Alpha" and "Xray" selected. Press Delete or the button on the line to remove the link.';
+
+    /**
+     * Asks for `a-x` to be removed from the links `a-x b-y`. The application provides `data` first, and
+     * what was asked for after that. Returns the latest announcement after each of the two.
+     */
+    const announcedAfter = async (
+      { fixture, host, live, press }: Harness,
+      data: readonly [Item[], Item[], Link[]],
+    ): Promise<string[]> => {
+      const provide = (...[sources, targets, given]: typeof data): string => {
+        host.sources.set(sources);
+        host.targets.set(targets);
+        host.links.set(given);
+        fixture.detectChanges();
+        return live();
+      };
+
+      host.passBack = false;
+      provide(named(SOURCES), named(TARGETS), links('a-x b-y'));
+      await press('a', 'x');
+      key('Delete');
+      fixture.detectChanges();
+      expect(pairs(host.changes.at(-1)!)).toBe('b-y');
+      expect(live()).toBe(asked);
+      return [provide(...data), provide(named(SOURCES), named(TARGETS), links('b-y'))];
+    };
+
+    it('LM-12: a change is forgotten once the application provides other links or items', async () => {
+      const harness = await setup();
+      const [sources, targets, given] = [named(SOURCES), named(TARGETS), links('a-x b-y')];
+
+      const rows: [string, Item[], Item[], Link[]][] = [
+        // The link is missing here as well, but the user did not remove it.
+        ['no links', sources, targets, []],
+        ['another link instead', sources, targets, links('b-y c-z')],
+        ['other items and links', named('Golf Hotel'), named('Papa Quebec'), links('g-p')],
+        ['one link more', sources, targets, links('a-x b-y c-z')],
+        ['one source more', named(`${SOURCES} Golf`), targets, given],
+        ['one target less', sources, targets.slice(1), given],
+        ['a source with another label', named(SOURCES.replace('Delta', 'Dakota')), targets, given],
+        ['a target with another label', sources, named(TARGETS.replace('Zulu', 'Zebra')), given],
+        ['other items along with the links asked for', named(`${SOURCES} Golf`), targets, links('b-y')],
+      ];
+      for (const [what, ...data] of rows) {
+        expect(await announcedAfter(harness, data)).withContext(what).toEqual([asked, asked]);
+      }
+    });
+
+    it('LM-12: a change that is passed back later is announced, also after new arrays with the same content', async () => {
+      const harness = await setup();
+      const more = (item: Item): Item => ({ ...item, detail: 'New', disabled: true });
+      const noted = links('a-x b-y').map((link): Link => ({ ...link, note: 'new' }));
+
+      const rows: [string, Item[], Item[], Link[]][] = [
+        ['the same', named(SOURCES), named(TARGETS), links('a-x b-y')],
+        ['another order', named(SOURCES).reverse(), named(TARGETS).reverse(), links('b-y a-x')],
+        ['other fields', named(SOURCES).map(more), named(TARGETS).map(more), noted],
+      ];
+      for (const [what, ...data] of rows) {
+        expect(await announcedAfter(harness, data)).withContext(what).toEqual([asked, 'Link removed.']);
+      }
+    });
+
+    it('LM-10: a change of uncontrolled links is announced at once, with and without original links', async () => {
+      const { host, live, lines, cell, press, render } = await setup();
+
+      await press('a', 'x');
+      expect(live()).toBe('Linked "Alpha" and "Xray".');
+      host.original.set(links('b-y c-z'));
+      await render();
+      expect(lines()).toBe('b-y c-z');
+      expect(live()).toBe('Linked "Alpha" and "Xray".');
+      key('Delete', cell('b'));
+      await render();
+      expect(live()).toBe('Link removed.');
+
+      // An application that saves every change at once: the original links follow in the same step.
+      await press('d');
+      pressAt(cell('u'));
+      host.original.set(host.changes.at(-1));
+      await render();
+      expect(lines()).toBe('c-z d-u');
+      expect(live()).toBe('Linked "Delta" and "Uniform".');
+    });
+
+    it('LM-10: a change of uncontrolled links is announced whatever the application does with the items', async () => {
+      const { host, live, press, render } = await setup();
+      // The labels say how many links there are.
+      host.onLinks = (given) =>
+        host.sources.set(named(SOURCES).map((item) => ({ ...item, label: `${item.label} ${given.length}` })));
+      await press('a', 'x');
+      expect(live()).toBe('Linked "Alpha" and "Xray".');
+      await press('a', 'x');
+      key('Delete');
+      await render();
+      expect(live()).toBe('Link removed.');
+
+      // What is linked leaves the list.
+      host.onLinks = (given) => host.targets.set(named(TARGETS).filter(({ id }) => given.every((link) => link.target !== id)));
+      await press('b', 'y');
+      expect(live()).toBe('Linked "Bravo 0" and "Yankee".');
+    });
   });
 
   describe('style contract', () => {

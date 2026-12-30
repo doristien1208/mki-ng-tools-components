@@ -97,6 +97,10 @@ export function readLinkItems(input: unknown): LinkItemList {
   return Object.freeze({ items: Object.freeze([...byId.values()]), byId, duplicates: Object.freeze([...duplicates]) });
 }
 
+/** @internal Whether two lists have the same items with the same labels, whatever their order and their other fields. */
+export const haveSameLabels = (one: LinkItemList, other: LinkItemList): boolean =>
+  one.items.length === other.items.length && one.items.every(({ id, label }) => other.byId.get(id)?.label === label);
+
 /** @internal A text that stands for the two ends of a link. `1` and `'1'` give different texts. */
 export const pairKey = (source: MkiLinkMapperId, target: MkiLinkMapperId): string => JSON.stringify([source, target]);
 

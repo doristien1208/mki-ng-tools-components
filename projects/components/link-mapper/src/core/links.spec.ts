@@ -1,4 +1,14 @@
-import { LinkPlan, LinkRules, LinkTable, compareLinks, limitOf, pairsOf, readLinkItems, readLinks } from './links';
+import {
+  LinkPlan,
+  LinkRules,
+  LinkTable,
+  compareLinks,
+  haveSameLabels,
+  limitOf,
+  pairsOf,
+  readLinkItems,
+  readLinks,
+} from './links';
 import { MkiLinkMapperCanLinkContext, MkiLinkMapperItem, MkiLinkMapperLink } from './types';
 
 const items = (...ids: (string | number)[]): MkiLinkMapperItem[] => ids.map((id) => ({ id, label: `Item ${id}` }));
@@ -76,6 +86,19 @@ describe('link mapper: items and links', () => {
     const links = readLinks([first, { source: 'a', target: 'x', note: 2 }, link('b-x')]);
     expect(links.length).toBe(2);
     expect(links[0]).toBe(first);
+  });
+
+  it('LM-12: only the identifiers and the labels count when two lists are compared, not the order', () => {
+    const given = items('a', 'b', 1);
+    const same = (...others: MkiLinkMapperItem[]): boolean => haveSameLabels(readLinkItems(given), readLinkItems(others));
+
+    expect(same(...items('a', 'b', 1))).toBeTrue();
+    expect(same(...items(1, 'a', 'b'))).toBeTrue();
+    expect(same(...given.map((item) => ({ ...item, detail: 'More', disabled: true })))).toBeTrue();
+    expect(same(...items('a', 'b'))).toBeFalse();
+    expect(same(...items('a', 'b', 1, 'c'))).toBeFalse();
+    expect(same(...items('a', 'b', '1'))).toBeFalse();
+    expect(same(...items('a', 'b'), { id: 1, label: 'Another one' })).toBeFalse();
   });
 
   it('LM-05: a link that names a missing item is kept and counts for nobody', () => {
