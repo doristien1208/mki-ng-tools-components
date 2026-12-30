@@ -1,13 +1,36 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, Injectable, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injectable, Type, inject, signal } from '@angular/core';
 
-export type DemoPage = 'window' | 'tree' | 'overflow-tab' | 'link-mapper';
+export interface DemoPage {
+  /** Also the URL fragment that opens the page. */
+  readonly id: string;
+  readonly label: string;
+  /** On demand, to keep the page and its component of the library out of the initial bundle. */
+  readonly load: () => Promise<Type<unknown>>;
+}
 
-const PAGES: readonly { readonly id: DemoPage; readonly label: string }[] = [
-  { id: 'window', label: 'Window' },
-  { id: 'tree', label: 'Tree' },
-  { id: 'overflow-tab', label: 'Overflow tab' },
-  { id: 'link-mapper', label: 'Link mapper' },
+/** To add a page, write its component and add it here. The first one is shown when the URL names none. */
+const PAGES: readonly DemoPage[] = [
+  {
+    id: 'window',
+    label: 'Window',
+    load: () => import('./window-page.component').then((m) => m.WindowPageComponent),
+  },
+  {
+    id: 'tree',
+    label: 'Tree',
+    load: () => import('./tree-page.component').then((m) => m.TreePageComponent),
+  },
+  {
+    id: 'overflow-tab',
+    label: 'Overflow tab',
+    load: () => import('./overflow-tab-page.component').then((m) => m.OverflowTabPageComponent),
+  },
+  {
+    id: 'link-mapper',
+    label: 'Link mapper',
+    load: () => import('./link-mapper-page.component').then((m) => m.LinkMapperPageComponent),
+  },
 ];
 
 /** Which acceptance page is shown. Kept in the URL fragment, so a page can be linked to. */
@@ -15,13 +38,28 @@ const PAGES: readonly { readonly id: DemoPage; readonly label: string }[] = [
 export class DemoNavigation {
   private readonly view = inject(DOCUMENT).defaultView;
 
-  readonly page = signal<DemoPage>(
-    PAGES.find((page) => `#${page.id}` === this.view?.location.hash)?.id ?? 'window',
-  );
+  /** The chosen page. */
+  readonly page = signal(PAGES.find((page) => `#${page.id}` === this.view?.location.hash) ?? PAGES[0]);
+  /** What is on screen: the previous page until the chosen one is loaded, `null` before the first. */
+  readonly component = signal<Type<unknown> | null>(null);
+
+  constructor() {
+    void this.load();
+  }
 
   show(page: DemoPage): void {
     this.page.set(page);
-    this.view?.history.replaceState(null, '', page === 'window' ? this.view.location.pathname : `#${page}`);
+    this.view?.history.replaceState(null, '', page === PAGES[0] ? this.view.location.pathname : `#${page.id}`);
+    void this.load();
+  }
+
+  private async load(): Promise<void> {
+    const page = this.page();
+    const component = await page.load();
+    // Another page may have been chosen in the meantime, and may even be on screen already.
+    if (page === this.page()) {
+      this.component.set(component);
+    }
   }
 }
 
@@ -64,8 +102,8 @@ export class DemoNavigation {
       <button
         type="button"
         [attr.data-test]="'page-' + page.id"
-        [attr.aria-current]="navigation.page() === page.id ? 'page' : null"
-        (click)="navigation.show(page.id)"
+        [attr.aria-current]="navigation.page() === page ? 'page' : null"
+        (click)="navigation.show(page)"
       >
         {{ page.label }}
       </button>
