@@ -8,6 +8,7 @@ import {
   NgZone,
   PLATFORM_ID,
   Provider,
+  ViewEncapsulation,
   inject,
   input,
   provideExperimentalZonelessChangeDetection,
@@ -402,7 +403,7 @@ const halfway = (path: SVGPathElement): At => along(path, 0.5);
 
 function harnessOf(fixture: ComponentFixture<Host>, media: FakeMedia): Harness {
   const root = fixture.nativeElement as HTMLElement;
-  const mapper = root.querySelector<HTMLElement>('mki-link-mapper')!;
+  const mapper = (root.shadowRoot ?? root).querySelector<HTMLElement>('mki-link-mapper')!;
   const gutter = mapper.querySelector<HTMLElement>('.mki-link-mapper-gutter')!;
   const list = (side: MkiLinkMapperSide): HTMLElement =>
     mapper.querySelector<HTMLElement>(`.mki-link-mapper-list[data-side="${side}"]`)!;
@@ -2771,6 +2772,72 @@ describe('MkiLinkMapper', () => {
       host.sources.set(named('November Bravo Charlie'));
       await render();
       expect(document.activeElement).toBe(row('n').querySelector('.own-field'));
+    });
+
+    /**
+     * Replaces the focused item by one whose field takes the focus and hands it on to another
+     * element, the way a field that opens a dialog does.
+     */
+    const handOn = async ({ host, mapper, cell, render }: Harness, next: HTMLElement): Promise<void> => {
+      host.itemTemplate.set(true);
+      host.sources.set(named(SOURCES));
+      await render();
+      cell('a').focus();
+      mapper.addEventListener('focusin', () => next.focus(), { once: true });
+      host.waiting.set('n');
+      host.sources.set(named('November Bravo Charlie'));
+      await render();
+    };
+
+    it('LM-114: the focus is not taken from an element outside of the component either', async () => {
+      const harness = await setup();
+      const after = harness.root.querySelector<HTMLElement>('.after')!;
+
+      await handOn(harness, after);
+      expect(document.activeElement).toBe(after);
+    });
+
+    it('LM-114: in a shadow root too, the focus goes to the closest item that is shown, or to the component', async () => {
+      TestBed.overrideComponent(Host, { set: { encapsulation: ViewEncapsulation.ShadowDom } });
+      const { host, root, mapper, cell, render } = await setup();
+      const shadow = root.shadowRoot!;
+
+      cell('c').focus();
+      host.sources.set(named('Alpha Bravo Delta Echo'));
+      await render();
+      expect(shadow.activeElement).toBe(cell('d'));
+      host.sources.set([]);
+      await render();
+      expect(shadow.activeElement).toBe(mapper);
+    });
+
+    it('LM-114: in a shadow root too, the focus is not taken from what got it, inside that root or outside of it', async () => {
+      TestBed.overrideComponent(Host, { set: { encapsulation: ViewEncapsulation.ShadowDom } });
+      const harness = await setup();
+      const shadow = harness.root.shadowRoot!;
+      const inside = shadow.querySelector<HTMLElement>('.after')!;
+      const outside = document.createElement('button');
+      document.body.append(outside);
+
+      await handOn(harness, inside);
+      expect(shadow.activeElement).toBe(inside);
+      await handOn(harness, outside);
+      expect(document.activeElement).toBe(outside);
+      outside.remove();
+    });
+
+    it('LM-114: in a shadow root of the body, the focus is not taken from what got it inside that root', async () => {
+      const harness = await setup();
+      const page = document.createElement('iframe');
+      document.body.append(page);
+      // The document of the page names its body, whether something in this root has the focus or nothing at all.
+      const shadow = page.contentDocument!.body.attachShadow({ mode: 'open' });
+      shadow.append(harness.root);
+      const inside = shadow.querySelector<HTMLElement>('.after')!;
+
+      await handOn(harness, inside);
+      expect(shadow.activeElement).toBe(inside);
+      page.remove();
     });
 
     it('LM-114: the focus stays on an item that moves to another place', async () => {

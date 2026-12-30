@@ -1158,8 +1158,10 @@ export class MkiLinkMapper<
     }
   }
 
+  /** What has the focus. A shadow root only knows of the elements inside it; the document names the others. */
   #activeElement(): Element | null {
-    return (this.#element.getRootNode() as Document | ShadowRoot).activeElement ?? null;
+    const root = this.#element.getRootNode() as Document | ShadowRoot;
+    return root.activeElement ?? this.#element.ownerDocument.activeElement;
   }
 
   /** Remembers what has the focus, in case it goes away with the next rendering. */
@@ -1181,9 +1183,9 @@ export class MkiLinkMapper<
   #rescueFocus(before: readonly ListView[]): void {
     const mark = this.#focusMark;
     this.#focusMark = null;
-    const owner = this.#element.ownerDocument;
+    const active = this.#activeElement();
     // Something else can have taken the focus in the meantime, for example a dialog.
-    if (!mark || (owner.activeElement && owner.activeElement !== owner.body)) {
+    if (!mark || (active && active !== this.#element.ownerDocument.body)) {
       return;
     }
     if (mark.element.isConnected) {
