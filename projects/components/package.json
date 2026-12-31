@@ -1,7 +1,7 @@
 {
   "name": "@mki-ng/components",
-  "version": "0.1.0",
-  "description": "Utility UI components for Angular: a floating window manager, a folder tree, a tab strip that adapts to its width, a link mapper for two lists and a facet filter. The components handle behavior and accessibility; the appearance is an optional plain CSS stylesheet.",
+  "version": "0.1.1",
+  "description": "Angular utility components: floating windows, folder tree, overflow tabs, link mapper and facet filter. Behavior and accessibility are built in; the plain CSS stylesheet is optional.",
   "keywords": [
     "angular",
     "components",
@@ -34,7 +34,7 @@
     "name": "Makinoyuu",
     "url": "https://github.com/doristien1208"
   },
-  "homepage": "https://github.com/doristien1208/mki-ng-tools-components#readme",
+  "homepage": "https://doristien1208.github.io/mki-ng-tools-components/",
   "bugs": {
     "url": "https://github.com/doristien1208/mki-ng-tools-components/issues"
   },
