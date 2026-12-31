@@ -43,8 +43,6 @@ The range covers Angular 19 to 22. A later major version is added once the libra
 
 Every API is imported from the secondary entry point `@mki-ng/components/window`. Components and directives are standalone; put the ones you use into the `imports` of your component.
 
-> The package `@mki-ng/components` is not published to npm yet. Until it is, run `npm run build` in this repository and install the build output with `npm install <repository path>/dist/components`.
-
 ## 2. Adding the stylesheet
 
 The Angular components carry no appearance; they only write classes and `data-*` attributes. The appearance comes from the plain CSS shipped with the package, entirely inside `@layer mki`.

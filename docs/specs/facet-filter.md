@@ -283,7 +283,7 @@ Decided before the implementation:
 - **Numbers (FF-91)**: shown at every option, and they can be turned off.
 - **Narrow screens (FF-71)**: the toggle is part of the component. The application says when it is there, because only the page knows how much room there is.
 - **Long facets (FF-50)**: 8 options and a button for the others. There is no search field in the first version.
-- **Package name**: `@mki-ng/components`. The npm organization exists; nothing is published yet.
+- **Package name**: `@mki-ng/components`, on npm since 0.1.0.
 
 Decisions made during implementation:
 

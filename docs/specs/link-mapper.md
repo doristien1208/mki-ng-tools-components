@@ -331,7 +331,7 @@ Decided before the implementation:
 - **`canLink` and disabled items (LM-23, LM-24)**: part of the first version. Without them the component would link any two items.
 - **The hint line and the filter control (LM-84, LM-125)**: the component draws them, and each can be turned off.
 - **Long lists**: no virtual scrolling in the first version. All items are in the document, the lines only as far as they are in view (LM-73).
-- **Package name**: `@mki-ng/components`. The npm organization exists; nothing is published yet.
+- **Package name**: `@mki-ng/components`, on npm since 0.1.0.
 
 Decisions made during implementation:
 

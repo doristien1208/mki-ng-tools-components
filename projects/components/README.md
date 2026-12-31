@@ -10,7 +10,7 @@ Utility UI components for Angular. The components handle behavior and accessibil
 | Link mapper (two lists whose items are linked with lines) | `@mki-ng/components/link-mapper` |
 | Facet filter (groups of options that narrow each other) | `@mki-ng/components/facet-filter` |
 
-> The package is not published to npm yet.
+> Until version 1.0, breaking changes are possible; they come with a new minor version.
 
 ## Installation
 

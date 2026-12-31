@@ -284,7 +284,7 @@ Decided before the implementation:
 - **Tooltip of a compact tab (OT-33)**: the tooltip of the browser. A touch-only device has none; there, selecting the tab shows its label in step 2 of the compact strategy.
 - **The menu strategy** keeps the selected tab in the strip, shows a count on the more control and measures without changing what is shown (OT-23, OT-61, OT-63).
 - **Animations respect the reduced motion preference (OT-28, OT-47)**.
-- **Package name**: `@mki-ng/components`. The npm organization exists; nothing is published yet.
+- **Package name**: `@mki-ng/components`, on npm since 0.1.0.
 
 Decisions made during implementation:
 

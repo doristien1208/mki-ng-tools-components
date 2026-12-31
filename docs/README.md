@@ -29,11 +29,11 @@
 
 | Component | Specification | Implementation | Tests |
 |---|---|---|---|
-| Window | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/window`; not published to npm yet | Each of the 81 `W-xx` requirements has a test, 179 tests in total, plus the public API snapshot check |
-| Tree | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/tree`, default dialogs in `projects/components/tree/dialogs`; not published to npm yet | Each of the 66 `T-xx` requirements has a test, 219 tests in total, plus the public API snapshot check for each entry point |
-| Overflow tab | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/overflow-tab`; not published to npm yet | Each of the 56 `OT-xx` requirements has a test, 158 tests in total, plus the public API snapshot check |
-| Link mapper | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/link-mapper`; not published to npm yet | Each of the 70 `LM-xx` requirements has a test, 168 tests in total, plus the public API snapshot check |
-| Facet filter | Implemented, pre-1.0 (the decisions are in section 10 of the specification) | Implemented in `projects/components/facet-filter`; not published to npm yet | Each of the 49 `FF-xx` requirements has a test, 147 tests in total, plus the public API snapshot check |
+| Window | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/window`; on npm since 0.1.0 | Each of the 81 `W-xx` requirements has a test, 179 tests in total, plus the public API snapshot check |
+| Tree | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/tree`, default dialogs in `projects/components/tree/dialogs`; on npm since 0.1.0 | Each of the 66 `T-xx` requirements has a test, 219 tests in total, plus the public API snapshot check for each entry point |
+| Overflow tab | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/overflow-tab`; on npm since 0.1.0 | Each of the 56 `OT-xx` requirements has a test, 158 tests in total, plus the public API snapshot check |
+| Link mapper | Implemented, pre-1.0 (the open questions are in section 10 of the specification) | Implemented in `projects/components/link-mapper`; on npm since 0.1.0 | Each of the 70 `LM-xx` requirements has a test, 168 tests in total, plus the public API snapshot check |
+| Facet filter | Implemented, pre-1.0 (the decisions are in section 10 of the specification) | Implemented in `projects/components/facet-filter`; on npm since 0.1.0 | Each of the 49 `FF-xx` requirements has a test, 147 tests in total, plus the public API snapshot check |
 
 ## Project structure
 
@@ -57,7 +57,7 @@
 
 ## Renaming the package
 
-The package name is `@mki-ng/components`. The npm organization exists; nothing is published yet. Should the name ever change, this lists every file that contains it:
+The package is on npm as `@mki-ng/components`. Should the name ever change, this lists every file that contains it:
 
 ```bash
 git grep -l "@mki-ng/components"

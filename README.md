@@ -4,13 +4,13 @@ Utility UI components for Angular. Every component is designed and implemented a
 
 | Component | Entry point | Status | Documentation |
 |---|---|---|---|
-| Window (floating window manager) | `@mki-ng/components/window` | Implemented, not published yet | [Usage guide](docs/guides/window.md), [specification](docs/specs/window.md) |
-| Tree (folder tree) | `@mki-ng/components/tree`, optional dialogs in `@mki-ng/components/tree/dialogs` | Implemented, not published yet | [Usage guide](docs/guides/tree.md), [specification](docs/specs/tree.md) |
-| Overflow tab (tab strip that adapts to its width) | `@mki-ng/components/overflow-tab` | Implemented, not published yet | [Usage guide](docs/guides/overflow-tab.md), [specification](docs/specs/overflow-tab.md) |
-| Link mapper (two lists whose items are linked with lines) | `@mki-ng/components/link-mapper` | Implemented, not published yet | [Usage guide](docs/guides/link-mapper.md), [specification](docs/specs/link-mapper.md) |
-| Facet filter (groups of options that narrow each other) | `@mki-ng/components/facet-filter` | Implemented, not published yet | [Usage guide](docs/guides/facet-filter.md), [specification](docs/specs/facet-filter.md) |
+| Window (floating window manager) | `@mki-ng/components/window` | Implemented, pre-1.0 | [Usage guide](docs/guides/window.md), [specification](docs/specs/window.md) |
+| Tree (folder tree) | `@mki-ng/components/tree`, optional dialogs in `@mki-ng/components/tree/dialogs` | Implemented, pre-1.0 | [Usage guide](docs/guides/tree.md), [specification](docs/specs/tree.md) |
+| Overflow tab (tab strip that adapts to its width) | `@mki-ng/components/overflow-tab` | Implemented, pre-1.0 | [Usage guide](docs/guides/overflow-tab.md), [specification](docs/specs/overflow-tab.md) |
+| Link mapper (two lists whose items are linked with lines) | `@mki-ng/components/link-mapper` | Implemented, pre-1.0 | [Usage guide](docs/guides/link-mapper.md), [specification](docs/specs/link-mapper.md) |
+| Facet filter (groups of options that narrow each other) | `@mki-ng/components/facet-filter` | Implemented, pre-1.0 | [Usage guide](docs/guides/facet-filter.md), [specification](docs/specs/facet-filter.md) |
 
-> The package `@mki-ng/components` is not published to npm yet. The prefix of classes, CSS variables and selectors is always `mki`, whatever the package name.
+> The library is on npm as [`@mki-ng/components`](https://www.npmjs.com/package/@mki-ng/components). Until version 1.0, breaking changes are possible; they come with a new minor version. The prefix of classes, CSS variables and selectors is always `mki`, whatever the package name.
 
 ## Requirements
 
@@ -31,7 +31,7 @@ npm install @mki-ng/components
 
 The first command adds the Angular CDK in the version that fits your Angular; skip it if your project has the CDK already. `npm install @angular/cdk` would take the newest version, which only fits the newest Angular.
 
-To try it in another project before it is published, build it in this repository and install the output folder:
+To try the current state of this repository in another project, build it here and install the output folder:
 
 ```bash
 npm run build

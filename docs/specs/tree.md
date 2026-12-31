@@ -283,7 +283,7 @@ Decisions made during implementation:
 - **No experimental Angular API**: `effect()` and `afterNextRender()` are developer preview in Angular 19, so the inputs are taken in by a lifecycle hook, `ngAfterContentChecked`: by then the inputs are set and the templates placed inside the tree are known, and the tree itself is rendered only afterwards.
 - **Operations between two renderings (T-08)**: besides that hook, the tree takes in its inputs at the start of every method an application can call. A method called right after `setInput()`, or after a parent template has passed new values down, therefore sees them. What the application has changed in its own state and not yet passed to the tree is unknown to the tree: a method called at that moment works on the previous data. Taking in the inputs inside a method does not make them dependencies of an effect that calls the method.
 - **Rows reused by virtual scrolling (T-12)**: virtual scrolling keeps the rows it takes out of the list and reuses them for other nodes. The tree finds the element of a node by the node, and a row that was taken out still stands for the node it showed last, so one node can have more than one element; the one in the document counts. Focus that waits for a row that is not rendered yet moves once that row is in the document, and is dropped when the row leaves the list first.
-- **Package name**: `@mki-ng/components`. The npm organization exists; nothing is published yet.
+- **Package name**: `@mki-ng/components`, on npm since 0.1.0.
 
 ### 10.2 Not decided yet
 
