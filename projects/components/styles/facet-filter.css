@@ -223,6 +223,7 @@
     cursor: pointer;
     touch-action: manipulation;
     user-select: none;
+    -webkit-user-select: none;
   }
 
   .mki-facet-filter-checkbox {

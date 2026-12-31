@@ -203,6 +203,7 @@ The behavior layer writes inline only:
 - **A choice nobody can see**: a value from an old link that no item has filters everything out while no checkbox is ticked. Show it as an option (FF-25).
 - **Facets that move under the pointer**: a choice in the second facet makes the first one shorter, and everything below it jumps up. Removing the choice pushes it all down again. Either way the next press hits another option. Scrolling the facets cannot always make up for it: there is nothing to scroll while all of them fit.
 - **Mouse events after a tap**: browsers send mouse events after a tap as well, and the pointer then seems to rest on the component until the next tap somewhere else. Look at the type of the pointer.
+- **Counting on the focus after a press**: Safari does not give the focus to a checkbox or a button that is pressed. What depends on the focus must also hold without it.
 - **Removing the option that has the focus**: the focus falls back to the page, and the next `Tab` starts at the top. The same happens to a clear control that goes away when it is pressed.
 - **Counting every option beyond the limit on the button**: choices beyond the limit are shown already, and the button promises more than it adds.
 - **Working out the numbers one option at a time**: that goes through all items for every option. Go through the items once instead. An item that fails in no facet counts in all of them, an item that fails in exactly one facet counts in that one only, and every other item counts nowhere.

@@ -1172,8 +1172,8 @@ describe('MkiFacetFilter', () => {
       expect(shown()).toContain('Genre: +Crime 0, +Travel 1');
       pressAt(at);
       await render();
-      // The press has given it the focus.
-      expect(document.activeElement).toBe(checkbox('Crime'));
+      // Most browsers give the focus to a checkbox that is pressed. Safari does not.
+      checkbox('Crime').focus();
       await leave();
       expect(option('Crime')).toBeDefined();
       root.querySelector<HTMLElement>('.after')!.focus();
@@ -1424,10 +1424,11 @@ describe('MkiFacetFilter', () => {
       await render();
       expect(document.activeElement).toBe(checkbox('9'));
 
-      more('Number')!.focus();
+      // Down to the button, so far that it is out of view once the facet is shorter.
+      more('Number')!.scrollIntoView({ block: 'start' });
       expect(list.scrollTop).toBeGreaterThan(300);
       // Not every browser gives the focus to a button that is pressed.
-      more('Number')!.blur();
+      checkbox('9').blur();
       more('Number')!.click();
       await render();
       expect(document.activeElement).toBe(more('Number'));
@@ -2297,7 +2298,8 @@ describe('MkiFacetFilter', () => {
       expect(turns).toBe(0);
       expect(host.checks).toBe(checks);
 
-      // It takes one when a facet changes its height.
+      // It takes one when a facet changes its height. Not every browser scrolls to what has the focus.
+      option('French').scrollIntoView({ block: 'nearest' });
       await mouse('French');
       expect(isHeld('Genre')).toBeTrue();
       [turns] = [0];
