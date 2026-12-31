@@ -311,6 +311,12 @@ class HeroStageComponent implements AfterViewInit {
         <span>
           Works with Angular 19 to 22 + &#64;angular/cdk ·
           <a
+            href="https://www.npmjs.com/package/@mki-ng/components"
+            target="_blank"
+            rel="noopener noreferrer"
+          >npm</a>
+          ·
+          <a
             href="https://github.com/doristien1208/mki-ng-tools-components"
             target="_blank"
             rel="noopener noreferrer"

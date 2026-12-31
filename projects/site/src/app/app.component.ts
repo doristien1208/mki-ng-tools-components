@@ -50,6 +50,14 @@ import { TocScrubberComponent } from './shared/toc-scrubber.component';
 
           <a
             class="px-btn px-btn-sm gh-link"
+            href="https://www.npmjs.com/package/@mki-ng/components"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            NPM
+          </a>
+          <a
+            class="px-btn px-btn-sm gh-link"
             href="https://github.com/doristien1208/mki-ng-tools-components"
             target="_blank"
             rel="noopener noreferrer"
@@ -105,6 +113,15 @@ import { TocScrubberComponent } from './shared/toc-scrubber.component';
           <div class="sidebar-foot">
             <span class="px-badge">Angular 19 to 22</span>
             <span class="px-badge">MIT</span>
+            <a
+              class="px-btn px-btn-sm sidebar-gh"
+              href="https://www.npmjs.com/package/@mki-ng/components"
+              target="_blank"
+              rel="noopener noreferrer"
+              (click)="drawerOpen.set(false)"
+            >
+              NPM
+            </a>
             <a
               class="px-btn px-btn-sm sidebar-gh"
               href="https://github.com/doristien1208/mki-ng-tools-components"
