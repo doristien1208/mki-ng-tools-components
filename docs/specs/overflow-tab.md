@@ -224,6 +224,7 @@ The stylesheet draws the mark of the selected tab on the tab itself. It may add 
 - **A tab without an icon**: it has nothing left to show without its label. It must keep its label, and the strip slides instead.
 - **Bringing a tab into view with the scrolling of the document**: the general way to scroll an element into view also moves the page and every scrolling ancestor, which is a jump the user did not ask for, for example when the application changes the selection while the strip is off screen. Move the strip alone.
 - **Scroll positions in right-to-left contexts**: the position counts from the start edge and is zero or negative there. Code that assumes positive values slides the wrong way and reports the wrong edge.
+- **Moving the strip by a distance**: when the movement is not animated, as with reduced motion, Safari on iPadOS 26 goes twice as far with `scrollBy()`. Work out the position and pass that. Safari also keeps whole pixels only and drops the rest, so a position that brings the end of a tab into view has to be rounded up.
 - **Taking over the wheel**: a strip that turns every vertical wheel movement into sliding traps the page under the pointer. Once the strip cannot slide further, the movement belongs to the page.
 - **Buttons as the only way to slide on a touch screen**: users expect to move the strip with a finger. Buttons are for pointers that hover.
 - **Dragging as the only way to slide**: users who cannot drag are locked out. Every tab must be reachable with single presses and with the keyboard.

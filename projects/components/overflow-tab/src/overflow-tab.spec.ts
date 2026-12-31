@@ -1524,21 +1524,25 @@ describe('MkiOverflowTab', () => {
       });
       const { host, media, list, edge, render } = harness;
       const scrollTo = spyOn(list, 'scrollTo').and.callThrough();
-      const scrollBy = spyOn(list, 'scrollBy').and.callThrough();
-      const behavior = (spy: jasmine.Spy): unknown => (spy.calls.mostRecent().args[0] as ScrollToOptions).behavior;
+      /** How the strip was made to slide since the last time. */
+      const behaviors = (): unknown[] => {
+        const calls = scrollTo.calls.allArgs().map(([options]) => (options as unknown as ScrollToOptions).behavior);
+        scrollTo.calls.reset();
+        return calls;
+      };
 
       host.selected.set('j');
       await render();
-      expect(behavior(scrollTo)).toBe('smooth');
+      expect(behaviors()).toEqual(['smooth']);
       edge('start')!.click();
-      expect(behavior(scrollBy)).toBe('smooth');
+      expect(behaviors()).toEqual(['smooth']);
 
       media.reduce = true;
       host.selected.set('a');
       await render();
-      expect(behavior(scrollTo)).toBe('instant');
+      expect(behaviors()).toEqual(['instant']);
       edge('end')!.click();
-      expect(behavior(scrollBy)).toBe('instant');
+      expect(behaviors()).toEqual(['instant']);
     });
   });
 
@@ -1636,6 +1640,21 @@ describe('MkiOverflowTab', () => {
       expect(isShown(overruled.edge('end'))).toBeTrue();
     });
 
+    it('OT-51: the distance is the same in a browser that goes twice as far with `scrollBy`', async () => {
+      const { list, edge, render } = await slide();
+      const scrollBy = list.scrollBy.bind(list) as (options?: ScrollToOptions) => void;
+      // What Safari on iPadOS 26 does when the movement is not animated.
+      spyOn(list, 'scrollBy').and.callFake(((options?: ScrollToOptions) => {
+        scrollBy(options);
+        scrollBy(options);
+      }) as typeof list.scrollBy);
+
+      edge('end')!.click();
+      await render();
+      expect(list.scrollLeft).toBeGreaterThan(list.clientWidth * 0.5);
+      expect(list.scrollLeft).toBeLessThanOrEqual(list.clientWidth);
+    });
+
     it('OT-53: a tab that is brought into view does not end under an edge button', async () => {
       const harness = await slide((host) => host.selected.set('a'));
       const { host, tab, edge, render } = harness;
@@ -1654,6 +1673,23 @@ describe('MkiOverflowTab', () => {
               .toBeTrue();
           }
         }
+      }
+    });
+
+    it('OT-53: the end of a tab is clear of the edge button in a browser that drops parts of a pixel', async () => {
+      const { host, list, tab, edge, render } = await slide((host) => host.selected.set('a'));
+      const scrollTo = list.scrollTo.bind(list) as (options?: ScrollToOptions) => void;
+      // What Safari does with a position that is not a whole number.
+      spyOn(list, 'scrollTo').and.callFake(((options?: ScrollToOptions) =>
+        scrollTo({ ...options, left: Math.trunc(options!.left!) })) as typeof list.scrollTo);
+
+      for (const [id, label] of [['d', 'Delta'], ['e', 'Echo'], ['f', 'Foxtrot'], ['g', 'Golf']]) {
+        host.selected.set(id);
+        await render();
+        expect(isShown(edge('end'))).toBeTrue();
+        expect(tab(label).getBoundingClientRect().right)
+          .withContext(label)
+          .toBeLessThanOrEqual(edge('end')!.getBoundingClientRect().left + 0.01);
       }
     });
   });

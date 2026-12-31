@@ -581,7 +581,9 @@ export class MkiOverflowTab implements AfterContentChecked, AfterViewInit, After
     const insets = this.#insets(list);
     // About one strip width, so the tab at the edge stays in view as a landmark.
     const distance = Math.max(40, (list.clientWidth - insets.start - insets.end) * 0.85);
-    list.scrollBy({ left: (this.#readDirection() ? -1 : 1) * direction * distance, behavior: this.#behavior(true) });
+    // Not `scrollBy`: Safari on iPadOS 26 goes twice as far when the movement is not animated.
+    const left = list.scrollLeft + (this.#readDirection() ? -1 : 1) * direction * distance;
+    list.scrollTo({ left, behavior: this.#behavior(true) });
   }
 
   /** @internal */
@@ -1155,7 +1157,8 @@ export class MkiOverflowTab implements AfterContentChecked, AfterViewInit, After
       // Also for a tab that is wider than the room: its start is what counts.
       next = position + start - insets.start;
     } else if (end > width - after) {
-      next = position + end - width + insets.end;
+      // Rounded up: Safari drops the part after the decimal point, which would leave the end covered.
+      next = Math.ceil(position + end - width + insets.end);
     } else {
       return;
     }
