@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import {
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
@@ -281,7 +282,7 @@ function makeBulkFolders(): readonly MkiTreeFolder[] {
       </div>
 
       @if (scaleTab() === 'virtual') {
-        <div class="tree-surface" (scroll)="updateRenderedCount()" (wheel)="updateRenderedCount()">
+        <div class="tree-surface">
           <mki-tree
             #virtualTree
             label="10,000 nodes"
@@ -322,7 +323,7 @@ function makeBulkFolders(): readonly MkiTreeFolder[] {
     <section class="doc-section" id="styling">
       <h2>Style Contract</h2>
       <p>
-        Every row is a flat sibling of <code>.mki-tree-list</code>. Indentation is driven by
+        Rows are flat siblings inside <code>.mki-tree-list</code>. Indentation is driven by
         <code>--mki-tree-level</code> and <code>--mki-tree-indent</code>.
       </p>
       <site-api-table nameLabel="CLASS / VARIABLE" typeLabel="ROLE" [rows]="cssRows" />
@@ -354,10 +355,11 @@ function makeBulkFolders(): readonly MkiTreeFolder[] {
     }
   `,
 })
-export class TreeDocComponent implements OnInit, OnDestroy {
+export class TreeDocComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly #toc = inject(SiteTocService);
   readonly #document = inject(DOCUMENT);
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  #virtualObserver: MutationObserver | null = null;
 
   // Demo 1 state
   protected readonly navLines = signal(true);
@@ -484,16 +486,30 @@ export class TreeDocComponent implements OnInit, OnDestroy {
     {
       label: 'TS',
       lang: 'ts',
-      code: `readonly folders: MkiTreeFolder[] = [
-  {
-    id: 'src',
-    name: 'src',
-    items: [
-      { id: 'tree-ts', name: 'tree.ts' },
-      { id: 'row-ts', name: 'tree-row.ts' },
-    ],
-  },
-];`,
+      code: `import { Component } from '@angular/core';
+import { MkiTree, MkiTreeFolder, MkiTreeNodeEvent } from '@mki-ng/components/tree';
+
+@Component({
+  selector: 'app-project-files',
+  imports: [MkiTree],
+  templateUrl: './project-files.component.html',
+})
+export class ProjectFilesComponent {
+  readonly folders: MkiTreeFolder[] = [
+    {
+      id: 'src',
+      name: 'src',
+      items: [
+        { id: 'tree-ts', name: 'tree.ts' },
+        { id: 'row-ts', name: 'tree-row.ts' },
+      ],
+    },
+  ];
+
+  onActivate(event: MkiTreeNodeEvent): void {
+    console.log('Activated:', event.node.id);
+  }
+}`,
     },
   ];
 
@@ -532,19 +548,34 @@ export class TreeDocComponent implements OnInit, OnDestroy {
     {
       label: 'TS',
       lang: 'ts',
-      code: `import { MkiTree, MkiTreeAction } from '@mki-ng/components/tree';
+      code: `import { Component, signal } from '@angular/core';
+import { MkiTree, MkiTreeAction, MkiTreeFolder } from '@mki-ng/components/tree';
 import { MkiTreeDialogs } from '@mki-ng/components/tree/dialogs';
 
-readonly actions: MkiTreeAction[] = [
-  { key: 'create', label: 'New subfolder', intent: 'create' },
-  { key: 'rename', label: 'Rename', intent: 'rename' },
-  {
-    key: 'delete',
-    label: 'Delete',
-    variant: 'danger',
-    when: ({ node }) => (node.data.locked ? 'disabled' : true),
-  },
-];`,
+interface SiteFolder extends MkiTreeFolder {
+  readonly locked?: boolean;
+}
+
+@Component({
+  selector: 'app-editable-folders',
+  imports: [MkiTree, MkiTreeDialogs],
+  templateUrl: './editable-folders.component.html',
+})
+export class EditableFoldersComponent {
+  readonly folders = signal<readonly SiteFolder[]>([]);
+  readonly inlineRename = signal(false);
+
+  readonly actions: MkiTreeAction[] = [
+    { key: 'create', label: 'New subfolder', intent: 'create' },
+    { key: 'rename', label: 'Rename', intent: 'rename' },
+    {
+      key: 'delete',
+      label: 'Delete',
+      variant: 'danger',
+      when: ({ node }) => ((node.data as SiteFolder).locked ? 'disabled' : true),
+    },
+  ];
+}`,
     },
   ];
 
@@ -563,11 +594,22 @@ readonly actions: MkiTreeAction[] = [
     {
       label: 'LAZY',
       lang: 'ts',
-      code: `onLoadChildren(event: MkiTreeLoadChildrenEvent): void {
-  this.api.fetchFolder(event.node.id).subscribe({
-    next: (children) => this.updateFolder(event.node.id, { lazy: false, ...children }),
-    error: () => event.fail(), // Shows error row with Retry button
-  });
+      code: `import { Component } from '@angular/core';
+import { MkiTree, MkiTreeLoadChildrenEvent } from '@mki-ng/components/tree';
+
+@Component({
+  selector: 'app-async-tree',
+  imports: [MkiTree],
+  template: \`<mki-tree [nodes]="folders()" (loadChildren)="onLoadChildren($event)" />\`,
+})
+export class AsyncTreeComponent {
+  // Handle (loadChildren) inside your component class:
+  onLoadChildren(event: MkiTreeLoadChildrenEvent): void {
+    this.api.fetchFolder(event.node.id).subscribe({
+      next: (children) => this.updateFolder(event.node.id, { lazy: false, ...children }),
+      error: () => event.fail(), // Shows error row with Retry button
+    });
+  }
 }`,
     },
   ];
@@ -599,7 +641,7 @@ readonly actions: MkiTreeAction[] = [
 
   protected readonly cssRows: readonly ApiRow[] = [
     { name: '.mki-tree-lines / .mki-tree-compact', type: 'Modifier class', defaultValue: 'off', description: 'Indentation guide lines and tighter row height.' },
-    { name: '.mki-tree-items-wrap / -grid / -list', type: 'Modifier class', defaultValue: 'wrap', description: 'Browser item area layout.' },
+    { name: '.mki-tree-items-wrap, .mki-tree-items-grid, .mki-tree-items-list', type: 'Modifier class', defaultValue: 'wrap', description: 'Browser item area layout.' },
     { name: '--mki-tree-indent', type: 'CSS variable', defaultValue: '1.25rem', description: 'Indentation per nesting level.' },
     { name: '--mki-tree-row-height', type: 'CSS variable', defaultValue: '2rem', description: 'Row min-height (written inline when virtualScroll is on).' },
     { name: '--mki-tree-sticky-z', type: 'CSS variable', defaultValue: '20', description: 'Stacking level for sticky browser headers.' },
@@ -614,10 +656,20 @@ readonly actions: MkiTreeAction[] = [
       { id: 'api', label: 'API Reference' },
       { id: 'styling', label: 'Style Contract' },
     ]);
-    this.#document.defaultView?.setTimeout(() => this.updateRenderedCount(), 50);
+  }
+
+  ngAfterViewInit(): void {
+    this.updateRenderedCount();
+    const view = this.#document.defaultView;
+    if (view?.MutationObserver) {
+      this.#virtualObserver = new view.MutationObserver(() => this.updateRenderedCount());
+      this.#virtualObserver.observe(this.#host, { childList: true, subtree: true });
+    }
   }
 
   ngOnDestroy(): void {
+    this.#virtualObserver?.disconnect();
+    this.#virtualObserver = null;
     this.#toc.clear();
   }
 

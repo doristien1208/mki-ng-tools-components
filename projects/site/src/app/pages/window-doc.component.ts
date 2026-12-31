@@ -434,9 +434,9 @@ windows.open(PanelComponent, {
         <span class="px-badge">{{ windows.windows().length }} / 3 MAX</span>
       </div>
       <div class="sandbox">
-        <mki-window-host boundary="parent">
+        <mki-window-host boundary="parent" [insets]="{ bottom: 72 }">
           <ng-template mkiWindowDock let-minimized>
-            <div class="pixel-taskbar">
+            <div class="pixel-taskbar" role="group" aria-label="Minimized windows">
               <span class="tb-label">DOCK ({{ minimized.length }})</span>
               @for (ref of minimized; track ref.id) {
                 <button type="button" class="px-btn px-btn-sm" (click)="ref.restore()">
@@ -504,9 +504,9 @@ class WindowLimitsDemoComponent implements AfterViewInit {
     {
       label: 'CUSTOM DOCK',
       lang: 'html',
-      code: `<mki-window-host boundary="parent">
+      code: `<mki-window-host boundary="parent" [insets]="{ bottom: 72 }">
   <ng-template mkiWindowDock let-minimized>
-    <nav class="pixel-taskbar">
+    <nav class="pixel-taskbar" aria-label="Minimized windows">
       @for (ref of minimized; track ref.id) {
         <button type="button" (click)="ref.restore()">
           {{ ref.title() }}
@@ -566,6 +566,9 @@ class WindowLimitsDemoComponent implements AfterViewInit {
 
       <h3 class="doc-h3">MkiWindowRef</h3>
       <site-api-table [showDefault]="false" [rows]="refRows" />
+
+      <h3 class="doc-h3">Directives &amp; Template Slots</h3>
+      <site-api-table nameLabel="DIRECTIVE" [showDefault]="false" [rows]="directiveRows" />
     </section>
 
     <section class="doc-section" id="styling">
@@ -595,26 +598,44 @@ export class WindowDocComponent implements OnInit, OnDestroy {
   protected readonly optionRows: readonly ApiRow[] = [
     { name: 'id', type: 'string', defaultValue: 'auto', description: 'Fixed id enforces a single instance; reopening focuses or updates it.' },
     { name: 'title', type: 'string', defaultValue: "''", description: 'Title bar label and accessible dialog name.' },
+    { name: 'icon', type: 'string | TemplateRef<unknown>', defaultValue: 'undefined', description: 'Optional icon text or template rendered before the title.' },
     { name: 'data', type: 'MkiWindowInputs<C>', defaultValue: 'undefined', description: 'Inputs passed to the content component (signal inputs are type-checked).' },
+    { name: 'position', type: 'MkiWindowPoint', defaultValue: 'undefined', description: 'Explicit initial coordinates; bypasses the placement strategy.' },
     { name: 'placement', type: 'MkiWindowPlacementStrategy', defaultValue: 'cascadePlacement()', description: 'Initial position strategy: cascade, center, edge, or custom function.' },
     { name: 'size / minSize / maxSize', type: 'MkiWindowSize', defaultValue: '400x300 / 200x150', description: 'Window geometry and resize bounds.' },
     { name: 'pinned / movable / resizable', type: 'boolean', defaultValue: 'false / true / true', description: 'Pinned windows cannot be moved or closed, but can still minimize.' },
+    { name: 'resizeEdges', type: 'readonly MkiWindowResizeEdge[]', defaultValue: 'all 8 edges', description: 'Restricts which edges and corners can resize the window.' },
+    { name: 'reopenBehavior', type: "'focus' | 'update' | 'replace'", defaultValue: "'focus'", description: 'How open() handles an existing window with the same id.' },
     { name: 'closeOnEscape', type: 'boolean', defaultValue: 'false', description: 'Pressing Escape inside the window requests close.' },
+    { name: 'injector', type: 'Injector', defaultValue: 'host injector', description: 'Custom parent injector for the dynamically created content component.' },
   ];
 
   protected readonly refRows: readonly ApiRow[] = [
     { name: 'closed', type: 'Promise<R | undefined>', description: 'Resolves when the window closes with the optional result value.' },
+    { name: 'title / state / pinned / focused', type: 'Signal<...>', description: 'Read-only signals tracking live title, open/minimized state, pin status, and focus.' },
+    { name: 'position / size / zIndex / data', type: 'Signal<...>', description: 'Read-only signals tracking window geometry, stacking level, and current inputs.' },
     { name: 'close(result?)', type: 'Promise<boolean>', description: 'Runs close guards; resolves to false if pinned or cancelled.' },
     { name: 'minimize() / restore() / focus()', type: 'void', description: 'Preserves content state and scroll position while minimized.' },
-    { name: 'togglePin() / setTitle() / setData()', type: 'void', description: 'Updates window state live.' },
+    { name: 'togglePin() / setPinned(pinned)', type: 'void', description: 'Toggles or explicitly sets the pinned state.' },
+    { name: 'setPosition(point) / setSize(size)', type: 'void', description: 'Moves or resizes the window programmatically within host bounds.' },
+    { name: 'setTitle(title) / setData(data)', type: 'void', description: 'Updates the window title or content inputs live.' },
     { name: 'addCloseGuard(guard)', type: '() => void', description: 'Registers a sync or async guard; returns an unregister function.' },
+  ];
+
+  protected readonly directiveRows: readonly ApiRow[] = [
+    { name: '<mki-window-host>', type: 'Component', description: 'Optional manual host layer for boundary, insets, dockPosition, and scoped managers.' },
+    { name: '[mkiWindowDragHandle]', type: 'Directive', description: 'Turns any element inside window content into an extra drag handle.' },
+    { name: 'ng-template[mkiWindowDock]', type: 'Template directive', description: 'Replaces the entire minimized window dock.' },
+    { name: 'ng-template[mkiWindowDockItem]', type: 'Template directive', description: 'Replaces the content of each row inside the built-in dock.' },
   ];
 
   protected readonly cssRows: readonly ApiRow[] = [
     { name: '--mki-window-host-z', type: 'z-index', defaultValue: '1000', description: 'Single stacking context level of the host layer.' },
-    { name: '--mki-window-bg / -fg', type: 'color', defaultValue: '--mki-color-surface', description: 'Background and text color of windows and the dock.' },
+    { name: '--mki-window-bg', type: 'color', defaultValue: '--mki-color-surface', description: 'Background color of windows and the dock.' },
+    { name: '--mki-window-fg', type: 'color', defaultValue: '--mki-color-on-surface', description: 'Foreground text color of windows and the dock.' },
     { name: '--mki-window-radius', type: 'length', defaultValue: '--mki-radius', description: 'Corner radius (0px in pixel mode).' },
-    { name: '--mki-window-shadow / -focused', type: 'shadow', defaultValue: '--mki-shadow', description: 'Elevation for background and focused windows.' },
+    { name: '--mki-window-shadow', type: 'shadow', defaultValue: '--mki-shadow', description: 'Elevation for unfocused windows.' },
+    { name: '--mki-window-shadow-focused', type: 'shadow', defaultValue: '--mki-shadow-raised', description: 'Elevation for the focused window.' },
     { name: '--mki-window-header-height', type: 'length', defaultValue: '2.25rem', description: 'Title bar height.' },
     { name: '--mki-window-dock-width', type: 'length', defaultValue: '15rem', description: 'Width of the minimized window dock.' },
   ];

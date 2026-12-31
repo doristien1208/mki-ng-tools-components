@@ -7,7 +7,6 @@ import {
   MkiOverflowTabId,
   MkiOverflowTabItem,
   MkiOverflowTabPanel,
-  compactOverflow,
   menuOverflow,
   slideOverflow,
 } from '@mki-ng/components/overflow-tab';
@@ -74,10 +73,10 @@ const MANY_TABS: readonly SiteTab[] = [
 ];
 
 const CONTROLLED_TABS: readonly SiteTab[] = [
-  { id: 'general', label: 'General', icon: 'grid', copy: 'General preferences.' },
+  { id: 'general', label: 'General', icon: '#', copy: 'General preferences.' },
   { id: 'plain', label: 'Text Only', copy: 'Tabs without an icon have no compact form and always keep their label.' },
-  { id: 'access', label: 'Access', icon: 'lock', badge: 2, copy: 'Keyboard activation and permissions.' },
-  { id: 'advanced', label: 'Advanced', icon: 'gear', copy: 'Low-level strip behavior.' },
+  { id: 'access', label: 'Access', icon: '*', badge: 2, copy: 'Keyboard activation and permissions.' },
+  { id: 'advanced', label: 'Advanced', icon: '+', copy: 'Low-level strip behavior.' },
 ];
 
 @Component({
@@ -471,9 +470,6 @@ export class OverflowTabDocComponent implements OnInit, OnDestroy {
     () => CONTROLLED_TABS.find((t) => t.id === this.controlledView()) ?? CONTROLLED_TABS[0],
   );
 
-  // Also keep compactOverflow() referenced cleanly for doc consistency
-  protected readonly defaultStrategy = compactOverflow();
-
   protected readonly compactCode: readonly ExampleCodeTab[] = [
     {
       label: 'TS',
@@ -513,7 +509,8 @@ export class SidePanelComponent {
   [(selected)]="view"
 >
   <ng-template mkiOverflowTabIcon let-tab let-selected="selected">
-    <app-icon [name]="tab.icon" [filled]="selected" />
+    <!-- Render your own icon component or symbol -->
+    <span [attr.data-selected]="selected ? '' : null">{{ tab.icon }}</span>
   </ng-template>
 </mki-overflow-tab>
 
@@ -533,7 +530,12 @@ export class SidePanelComponent {
       label: 'SLIDE',
       lang: 'ts',
       code: `import { Component, signal } from '@angular/core';
-import { MkiOverflowTab, MkiOverflowTabId, slideOverflow } from '@mki-ng/components/overflow-tab';
+import {
+  MkiOverflowTab,
+  MkiOverflowTabId,
+  MkiOverflowTabItem,
+  slideOverflow,
+} from '@mki-ng/components/overflow-tab';
 
 @Component({
   imports: [MkiOverflowTab],
@@ -548,6 +550,11 @@ import { MkiOverflowTab, MkiOverflowTabId, slideOverflow } from '@mki-ng/compone
   \`,
 })
 export class MobileStripComponent {
+  protected readonly tabs: MkiOverflowTabItem[] = [
+    { id: 'overview', label: 'Overview', icon: '#' },
+    { id: 'changes', label: 'Changes', icon: '*', badge: 12 },
+    { id: 'settings', label: 'Settings', icon: '+' },
+  ];
   // Keep strategy instance stable instead of calling slideOverflow() in template.
   protected readonly slide = slideOverflow();
   protected readonly view = signal<MkiOverflowTabId | null>('overview');
@@ -557,7 +564,12 @@ export class MobileStripComponent {
       label: 'MENU',
       lang: 'ts',
       code: `import { Component, signal } from '@angular/core';
-import { MkiOverflowTab, MkiOverflowTabId, menuOverflow } from '@mki-ng/components/overflow-tab';
+import {
+  MkiOverflowTab,
+  MkiOverflowTabId,
+  MkiOverflowTabItem,
+  menuOverflow,
+} from '@mki-ng/components/overflow-tab';
 
 @Component({
   imports: [MkiOverflowTab],
@@ -571,6 +583,11 @@ import { MkiOverflowTab, MkiOverflowTabId, menuOverflow } from '@mki-ng/componen
   \`,
 })
 export class ToolbarTabsComponent {
+  protected readonly tabs: MkiOverflowTabItem[] = [
+    { id: 'overview', label: 'Overview', icon: '#' },
+    { id: 'changes', label: 'Changes', icon: '*', badge: 12 },
+    { id: 'settings', label: 'Settings', icon: '+' },
+  ];
   protected readonly menu = menuOverflow();
   protected readonly view = signal<MkiOverflowTabId | null>('overview');
 }`,
@@ -606,8 +623,8 @@ export function compactThenMenu(): MkiOverflowTabStrategy {
 
   protected readonly optionsCode: readonly ExampleCodeTab[] = [
     {
-      label: 'CONTROLLED',
-      lang: 'ts',
+      label: 'HTML',
+      lang: 'html',
       code: `<mki-overflow-tab
   class="mki-overflow-tab-sm"
   label="Settings"
@@ -615,14 +632,33 @@ export function compactThenMenu(): MkiOverflowTabStrategy {
   [selected]="selected()"
   activation="manual"
   (selectedChange)="onSelect($event)"
-/>
+/>`,
+    },
+    {
+      label: 'TS',
+      lang: 'ts',
+      code: `import { Component, signal } from '@angular/core';
+import { MkiOverflowTab, MkiOverflowTabId, MkiOverflowTabItem } from '@mki-ng/components/overflow-tab';
 
-// In your component:
-onSelect(id: MkiOverflowTabId | null): void {
-  if (this.hasUnsavedChanges()) {
-    return; // strip keeps showing the current selected() value
+@Component({
+  imports: [MkiOverflowTab],
+  templateUrl: './settings-tabs.component.html',
+})
+export class SettingsTabsComponent {
+  readonly tabs: MkiOverflowTabItem[] = [
+    { id: 'general', label: 'General', icon: '#' },
+    { id: 'plain', label: 'Text Only' },
+    { id: 'access', label: 'Access', icon: '*', badge: 2 },
+  ];
+  readonly selected = signal<MkiOverflowTabId | null>('general');
+  readonly hasUnsavedChanges = signal(false);
+
+  onSelect(id: MkiOverflowTabId | null): void {
+    if (this.hasUnsavedChanges()) {
+      return; // strip keeps showing the current selected() value
+    }
+    this.selected.set(id);
   }
-  this.selected.set(id);
 }`,
     },
     {

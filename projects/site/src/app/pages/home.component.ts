@@ -178,11 +178,11 @@ class HeroStageComponent implements AfterViewInit {
   readonly #notes: Readonly<Record<string, { title: string; body: string }>> = {
     welcome: {
       title: 'welcome.txt',
-      body: 'Drag this title bar, resize any edge, or minimize me to the dock. Zero framework lock-in.',
+      body: 'Drag this title bar, resize any edge, or minimize me to the dock. No CSS framework required.',
     },
     layers: {
       title: 'three-layers.md',
-      body: 'Behavior in Angular, styling in @layer mki CSS, theme via --mki-* custom properties. Toggle RAW in the top bar!',
+      body: 'Behavior in Angular, styling in @layer mki CSS, theme via --mki-* custom properties. Toggle RAW on any component page!',
     },
     shortcuts: {
       title: 'keyboard.cfg',
@@ -225,7 +225,7 @@ class HeroStageComponent implements AfterViewInit {
     <div class="home">
       <section class="hero">
         <div class="hero-kicker">
-          <span class="px-badge px-badge-accent">ANGULAR 19+</span>
+          <span class="px-badge px-badge-accent">ANGULAR 19 TO 22</span>
           <span class="px-badge">PLAIN CSS &#64;LAYER MKI</span>
           <span class="px-badge">MIT LICENSE</span>
         </div>
@@ -276,8 +276,8 @@ class HeroStageComponent implements AfterViewInit {
           <h2>SECONDARY ENTRY POINTS</h2>
           <p>
             Every component ships as its own entry point (<code>/window</code>, <code>/tree</code>,
-            <code>/tree/dialogs</code>, <code>/overflow-tab</code>), keeping your bundle lean and
-            tree-shakeable.
+            <code>/overflow-tab</code>, <code>/link-mapper</code>, <code>/facet-filter</code>),
+            keeping your bundle lean and tree-shakeable.
           </p>
         </article>
       </section>
@@ -308,7 +308,14 @@ class HeroStageComponent implements AfterViewInit {
 
       <footer class="home-footer">
         <span>&#64;mki-ng/components · MIT License</span>
-        <span>Built with Angular 19 + &#64;angular/cdk</span>
+        <span>
+          Built with Angular 19 to 22 + &#64;angular/cdk ·
+          <a
+            href="https://github.com/doristien1208/mki-ng-tools-components"
+            target="_blank"
+            rel="noopener noreferrer"
+          >GitHub</a>
+        </span>
       </footer>
     </div>
   `,
@@ -520,7 +527,7 @@ class HeroStageComponent implements AfterViewInit {
 })
 export class HomeComponent implements OnInit {
   protected readonly components = COMPONENT_REGISTRY;
-  protected readonly installCmd = 'npm install @mki-ng/components @angular/cdk';
+  protected readonly installCmd = 'ng add @angular/cdk && npm install @mki-ng/components';
   protected readonly copied = signal(false);
 
   readonly #toc = inject(SiteTocService);

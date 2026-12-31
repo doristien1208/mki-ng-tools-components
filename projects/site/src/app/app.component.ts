@@ -10,6 +10,9 @@ import { TocScrubberComponent } from './shared/toc-scrubber.component';
   selector: 'site-root',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, TocScrubberComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(document:keydown.escape)': 'onEscape()',
+  },
   template: `
     <header class="topbar">
       <div class="topbar-inner">
@@ -100,8 +103,17 @@ import { TocScrubberComponent } from './shared/toc-scrubber.component';
           </div>
 
           <div class="sidebar-foot">
-            <span class="px-badge">Angular 19+</span>
+            <span class="px-badge">Angular 19 to 22</span>
             <span class="px-badge">MIT</span>
+            <a
+              class="px-btn px-btn-sm sidebar-gh"
+              href="https://github.com/doristien1208/mki-ng-tools-components"
+              target="_blank"
+              rel="noopener noreferrer"
+              (click)="drawerOpen.set(false)"
+            >
+              GITHUB
+            </a>
           </div>
         </aside>
 
@@ -346,6 +358,12 @@ import { TocScrubberComponent } from './shared/toc-scrubber.component';
       flex-wrap: wrap;
     }
 
+    .sidebar-gh {
+      display: none;
+      width: 100%;
+      margin-top: 0.25rem;
+    }
+
     .doc-main {
       min-width: 0;
       width: 100%;
@@ -369,6 +387,10 @@ import { TocScrubberComponent } from './shared/toc-scrubber.component';
       .top-links,
       .gh-link {
         display: none;
+      }
+
+      .sidebar-gh {
+        display: inline-flex;
       }
 
       .doc-shell {
@@ -440,5 +462,11 @@ export class AppComponent {
           this.theme.setStyleMode('pixel');
         }
       });
+  }
+
+  protected onEscape(): void {
+    if (this.drawerOpen()) {
+      this.drawerOpen.set(false);
+    }
   }
 }

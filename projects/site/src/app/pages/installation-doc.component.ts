@@ -15,7 +15,7 @@ import { DocPagerComponent } from '../shared/doc-pager.component';
       kicker="GETTING STARTED"
       title="Installation"
       summary="Install the package with Angular CDK, include the plain CSS stylesheet, and start using standalone components with zero required setup."
-      [extraBadges]="['Angular ^19.0.0', 'Standalone', 'Zoneless Ready']"
+      [extraBadges]="['Angular 19 to 22', 'Standalone', 'Zoneless Ready']"
     />
 
     <section class="doc-section" id="install">
@@ -25,12 +25,6 @@ import { DocPagerComponent } from '../shared/doc-pager.component';
         <code>&#64;angular/cdk</code>. No CSS framework is required.
       </p>
       <site-code-block lang="bash" [code]="installCode" />
-
-      <div class="px-callout">
-        <strong>PRE-RELEASE NOTE:</strong> <code>&#64;mki-ng/components</code> is not published to
-        npm yet. To test locally from the repository, run <code>npm run build</code> and install
-        <code>dist/components</code>.
-      </div>
     </section>
 
     <section class="doc-section" id="requirements">
@@ -55,7 +49,8 @@ import { DocPagerComponent } from '../shared/doc-pager.component';
       <h3 class="doc-h3">Single-Component Stylesheet</h3>
       <p>
         Include only the component you use in <code>angular.json</code> (<code>window.css</code>,
-        <code>tree.css</code>, or <code>overflow-tab.css</code>; each imports <code>theme.css</code>):
+        <code>tree.css</code>, <code>overflow-tab.css</code>, <code>link-mapper.css</code>, or
+        <code>facet-filter.css</code>; each imports <code>theme.css</code>):
       </p>
       <site-code-block filename="angular.json" lang="json" [code]="singleStyleCode" />
     </section>
@@ -80,6 +75,12 @@ import { DocPagerComponent } from '../shared/doc-pager.component';
 
       <h3 class="doc-h3">Render an Adaptive Tab Strip</h3>
       <site-code-block filename="side-panel.component.ts" lang="ts" [code]="tabQuickCode" />
+
+      <h3 class="doc-h3">Link Two Lists</h3>
+      <site-code-block filename="import.component.ts" lang="ts" [code]="linkMapperQuickCode" />
+
+      <h3 class="doc-h3">Filter with Facets</h3>
+      <site-code-block filename="books.component.ts" lang="ts" [code]="facetFilterQuickCode" />
     </section>
 
     <site-doc-pager currentPath="/docs/installation" />
@@ -91,8 +92,8 @@ export class InstallationDocComponent implements OnInit, OnDestroy {
   protected readonly entryRows: readonly ApiRow[] = [
     {
       name: '@angular/core, common, cdk',
-      type: '^19.0.0',
-      description: 'Required peer dependencies. Overlay structural styles are auto-loaded by CDK 19.',
+      type: '>=19.0.0 <23.0.0',
+      description: 'Required peer dependencies. Overlay structural styles are auto-loaded by CDK 19 and later.',
     },
     {
       name: '@mki-ng/components/window',
@@ -114,9 +115,20 @@ export class InstallationDocComponent implements OnInit, OnDestroy {
       type: 'Secondary entry point',
       description: 'MkiOverflowTab, MkiOverflowTabPanel, icon template, config provider, and compact/slide/menu strategies.',
     },
+    {
+      name: '@mki-ng/components/link-mapper',
+      type: 'Secondary entry point',
+      description: 'MkiLinkMapper, item/empty template slots, config provider, cardinality limits, and diff tracking.',
+    },
+    {
+      name: '@mki-ng/components/facet-filter',
+      type: 'Secondary entry point',
+      description: 'MkiFacetFilter, option template slot, config provider, cross-narrowing counts, and reactive matches.',
+    },
   ];
 
-  protected readonly installCode = `npm install @mki-ng/components @angular/cdk`;
+  protected readonly installCode = `ng add @angular/cdk
+npm install @mki-ng/components`;
 
   protected readonly allStylesCode = `@import '@mki-ng/components/styles/mki.css';`;
 
@@ -187,6 +199,54 @@ export class SidePanelComponent {
     { id: 'changes', label: 'Changes', icon: 'C', badge: 25 },
   ];
   readonly view = signal<MkiOverflowTabId | null | undefined>(undefined);
+}`;
+
+  protected readonly linkMapperQuickCode = `import { Component, signal } from '@angular/core';
+import {
+  MkiLinkMapper,
+  MkiLinkMapperItem,
+  MkiLinkMapperLink,
+} from '@mki-ng/components/link-mapper';
+
+@Component({
+  selector: 'app-import',
+  imports: [MkiLinkMapper],
+  template: \`<mki-link-mapper [sources]="columns" [targets]="fields" [(links)]="links" />\`,
+})
+export class ImportComponent {
+  readonly columns: MkiLinkMapperItem[] = [
+    { id: 1, label: 'Full name', detail: 'Ada Lovelace' },
+    { id: 2, label: 'Phone', detail: '+44 20 7946 0100' },
+  ];
+  readonly fields: MkiLinkMapperItem[] = [
+    { id: 'name', label: 'Name' },
+    { id: 'phone', label: 'Phone numbers' },
+  ];
+  readonly links = signal<readonly MkiLinkMapperLink[]>([{ source: 1, target: 'name' }]);
+}`;
+
+  protected readonly facetFilterQuickCode = `import { Component } from '@angular/core';
+import { MkiFacetFilter, MkiFacetFilterFacet } from '@mki-ng/components/facet-filter';
+
+interface Book { id: number; title: string; genre: string; language: string; }
+
+@Component({
+  selector: 'app-books',
+  imports: [MkiFacetFilter],
+  template: \`
+    <mki-facet-filter #filter="mkiFacetFilter" [items]="books" [facets]="facets" />
+    <p>{{ filter.matches().length }} matching</p>
+  \`,
+})
+export class BooksComponent {
+  readonly books: Book[] = [
+    { id: 1, title: 'Cold Harbor', genre: 'Crime', language: 'English' },
+    { id: 2, title: 'Feldwege', genre: 'Poetry', language: 'German' },
+  ];
+  readonly facets: MkiFacetFilterFacet<Book>[] = [
+    { id: 'genre', label: 'Genre', value: (b) => b.genre },
+    { id: 'language', label: 'Language', value: (b) => b.language },
+  ];
 }`;
 
   ngOnInit(): void {

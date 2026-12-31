@@ -231,6 +231,8 @@ class ThemeMixerComponent implements AfterViewInit {
         { id: 'win', name: 'window.css' },
         { id: 'tree', name: 'tree.css' },
         { id: 'tabs', name: 'overflow-tab.css' },
+        { id: 'mapper', name: 'link-mapper.css' },
+        { id: 'facet', name: 'facet-filter.css' },
       ],
     },
   ];
@@ -301,7 +303,7 @@ class ThemeMixerComponent implements AfterViewInit {
 
     <section class="doc-section" id="tokens">
       <h2>Global Theme Tokens</h2>
-      <p>All component variables fall back to these shared tokens in <code>styles/theme.css</code>.</p>
+      <p>Component colors, fonts, radii and shadows fall back to these shared tokens in <code>styles/theme.css</code>.</p>
       <site-api-table
         nameLabel="VARIABLE"
         typeLabel="PURPOSE"
@@ -334,13 +336,22 @@ export class StylingDocComponent implements OnInit, OnDestroy {
   ];
 
   protected readonly tokenRows: readonly ApiRow[] = [
-    { name: '--mki-font', type: 'Font stack', defaultValue: 'system-ui, ...', description: 'Base font family for windows, trees, tab strips, menus, and dialogs.' },
+    { name: '--mki-font', type: 'Font stack', defaultValue: 'system-ui, ...', description: 'Base font family for windows, trees, tab strips, link mappers, facet filters, menus, and dialogs.' },
+    { name: '--mki-font-size', type: 'Length', defaultValue: '0.875rem', description: 'Base text size shared across components.' },
     { name: '--mki-radius', type: 'Length', defaultValue: '8px', description: 'Primary corner radius. Set to 0px for crisp pixel edges.' },
-    { name: '--mki-color-surface', type: 'Color', defaultValue: '#ffffff', description: 'Primary surface background (windows, menus, dialogs).' },
-    { name: '--mki-color-surface-muted', type: 'Color', defaultValue: '#f4f5f7', description: 'Secondary surface (window title bars, muted headers).' },
+    { name: '--mki-radius-small', type: 'Length', defaultValue: '5px', description: 'Small corner radius for buttons, rows, badges, and inputs.' },
+    { name: '--mki-duration', type: 'Time', defaultValue: '140ms', description: 'Default transition and animation duration.' },
+    { name: '--mki-easing', type: 'Timing function', defaultValue: 'cubic-bezier(0.2, 0, 0, 1)', description: 'Default motion curve.' },
+    { name: '--mki-color-surface', type: 'Color', defaultValue: '#ffffff', description: 'Primary surface background (windows, lists, menus, dialogs).' },
+    { name: '--mki-color-surface-muted', type: 'Color', defaultValue: '#f4f5f7', description: 'Secondary surface (window title bars, muted headers, filter tracks).' },
     { name: '--mki-color-on-surface', type: 'Color', defaultValue: '#1b1d21', description: 'Primary foreground text color.' },
+    { name: '--mki-color-muted', type: 'Color', defaultValue: '#626873', description: 'Secondary text, counts, hints, and inactive icons.' },
     { name: '--mki-color-border', type: 'Color', defaultValue: '#d4d7dd', description: 'Borders, dividers, and tree indentation guide lines.' },
+    { name: '--mki-color-hover', type: 'Color', defaultValue: 'rgb(15 23 42 / 0.08)', description: 'Subtle hover background for rows, tabs, and options.' },
     { name: '--mki-color-accent', type: 'Color', defaultValue: '#2f6fed', description: 'Focus ring, selection tint, pinned indicator, and confirm buttons.' },
+    { name: '--mki-color-on-accent', type: 'Color', defaultValue: '#ffffff', description: 'Foreground text and icons drawn over --mki-color-accent.' },
+    { name: '--mki-color-danger', type: 'Color', defaultValue: '#d3362d', description: 'Destructive actions and line remove buttons.' },
+    { name: '--mki-color-on-danger', type: 'Color', defaultValue: '#ffffff', description: 'Foreground text and icons drawn over --mki-color-danger.' },
     { name: '--mki-shadow / -raised', type: 'Box shadow', defaultValue: 'soft shadow', description: 'Regular and focused elevation. Replace with offset pixel shadows.' },
   ];
 

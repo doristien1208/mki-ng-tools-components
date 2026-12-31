@@ -107,6 +107,8 @@ export interface ExampleCodeTab {
 
     .card-tabs {
       display: inline-flex;
+      max-width: 100%;
+      overflow-x: auto;
       border: 2px solid var(--site-border);
       background: var(--site-surface);
       flex: none;

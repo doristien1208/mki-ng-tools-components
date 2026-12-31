@@ -79,6 +79,30 @@ export const COMPONENT_REGISTRY: readonly SiteComponentMeta[] = [
     loadComponent: () =>
       import('../pages/overflow-tab-doc.component').then((m) => m.OverflowTabDocComponent),
   },
+  {
+    id: 'link-mapper',
+    path: '/components/link-mapper',
+    title: 'Link Mapper',
+    group: 'Components',
+    entryPoint: '@mki-ng/components/link-mapper',
+    status: 'ready',
+    summary: 'Two side-by-side lists connected by SVG bezier lines with click/drag linking, cardinality limits, original diff tracking, and RTL.',
+    tags: ['Press & Drag', 'Original Diff', 'WAI-ARIA Grid', 'RTL Ready'],
+    loadComponent: () =>
+      import('../pages/link-mapper-doc.component').then((m) => m.LinkMapperDocComponent),
+  },
+  {
+    id: 'facet-filter',
+    path: '/components/facet-filter',
+    title: 'Facet Filter',
+    group: 'Components',
+    entryPoint: '@mki-ng/components/facet-filter',
+    status: 'ready',
+    summary: 'Bidirectional multi-facet filter with single-pass cross-facet counts, calm hover layout, show-more limits, and collapsible panels.',
+    tags: ['Cross-Narrowing', 'Calm Layout', 'Collapsible', 'Reactive Matches'],
+    loadComponent: () =>
+      import('../pages/facet-filter-doc.component').then((m) => m.FacetFilterDocComponent),
+  },
 ];
 
 export const ALL_DOC_PAGES: readonly SiteDocPageMeta[] = [...GUIDE_PAGES, ...COMPONENT_REGISTRY];
