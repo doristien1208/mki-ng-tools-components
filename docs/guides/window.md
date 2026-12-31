@@ -24,8 +24,14 @@ This document is for developers who use the component. The full definition of th
 ## 1. Installation
 
 ```bash
-npm install @mki-ng/components @angular/cdk
+ng add @angular/cdk
 ```
+
+```bash
+npm install @mki-ng/components
+```
+
+The first command adds the Angular CDK in the version that fits your Angular; skip it if your project has the CDK already. `npm install @angular/cdk` would take the newest version, which only fits the newest Angular.
 
 | Peer dependency | Version | Purpose |
 |---|---|---|
@@ -230,7 +236,7 @@ openWithMyProviders(): void {
 `MkiWindowRef<C, R>` is the control interface of one window. `C` is the content component, `R` the type of the close result. There are three ways to get one:
 
 - On the opening side: the return value of `open()`.
-- Inside the content component: `inject(MkiWindowRef)`. With types: `inject<MkiWindowRef<MyContent, MyResult>>(MkiWindowRef)`.
+- Inside the content component: `inject(MkiWindowRef)`. With types: `inject<MkiWindowRef<MyContent, MyResult>>(MkiWindowRef)`. Keep the member `private` or `protected`, as in the examples. With TypeScript 6 (Angular 22), a public member needs its type written out, because that type refers to the component the member belongs to: `readonly windowRef: MkiWindowRef<MyContent, MyResult> = inject(MkiWindowRef);`.
 - Anywhere: `MkiWindowManager.get(id)`.
 
 `MkiWindowRef` is an abstract class. Only the manager creates references; you cannot create one with `new`.

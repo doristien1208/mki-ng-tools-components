@@ -28,8 +28,14 @@ This document is for developers who use the component. The full definition of th
 ## 1. Installation
 
 ```bash
-npm install @mki-ng/components @angular/cdk
+ng add @angular/cdk
 ```
+
+```bash
+npm install @mki-ng/components
+```
+
+The first command adds the Angular CDK in the version that fits your Angular; skip it if your project has the CDK already. `npm install @angular/cdk` would take the newest version, which only fits the newest Angular.
 
 | Peer dependency | Version | Purpose |
 |---|---|---|

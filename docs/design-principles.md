@@ -84,7 +84,7 @@ How parameters are split:
 
 ## 9. Package name
 
-- The npm package name is not decided yet. The `@mki` scope is taken by someone else. Candidate: `@mki-ng/components`.
+- The npm package is `@mki-ng/components`. The `@mki` scope is taken by someone else.
 - The name does not affect the class prefix, the CSS variable prefix or the selectors; all three always use `mki`.
 
 ## 10. Quality bar
