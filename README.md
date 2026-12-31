@@ -2,6 +2,8 @@
 
 Utility UI components for Angular. Every component is designed and implemented anew from a behavior specification. The specifications are in [`docs/specs`](docs/specs); the conventions shared by all components are in [`docs/design-principles.md`](docs/design-principles.md).
 
+Live demos, code examples and API tables: <https://doristien1208.github.io/mki-ng-tools-components/>
+
 | Component | Entry point | Status | Documentation |
 |---|---|---|---|
 | Window (floating window manager) | `@mki-ng/components/window` | Implemented, pre-1.0 | [Usage guide](docs/guides/window.md), [specification](docs/specs/window.md) |

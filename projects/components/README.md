@@ -2,6 +2,8 @@
 
 Utility UI components for Angular. The components handle behavior and accessibility only. Their appearance comes from a plain CSS stylesheet (everything inside `@layer mki`), which you can override with CSS variables or your own rules.
 
+Live demos, code examples and API tables: <https://doristien1208.github.io/mki-ng-tools-components/>
+
 | Component | Entry point |
 |---|---|
 | Window (floating window manager) | `@mki-ng/components/window` |
