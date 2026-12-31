@@ -387,16 +387,28 @@ const marksOf = (element: Element, names: string): string =>
     .filter((name) => element.hasAttribute(`data-${name}`))
     .join(' ');
 
-/** Both ends of a line, as places in the window. */
-function endsOf(path: SVGPathElement): [At, At] {
-  const matrix = path.getScreenCTM()!;
-  const at = (length: number): At => path.getPointAtLength(length).matrixTransform(matrix);
-  return [at(0), at(path.getTotalLength())];
+/**
+ * Where a point of a line, given by its distance from the start, lies in the window. Not with the
+ * screen matrix of the line alone: in Safari that leaves out a scaled ancestor. The matrix of the
+ * drawing leaves out the same, so what is between the two is right.
+ */
+function placeAt(path: SVGPathElement, length: number): At {
+  const drawing = path.closest('.mki-link-mapper-gutter')!.querySelector('svg')!;
+  const box = drawing.getBoundingClientRect();
+  const { width, height } = getComputedStyle(drawing);
+  const inDrawing = drawing.getScreenCTM()!.inverse().multiply(path.getScreenCTM()!);
+  const point = path.getPointAtLength(length).matrixTransform(inDrawing);
+  return {
+    x: box.left + (point.x * box.width) / parseFloat(width),
+    y: box.top + (point.y * box.height) / parseFloat(height),
+  };
 }
 
+/** Both ends of a line, as places in the window. */
+const endsOf = (path: SVGPathElement): [At, At] => [placeAt(path, 0), placeAt(path, path.getTotalLength())];
+
 /** A place in the window on a line, given as a share of its length. */
-const along = (path: SVGPathElement, share: number): At =>
-  path.getPointAtLength(path.getTotalLength() * share).matrixTransform(path.getScreenCTM()!);
+const along = (path: SVGPathElement, share: number): At => placeAt(path, path.getTotalLength() * share);
 
 /** The place halfway along a line. The remove control stands there once the line is selected. */
 const halfway = (path: SVGPathElement): At => along(path, 0.5);
@@ -1909,10 +1921,9 @@ describe('MkiLinkMapper', () => {
       expect(control.top).toBeGreaterThanOrEqual(box.top - 0.5);
       expect(control.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
       const length = path().getTotalLength();
-      const matrix = path().getScreenCTM()!;
       const distance = Math.min(
         ...Array.from({ length: 400 }, (_, step) => {
-          const at = path().getPointAtLength((length * step) / 399).matrixTransform(matrix);
+          const at = placeAt(path(), (length * step) / 399);
           const center = centerOf(lineRemove()!);
           return Math.hypot(at.x - center.x, at.y - center.y);
         }),

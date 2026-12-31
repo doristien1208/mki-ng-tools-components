@@ -1,5 +1,6 @@
 import {
   ApplicationRef,
+  ChangeDetectionStrategy,
   Component,
   EnvironmentProviders,
   Injector,
@@ -62,7 +63,8 @@ class NoteComponent {
   static created = 0;
   readonly label = input('none');
   readonly count = input(0);
-  readonly windowRef = inject<MkiWindowRef<NoteComponent, string>>(MkiWindowRef);
+  // A public member needs its type written out from TypeScript 6 on.
+  readonly windowRef: MkiWindowRef<NoteComponent, string> = inject(MkiWindowRef);
 
   constructor() {
     NoteComponent.created++;
@@ -486,10 +488,11 @@ describe('Window (rendered)', () => {
       };
       expect(typed).toBeDefined();
 
-      // Run time: a key that is not an input is refused, also when the types were bypassed.
+      // Run time: a key that is not an input is refused, also when the types were bypassed. The
+      // message has the name that the class has in this build; not every build keeps the original.
       expect(() =>
         manager.open(NoteComponent, { data: { windowRef: null } as never }),
-      ).toThrowError(/"windowRef" is not an input of NoteComponent/);
+      ).toThrowError(new RegExp(`"windowRef" is not an input of ${NoteComponent.name}\\.`));
       expect(() => manager.open(class NotAComponent {})).toThrowError(/is not a component/);
       expect(manager.windows().length).toBe(0);
     });
@@ -987,7 +990,9 @@ describe('Window (rendered)', () => {
       expect(down.defaultPrevented).toBeTrue();
       expect(document.documentElement.getAttribute('data-mki-window-resizing')).toBe('ne');
       expect(getComputedStyle(document.body).cursor).toBe('nesw-resize');
-      expect(getComputedStyle(frame.querySelector('.note-label')!).userSelect).toBe('none');
+      const style = getComputedStyle(frame.querySelector('.note-label')!);
+      // Safari knows the property by its prefixed name only.
+      expect(style.getPropertyValue('user-select') || style.getPropertyValue('-webkit-user-select')).toBe('none');
       expect(frame.hasAttribute('data-dragging')).toBeFalse();
       expect(frame.style.transform).toBe('');
 
@@ -1903,8 +1908,15 @@ describe('Window (rendered)', () => {
   });
 });
 
-/** A component that has nothing to do with the windows. It counts how often Angular checks it. */
-@Component({ selector: 'test-bystander', template: `{{ checked() }}` })
+/**
+ * A component that has nothing to do with the windows. It counts how often Angular checks it. The
+ * strategy is named, here and below, because later versions of Angular have another default.
+ */
+@Component({
+  selector: 'test-bystander',
+  template: `{{ checked() }}`,
+  changeDetection: ChangeDetectionStrategy.Default,
+})
 class BystanderComponent {
   static checks = 0;
 
@@ -1924,6 +1936,7 @@ class BystanderComponent {
       <mki-window-host boundary="parent" />
     </div>
   `,
+  changeDetection: ChangeDetectionStrategy.Default,
 })
 class WatchedStageComponent {}
 

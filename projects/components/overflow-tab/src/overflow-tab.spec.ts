@@ -1,5 +1,6 @@
 import { MediaMatcher } from '@angular/cdk/layout';
 import {
+  ChangeDetectionStrategy,
   Component,
   EnvironmentProviders,
   ErrorHandler,
@@ -196,6 +197,8 @@ class TwoWayHost {
     <div class="view" [mkiOverflowTabPanel]="second() ? two : one">view</div>
     <span class="checks">{{ check() }}</span>
   `,
+  // Named, because later versions of Angular have another default: every pass counts here.
+  changeDetection: ChangeDetectionStrategy.Default,
 })
 class TwoStripsHost {
   readonly tabs = pair();
