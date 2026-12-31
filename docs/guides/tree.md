@@ -39,11 +39,11 @@ The first command adds the Angular CDK in the version that fits your Angular; sk
 
 | Peer dependency | Version | Purpose |
 |---|---|---|
-| `@angular/core` | `^19.0.0` | |
-| `@angular/common` | `^19.0.0` | |
-| `@angular/cdk` | `^19.0.0` | `overlay` and `portal` for the action menu, `scrolling` for virtual scrolling, `platform`; `dialog` only when you import the default dialogs |
+| `@angular/core` | `>=19.0.0 <23.0.0` | |
+| `@angular/common` | `>=19.0.0 <23.0.0` | |
+| `@angular/cdk` | `>=19.0.0 <23.0.0` | `overlay` and `portal` for the action menu, `scrolling` for virtual scrolling, `platform`; `dialog` only when you import the default dialogs |
 
-The range covers Angular 19. A later major version is added once the library has been tested with it; until then npm reports a peer dependency conflict there.
+The range covers Angular 19 to 22. A later major version is added once the library has been tested with it; until then npm reports a peer dependency conflict there.
 
 | Entry point | Contents |
 |---|---|

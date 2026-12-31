@@ -14,7 +14,7 @@ Utility UI components for Angular. Every component is designed and implemented a
 
 ## Requirements
 
-- Angular 19 (`@angular/core`, `@angular/common` and `@angular/cdk` are peer dependencies, `^19.0.0`). A later major version is added to the range once the library has been tested with it.
+- Angular 19 to 22 (`@angular/core`, `@angular/common` and `@angular/cdk` are peer dependencies, `>=19.0.0 <23.0.0`). A later major version is added to the range once the library has been tested with it.
 - No CSS framework needed. The styles are one plain CSS stylesheet, entirely inside `@layer mki`.
 
 ## Quick start
