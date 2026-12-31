@@ -403,12 +403,15 @@ import { TocScrubberComponent } from './shared/toc-scrubber.component';
         top: var(--site-header-h);
         z-index: 55;
         width: 248px;
+        visibility: hidden;
         transform: translateX(-100%);
-        transition: transform 120ms steps(4);
+        transition: transform 120ms steps(4), visibility 0s 120ms;
       }
 
       .sidebar[data-open] {
+        visibility: visible;
         transform: translateX(0);
+        transition: transform 120ms steps(4), visibility 0s;
       }
 
       .drawer-backdrop {

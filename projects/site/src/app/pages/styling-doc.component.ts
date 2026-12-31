@@ -167,7 +167,7 @@ class MixerSampleWindowComponent {}
 
     .mixer-stage {
       display: grid;
-      grid-template-columns: 220px minmax(0, 1fr);
+      grid-template-columns: 228px minmax(0, 1fr);
       min-height: 210px;
       border-bottom: 2px solid var(--site-border);
     }

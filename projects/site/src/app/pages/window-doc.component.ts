@@ -458,7 +458,7 @@ windows.open(PanelComponent, {
     }
     .sandbox {
       position: relative;
-      height: 290px;
+      height: 360px;
       overflow: hidden;
       isolation: isolate;
       z-index: 0;
@@ -605,7 +605,7 @@ export class WindowDocComponent implements OnInit, OnDestroy {
     { name: 'size / minSize / maxSize', type: 'MkiWindowSize', defaultValue: '400x300 / 200x150', description: 'Window geometry and resize bounds.' },
     { name: 'pinned / movable / resizable', type: 'boolean', defaultValue: 'false / true / true', description: 'Pinned windows cannot be moved or closed, but can still minimize.' },
     { name: 'resizeEdges', type: 'readonly MkiWindowResizeEdge[]', defaultValue: 'all 8 edges', description: 'Restricts which edges and corners can resize the window.' },
-    { name: 'reopenBehavior', type: "'focus' | 'update' | 'replace'", defaultValue: "'focus'", description: 'How open() handles an existing window with the same id.' },
+    { name: 'reopenBehavior', type: "'focus' | 'update'", defaultValue: "'focus'", description: 'How open() handles an existing window with the same id.' },
     { name: 'closeOnEscape', type: 'boolean', defaultValue: 'false', description: 'Pressing Escape inside the window requests close.' },
     { name: 'injector', type: 'Injector', defaultValue: 'host injector', description: 'Custom parent injector for the dynamically created content component.' },
   ];
@@ -613,7 +613,7 @@ export class WindowDocComponent implements OnInit, OnDestroy {
   protected readonly refRows: readonly ApiRow[] = [
     { name: 'closed', type: 'Promise<R | undefined>', description: 'Resolves when the window closes with the optional result value.' },
     { name: 'title / state / pinned / focused', type: 'Signal<...>', description: 'Read-only signals tracking live title, open/minimized state, pin status, and focus.' },
-    { name: 'position / size / zIndex / data', type: 'Signal<...>', description: 'Read-only signals tracking window geometry, stacking level, and current inputs.' },
+    { name: 'position / size / data', type: 'Signal<...>', description: 'Read-only signals tracking window geometry and current inputs.' },
     { name: 'close(result?)', type: 'Promise<boolean>', description: 'Runs close guards; resolves to false if pinned or cancelled.' },
     { name: 'minimize() / restore() / focus()', type: 'void', description: 'Preserves content state and scroll position while minimized.' },
     { name: 'togglePin() / setPinned(pinned)', type: 'void', description: 'Toggles or explicitly sets the pinned state.' },

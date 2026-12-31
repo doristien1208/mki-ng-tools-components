@@ -59,15 +59,15 @@ const TYPED_TARGETS: readonly TypedItem[] = [
 ];
 
 const COMPACT_SOURCES: readonly MkiLinkMapperItem[] = [
-  { id: 'src-1', label: 'Source Alpha', detail: 'Origin A' },
-  { id: 'src-2', label: 'Source Beta', detail: 'Origin B' },
-  { id: 'src-3', label: 'Source Gamma', detail: 'Origin C' },
+  { id: 'src-1', label: 'Source Alpha' },
+  { id: 'src-2', label: 'Source Beta' },
+  { id: 'src-3', label: 'Source Gamma' },
 ];
 
 const COMPACT_TARGETS: readonly MkiLinkMapperItem[] = [
-  { id: 'tgt-1', label: 'Target One', detail: 'Slot 1' },
-  { id: 'tgt-2', label: 'Target Two', detail: 'Slot 2' },
-  { id: 'tgt-3', label: 'Target Three', detail: 'Slot 3' },
+  { id: 'tgt-1', label: 'Target One' },
+  { id: 'tgt-2', label: 'Target Two' },
+  { id: 'tgt-3', label: 'Target Three' },
 ];
 
 @Component({

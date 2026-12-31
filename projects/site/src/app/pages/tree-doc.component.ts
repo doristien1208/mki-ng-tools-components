@@ -549,10 +549,16 @@ export class ProjectFilesComponent {
       label: 'TS',
       lang: 'ts',
       code: `import { Component, signal } from '@angular/core';
-import { MkiTree, MkiTreeAction, MkiTreeFolder } from '@mki-ng/components/tree';
+import {
+  MkiTree,
+  MkiTreeAction,
+  MkiTreeCreateEvent,
+  MkiTreeFlatNode,
+  MkiTreeRenameEvent,
+} from '@mki-ng/components/tree';
 import { MkiTreeDialogs } from '@mki-ng/components/tree/dialogs';
 
-interface SiteFolder extends MkiTreeFolder {
+interface SiteFolder extends MkiTreeFlatNode {
   readonly locked?: boolean;
 }
 
@@ -562,7 +568,10 @@ interface SiteFolder extends MkiTreeFolder {
   templateUrl: './editable-folders.component.html',
 })
 export class EditableFoldersComponent {
-  readonly folders = signal<readonly SiteFolder[]>([]);
+  readonly folders = signal<readonly SiteFolder[]>([
+    { id: 'docs', name: 'Documents', parentId: null },
+    { id: 'system', name: 'System', parentId: null, locked: true },
+  ]);
   readonly inlineRename = signal(false);
 
   readonly actions: MkiTreeAction[] = [
@@ -575,6 +584,18 @@ export class EditableFoldersComponent {
       when: ({ node }) => ((node.data as SiteFolder).locked ? 'disabled' : true),
     },
   ];
+
+  // The tree never changes [nodes]: apply each edit to your own data.
+  onCreate(event: MkiTreeCreateEvent): void {
+    const folder = { id: crypto.randomUUID(), name: event.name, parentId: event.parent?.id ?? null };
+    this.folders.update((list) => [...list, folder]);
+  }
+
+  onRename(event: MkiTreeRenameEvent): void {
+    this.folders.update((list) =>
+      list.map((folder) => (folder.id === event.node.id ? { ...folder, name: event.name } : folder)),
+    );
+  }
 }`,
     },
   ];
@@ -594,8 +615,8 @@ export class EditableFoldersComponent {
     {
       label: 'LAZY',
       lang: 'ts',
-      code: `import { Component } from '@angular/core';
-import { MkiTree, MkiTreeLoadChildrenEvent } from '@mki-ng/components/tree';
+      code: `import { Component, signal } from '@angular/core';
+import { MkiTree, MkiTreeFolder, MkiTreeLoadChildrenEvent } from '@mki-ng/components/tree';
 
 @Component({
   selector: 'app-async-tree',
@@ -603,12 +624,22 @@ import { MkiTree, MkiTreeLoadChildrenEvent } from '@mki-ng/components/tree';
   template: \`<mki-tree [nodes]="folders()" (loadChildren)="onLoadChildren($event)" />\`,
 })
 export class AsyncTreeComponent {
-  // Handle (loadChildren) inside your component class:
-  onLoadChildren(event: MkiTreeLoadChildrenEvent): void {
-    this.api.fetchFolder(event.node.id).subscribe({
-      next: (children) => this.updateFolder(event.node.id, { lazy: false, ...children }),
-      error: () => event.fail(), // Shows error row with Retry button
-    });
+  readonly folders = signal<readonly MkiTreeFolder[]>([
+    { id: 'archive', name: 'Remote Archive', lazy: true },
+  ]);
+
+  async onLoadChildren(event: MkiTreeLoadChildrenEvent): Promise<void> {
+    try {
+      const response = await fetch('/api/folders/' + event.node.id);
+      const items = await response.json(); // [{ id, name }]
+      this.folders.update((list) =>
+        list.map((folder) =>
+          folder.id === event.node.id ? { ...folder, items, lazy: false } : folder,
+        ),
+      );
+    } catch {
+      event.fail(); // Shows error row with Retry button
+    }
   }
 }`,
     },

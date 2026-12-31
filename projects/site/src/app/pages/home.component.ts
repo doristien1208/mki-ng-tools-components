@@ -309,7 +309,7 @@ class HeroStageComponent implements AfterViewInit {
       <footer class="home-footer">
         <span>&#64;mki-ng/components · MIT License</span>
         <span>
-          Built with Angular 19 to 22 + &#64;angular/cdk ·
+          Works with Angular 19 to 22 + &#64;angular/cdk ·
           <a
             href="https://github.com/doristien1208/mki-ng-tools-components"
             target="_blank"
