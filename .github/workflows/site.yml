@@ -1,0 +1,80 @@
+name: Publish the site
+
+# Builds the introduction site (projects/site) and publishes it with GitHub Pages.
+# Runs when a push to main changes something that the site is built from, or by hand.
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/site.yml
+      - projects/site/**
+      - projects/components/**
+      - angular.json
+      - package.json
+      - package-lock.json
+      - tsconfig.json
+  workflow_dispatch:
+
+# The build can only read the repository. Publishing is a job of its own, with its own rights.
+permissions:
+  contents: read
+
+# One run at a time. A run that has started is not stopped halfway.
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install the packages
+        run: npm ci
+
+      # GitHub Pages serves the site from a folder with the name of the repository.
+      - name: Build the site
+        run: npm run build:site -- --base-href "/${GITHUB_REPOSITORY#*/}/"
+
+      # GitHub Pages only serves files that exist. Each page in the registry gets a copy of
+      # index.html, so that its address opens directly. 404.html covers every other address.
+      - name: Add a file for each page
+        run: |
+          pages=$(grep -oE "path: '/[a-z0-9/-]+'" projects/site/src/app/registry/components.registry.ts | cut -d "'" -f 2)
+          cd dist/site/browser
+          cp index.html 404.html
+          for page in $pages; do
+            mkdir -p ".$(dirname "$page")"
+            cp index.html ".$page.html"
+          done
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/site/browser
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

@@ -54,6 +54,7 @@
 | `projects/components/LICENSE` | Copy of the root `LICENSE`. ng-packagr can only copy files from the library folder, so the two copies must stay the same |
 | `projects/demo` | Demo app, which is also the manual acceptance page: one page per component (Window, Tree, Overflow tab, Link mapper, Facet filter; a page opens directly at `#tree`, `#overflow-tab`, `#link-mapper` or `#facet-filter`), each with the scenarios of section 8 of its specification |
 | `projects/site` | Showcase and documentation site (`npm run start:site`, `npm run build:site`), built on the library components with a pixel-art theme over `@layer mki` |
+| `.github/workflows/site.yml` | Builds `projects/site` and publishes it with GitHub Pages at <https://doristien1208.github.io/mki-ng-tools-components/>. It runs on every push to `main` that changes the site, the library or the build settings, and it can be started by hand on the Actions page of the repository |
 
 ## Renaming the package
 
